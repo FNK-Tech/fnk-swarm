@@ -1,0 +1,515 @@
+/* FNK Swarm, identidade FNK Tech: laranja e branco sobre preto profundo.
+ *
+ * Os valores abaixo espelham styles/theme.py::TOKENS (tests/test_theme.py confere).
+ * Nenhum hex fora deste bloco. Responsividade: a Screen recebe -wide | -medium | -compact
+ * (FnkSwarmApp.on_resize); nada de largura/altura rígida nos painéis principais.
+ */
+
+$background: #080A0E;
+$surface: #0D1017;
+$raised: #17191D;
+$line: #24272C;
+$primary: #FF9900;
+$primary-dim: #CC7A00;
+$text: #FFFFFF;
+$white: #FFFFFF;
+$text-soft: #E6EDF3;
+$muted: #8B949E;
+$ink: #080A0E;
+
+/* ---------- Raiz ---------- */
+
+Screen {
+    background: $background;
+    color: $text-soft;
+    overflow-x: hidden;
+    overflow-y: hidden;
+}
+
+#body {
+    width: 100%;
+    height: 1fr;
+    overflow: hidden hidden;
+}
+
+/* ---------- Sidebar ---------- */
+
+Sidebar {
+    width: 24%;
+    min-width: 24;
+    max-width: 32;
+    height: 100%;
+    padding: 1 1 0 1;
+    background: $surface;
+    overflow: hidden hidden;
+}
+
+Screen.-medium Sidebar {
+    width: 22%;
+    min-width: 18;
+    max-width: 20;
+}
+
+/* Compact: recolhida; Ctrl+B mostra (.-shown). Wide/medium: Ctrl+B esconde (.-hidden). */
+Screen.-compact Sidebar {
+    display: none;
+}
+
+Screen.-compact Sidebar.-shown {
+    display: block;
+    width: 40%;
+    min-width: 16;
+    max-width: 24;
+}
+
+Sidebar.-hidden {
+    display: none;
+}
+
+.section-badge {
+    width: auto;
+    max-width: 100%;
+    padding: 0 1;
+    margin-bottom: 1;
+    background: $primary-dim;
+    color: $ink;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.section-badge.-active {
+    background: $primary;
+}
+
+#chats-badge {
+    margin: 1 0 1 0;
+}
+
+.empty-hint {
+    width: 100%;
+    padding: 0 1;
+    color: $muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+Sidebar ListView {
+    height: auto;
+    max-height: 42%;
+    background: $surface;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+Sidebar ListView > SessionItem.-highlight {
+    background: $surface;
+}
+
+Sidebar ListView:focus > SessionItem.-highlight {
+    background: $raised;
+}
+
+SessionItem {
+    height: 1;
+    padding: 0;
+    background: $surface;
+}
+
+SessionItem Horizontal {
+    width: 100%;
+    height: 1;
+}
+
+SessionItem .marker {
+    width: 2;
+    color: $surface;
+}
+
+SessionItem.-active .marker {
+    color: $primary;
+}
+
+SessionItem .session-title {
+    width: 1fr;
+    color: $muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+SessionItem.-active .session-title {
+    color: $white;
+    text-style: bold;
+}
+
+SessionItem .status {
+    width: auto;
+    padding-left: 1;
+    color: $muted;
+    text-wrap: nowrap;
+}
+
+SessionItem .status-short {
+    display: none;
+}
+
+Screen.-medium SessionItem .status-long,
+Screen.-compact SessionItem .status-long {
+    display: none;
+}
+
+Screen.-medium SessionItem .status-short,
+Screen.-compact SessionItem .status-short {
+    display: block;
+}
+
+SessionItem.-running .status {
+    color: $primary;
+    text-style: bold;
+}
+
+SessionItem.-ready .status {
+    color: $white;
+}
+
+SessionItem.-error .status {
+    color: $primary-dim;
+    text-style: bold;
+}
+
+/* ---------- Painel principal ---------- */
+
+#main {
+    width: 1fr;
+    min-width: 24;
+    height: 100%;
+    padding: 0 1;
+    overflow: hidden hidden;
+}
+
+FolderTabs {
+    width: 100%;
+    height: 3;
+}
+
+FolderTabs > .folder-tabs--line {
+    color: $primary;
+}
+
+FolderTabs > .folder-tabs--active {
+    color: $primary;
+}
+
+FolderTabs > .folder-tabs--inactive {
+    color: $primary-dim;
+}
+
+FolderTabs > .folder-tabs--label-active {
+    color: $white;
+    text-style: bold;
+}
+
+FolderTabs > .folder-tabs--label {
+    color: $muted;
+}
+
+#workspace {
+    width: 100%;
+    height: 1fr;
+    background: $background;
+    border: round $primary;
+    border-top: none;
+    overflow: hidden hidden;
+}
+
+#chat-view {
+    width: 100%;
+    height: 100%;
+}
+
+/* ---------- Empty state ---------- */
+
+Banner {
+    width: 100%;
+    height: 100%;
+    background: $background;
+    overflow: hidden hidden;
+}
+
+Banner > .banner--fill {
+    color: $white;
+}
+
+Banner > .banner--extrude {
+    color: $primary;
+}
+
+Banner > .banner--slim {
+    color: $white;
+    text-style: bold;
+}
+
+Banner > .banner--rule {
+    color: $primary;
+}
+
+Banner > .banner--signature {
+    color: $white;
+    text-style: bold;
+}
+
+Banner > .banner--accent {
+    color: $primary;
+    text-style: bold;
+}
+
+Banner > .banner--message {
+    color: $white;
+}
+
+Banner > .banner--key {
+    color: $primary;
+    text-style: bold;
+}
+
+/* ---------- Conversa ---------- */
+
+ChatPanel {
+    width: 100%;
+    height: 100%;
+}
+
+ChatPanel .session-header {
+    width: 100%;
+    height: 1;
+    padding: 0 1 0 2;
+    background: $surface;
+}
+
+ChatPanel #session-info {
+    width: 1fr;
+    color: $muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+ChatPanel #mode-badge {
+    width: auto;
+    padding: 0 1;
+    text-style: bold;
+    text-wrap: nowrap;
+}
+
+ChatPanel #mode-badge.-insert {
+    background: $primary;
+    color: $ink;
+}
+
+ChatPanel #mode-badge.-normal {
+    background: $white;
+    color: $ink;
+}
+
+ChatPanel #transcript {
+    height: 1fr;
+    padding: 1 1 0 1;
+    background: $background;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+MessageView {
+    height: auto;
+    margin: 0 0 1 0;
+    padding: 0 1 0 2;
+    background: $background;
+    border-left: outer $line;
+}
+
+MessageView .role {
+    height: 1;
+    color: $muted;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Markdown sem faixas de fundo: só os blocos de código (MarkdownFence) ganham superfície. */
+MessageView Markdown,
+MessageView MarkdownParagraph,
+MessageView MarkdownBulletList,
+MessageView MarkdownOrderedList,
+MessageView MarkdownListItem,
+MessageView MarkdownBlockQuote {
+    background: transparent;
+}
+
+MessageView Markdown {
+    margin: 0;
+    padding: 0;
+}
+
+MessageView MarkdownBlock > .code_inline {
+    background: transparent;
+    color: $primary;
+    text-style: bold;
+}
+
+MessageView MarkdownBlockQuote {
+    border-left: outer $primary-dim;
+}
+
+MessageView MarkdownFence {
+    background: $surface;
+    color: $text-soft;
+    border-left: outer $primary-dim;
+}
+
+MessageView.-user {
+    background: $surface;
+    border-left: outer $white;
+}
+
+MessageView.-user .role {
+    color: $white;
+}
+
+MessageView.-assistant {
+    border-left: outer $primary;
+}
+
+MessageView.-assistant .role {
+    color: $primary;
+}
+
+MessageView.-system Markdown {
+    color: $muted;
+}
+
+MessageView.-error {
+    border-left: outer $primary-dim;
+}
+
+MessageView.-error .role {
+    color: $primary-dim;
+}
+
+ChatPanel #prompt {
+    margin: 0 1;
+    background: $surface;
+    color: $white;
+    border: tall $line;
+}
+
+ChatPanel #prompt:focus {
+    border: tall $primary;
+}
+
+ChatPanel #prompt > .input--cursor {
+    background: $primary;
+    color: $ink;
+}
+
+ChatPanel #prompt > .input--placeholder {
+    color: $muted;
+}
+
+/* ---------- Diff / Terminal ---------- */
+
+SessionView {
+    width: 100%;
+    height: 100%;
+    padding: 1 2;
+    background: $background;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+SessionView Static {
+    width: 100%;
+}
+
+/* ---------- Footer de atalhos ---------- */
+
+StatusBar {
+    dock: bottom;
+    width: 100%;
+    height: 1;
+    background: $background;
+    overflow: hidden hidden;
+}
+
+StatusBar #sidebar-hint {
+    width: auto;
+    padding: 0 1;
+    background: $primary;
+    color: $ink;
+    text-style: bold;
+    text-wrap: nowrap;
+    display: none;
+}
+
+StatusBar #sidebar-hint.-visible {
+    display: block;
+}
+
+StatusBar .footer-variant {
+    width: 1fr;
+    text-align: center;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    display: none;
+}
+
+Screen.-wide StatusBar #footer-wide,
+Screen.-medium StatusBar #footer-medium,
+Screen.-compact StatusBar #footer-compact {
+    display: block;
+}
+
+/* ---------- Diálogos ---------- */
+
+HelpScreen, PromptScreen {
+    align: center middle;
+    background: $background 70%;
+}
+
+.dialog {
+    width: 80%;
+    min-width: 28;
+    max-width: 64;
+    height: auto;
+    max-height: 90%;
+    padding: 1 2;
+    background: $surface;
+    border: round $primary;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.dialog-title {
+    width: auto;
+    margin-bottom: 1;
+    padding: 0 1;
+    background: $primary;
+    color: $ink;
+    text-style: bold;
+}
+
+.dialog-hint {
+    margin-top: 1;
+    color: $muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dialog Input {
+    background: $background;
+    border: tall $primary;
+    color: $white;
+}
+
+.dialog Input > .input--cursor {
+    background: $primary;
+    color: $ink;
+}

@@ -1,0 +1,32 @@
+[project]
+name = "fnk-swarm"
+version = "0.1.0"
+description = "TUI para gerenciar múltiplos chats de IA simultâneos e orquestrar agentes de terminal"
+authors = [
+    { name = "Erick Fanka", email = "erickfanka@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.29.0",
+    "python-dotenv>=1.2.4",
+    "textual>=8.2.8",
+]
+
+[project.scripts]
+fnk-swarm = "fnk_swarm:main"
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "textual-dev>=1.8.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
