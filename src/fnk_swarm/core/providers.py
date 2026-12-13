@@ -1,4 +1,10 @@
-"""Provider falso para validar layout, navegação e streaming sem rede."""
+"""Providers de IA. Cada um expõe `stream(messages)` como iterador assíncrono de texto.
+
+Provider novo = classe com `name`, `models` (o primeiro é o padrão) e
+`async def stream(messages, *, model=None) -> AsyncIterator[str]`, registrada em
+`create_provider`. Erros esperados viram `ProviderError` (mensagem segura para a UI);
+cancelamento chega como `asyncio.CancelledError`.
+"""
 
 from __future__ import annotations
 
@@ -6,9 +12,28 @@ import asyncio
 import random
 import re
 from collections.abc import AsyncIterator, Sequence
+from typing import Protocol
 
+from fnk_swarm.core.config import ConfigError, Settings
 from fnk_swarm.core.models import Message, Role
-from fnk_swarm.core.providers.base import ProviderError
+
+__all__ = ["MockProvider", "Provider", "ProviderError", "create_provider"]
+
+
+class ProviderError(Exception):
+    """Falha do provider; a mensagem é exibida ao usuário (nunca inclua chaves)."""
+
+
+class Provider(Protocol):
+    name: str
+    models: tuple[str, ...]  # o primeiro é o padrão
+
+    def stream(self, messages: Sequence[Message], *, model: str | None = None) -> AsyncIterator[str]:
+        """Devolve a resposta do assistente em pedaços, na ordem."""
+        ...
+
+
+# ---------- Mock ----------
 
 _TOKEN = re.compile(r"\S+\s*|\s+")
 
@@ -42,6 +67,8 @@ Turn **{turn}**.""",
 
 
 class MockProvider:
+    """Provider falso para validar layout, navegação e streaming sem rede."""
+
     name = "mock"
     # mock-slow escreve 3x mais devagar: útil para ver vários streams em paralelo.
     models = ("mock-fast", "mock-slow")
@@ -71,3 +98,11 @@ class MockProvider:
             else:
                 await asyncio.sleep(0)
             yield token
+
+
+def create_provider(settings: Settings) -> Provider:
+    if settings.provider == "mock":
+        return MockProvider(delay=settings.mock_delay)
+    raise ConfigError(
+        f"provider {settings.provider!r} ainda não implementado; use FNK_SWARM_PROVIDER=mock"
+    )

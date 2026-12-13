@@ -28,10 +28,10 @@ def render_footer(groups: FooterSpec) -> Content:
     group_parts = []
     for group in groups:
         items = [
-            Content.from_markup("[b $primary]$k[/] [$muted]$d[/]", k=key, d=desc) for key, desc in group
+            Content.from_markup("[b $primary]$k[/] [$text-muted]$d[/]", k=key, d=desc) for key, desc in group
         ]
-        group_parts.append(Content.from_markup("[$line] • [/]").join(items))
-    return Content.from_markup("[$muted]  |  [/]").join(group_parts)
+        group_parts.append(Content.from_markup("[$text-muted] • [/]").join(items))
+    return Content.from_markup("[$text-muted]  |  [/]").join(group_parts)
 
 
 class StatusBar(Horizontal):

@@ -5,9 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from enum import StrEnum
-from itertools import count
-
-_session_ids = count(1)
+from uuid import uuid4
 
 
 class SessionKind(StrEnum):
@@ -43,7 +41,8 @@ class Session:
     model: str = ""  # vazio = primeiro modelo do provider
     status: SessionStatus = SessionStatus.IDLE
     messages: list[Message] = field(default_factory=list)
-    id: str = field(default_factory=lambda: f"s{next(_session_ids)}")
+    # Começa com letra: vira id de widget (`panel-<id>`). Único entre execuções (SQLite).
+    id: str = field(default_factory=lambda: f"s{uuid4().hex[:12]}")
 
     @property
     def is_busy(self) -> bool:

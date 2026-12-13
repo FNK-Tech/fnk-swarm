@@ -8,39 +8,48 @@ from __future__ import annotations
 
 from textual.theme import Theme
 
-TOKENS: dict[str, str] = {
-    "background": "#080A0E",  # canvas, preto profundo
-    "surface": "#0D1017",  # sidebar, painéis, input
-    "raised": "#17191D",  # item realçado (neutro, sem tom azul)
-    "line": "#24272C",  # divisores discretos (neutro)
-    "primary": "#FF9900",  # laranja FNK: bordas, aba ativa, badges, atalhos, cursor
-    "primary-dim": "#CC7A00",  # laranja secundário: abas inativas, estados secundários
-    "text": "#FFFFFF",  # branco: logo, títulos, itens ativos
-    "white": "#FFFFFF",  # alias de text utilizável em background/border ($text do Textual é "auto")
-    "text-soft": "#E6EDF3",  # corpo de texto
-    "muted": "#8B949E",  # subtítulos, dicas, itens inativos (~6:1 sobre surface)
-    "ink": "#080A0E",  # texto sobre laranja
+# Paleta estrita: exatamente estas 7 cores (tests/test_theme.py falha com qualquer outro hex).
+PALETTE: dict[str, str] = {
+    "background": "#080A0E",  # preto profundo: canvas, transcript, footer
+    "surface": "#0D1017",  # painéis: sidebar, input, mensagens do usuário, diálogos
+    "primary": "#FF9900",  # laranja FNK: bordas ativas, badges, cursor, teclas de atalho
+    "secondary": "#CC7A00",  # laranja secundário: abas/seções inativas, ERROR
+    "text": "#FFFFFF",  # branco puro: títulos, logo, textos ativos
+    "text-soft": "#E6EDF3",  # texto de leitura
+    "text-muted": "#8B949E",  # hints e estados inativos
 }
 
+# Aliases (mesmos hex da paleta): `$text` do Textual vale "auto 87%" e quebra o parse em
+# background/border, então use `$white`; `$ink` é o texto sobre laranja.
+TOKENS: dict[str, str] = {
+    **PALETTE,
+    "white": PALETTE["text"],
+    "ink": PALETTE["background"],
+}
+
+# Tons derivados por transparência (sem hex novo): realce de item focado e divisores.
+RAISED = f"{PALETTE['text-muted']} 18%"
+LINE = f"{PALETTE['text-muted']} 35%"
+
 # Variáveis próprias (além das do Textual) para markup de Content e TCSS.
-_CUSTOM = ("white", "raised", "line", "primary-dim", "text-soft", "muted", "ink")
+_CUSTOM = ("white", "secondary", "text-soft", "text-muted", "ink")
 
 FNK_DARK = Theme(
     name="fnk-dark",
     dark=True,
     primary=TOKENS["primary"],
-    secondary=TOKENS["primary-dim"],
+    secondary=TOKENS["secondary"],
     accent=TOKENS["primary"],
     warning=TOKENS["primary"],
-    error=TOKENS["primary-dim"],
+    error=TOKENS["secondary"],
     success=TOKENS["text"],
     foreground=TOKENS["text-soft"],
     background=TOKENS["background"],
     surface=TOKENS["surface"],
-    panel=TOKENS["raised"],
+    panel=TOKENS["surface"],
     variables={
         **{name: TOKENS[name] for name in _CUSTOM},
-        "block-cursor-background": TOKENS["raised"],
+        "block-cursor-background": RAISED,
         "block-cursor-foreground": TOKENS["text"],
         "block-cursor-text-style": "bold",
         "block-cursor-blurred-background": "transparent",
@@ -48,14 +57,14 @@ FNK_DARK = Theme(
         "input-cursor-background": TOKENS["primary"],
         "input-cursor-foreground": TOKENS["ink"],
         "input-selection-background": f"{TOKENS['primary']} 35%",
-        "scrollbar": TOKENS["line"],
-        "scrollbar-hover": TOKENS["primary-dim"],
+        "scrollbar": LINE,
+        "scrollbar-hover": TOKENS["secondary"],
         "scrollbar-active": TOKENS["primary"],
         "scrollbar-background": TOKENS["background"],
         "scrollbar-background-hover": TOKENS["background"],
         "scrollbar-background-active": TOKENS["background"],
         "scrollbar-corner-color": TOKENS["background"],
         "border": TOKENS["primary"],
-        "border-blurred": TOKENS["primary-dim"],
+        "border-blurred": TOKENS["secondary"],
     },
 )

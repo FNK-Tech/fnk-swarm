@@ -17,16 +17,25 @@
 - [x] Atalhos de uma tecla (n, a, N, ?, q) + diálogos de ajuda e de prompt
 - [x] Breakpoints -wide/-medium/-compact no `on_resize`, footer por breakpoint, badge ☰ ^B
 
+## Fase 0.6: multiplataforma (concluída)
+- [x] platformdirs em `core/paths.py` (dados, config, logs, db), só `pathlib.Path`
+- [x] `encoding="utf-8"` explícito em arquivos, `.env` e subprocessos
+- [x] `core/agents.py` com `shutil.which` + `asyncio.create_subprocess_exec` (sem tmux/POSIX)
+- [x] `core/storage.py` (SQLite) com testes; ainda não plugado na UI
+- [x] Paleta estrita de 7 cores com teste contra hex estranho; banner com o lockup ◆ FNK
+- [x] CI em matriz ubuntu/windows/macos; `.gitattributes` com LF
+- [x] Clone de trabalho no Windows (`C:\Users\Erick\Desktop\repositorios\fnk-tech\fnk-swarm`)
+
 ## Fase 1: providers reais
 - [ ] Provider HTTP com httpx (streaming SSE) atrás do mesmo `Provider.stream()`
 - [ ] Escolha de provider/modelo por sessão (não só global)
 - [ ] Tratamento de rate limit / timeout como `ProviderError` com mensagem amigável
 
 ## Fase 2: persistência
-- [ ] Histórico em SQLite em `~/.local/share/fnk-swarm/` (via `ensure_data_dir`)
+- [ ] Plugar `core/storage.py` no app: gravar mensagens ao enviar/terminar o stream
 - [ ] Restaurar sessões ao abrir; renomear e apagar chats
 
 ## Fase 3: agentes de terminal
-- [ ] Rodar agentes como subprocessos (sem `shell=True`), streaming de stdout no painel
+- [ ] Plugar `core/agents.py` na UI: streaming de stdout no painel Terminal
 - [ ] Status real dos agentes (OFF quando o binário não existe, LIVE quando rodando)
 - [ ] Enviar a mesma tarefa para vários agentes e comparar respostas

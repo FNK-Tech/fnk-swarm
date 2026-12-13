@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
-from fnk_swarm.core.paths import UnsafeDataDirError, resolve_data_dir
+from fnk_swarm.core.paths import UnsafeDataDirError, resolve_config_dir, resolve_data_dir
 
 
 class ConfigError(Exception):
@@ -20,6 +20,7 @@ class Settings:
     provider: str = "mock"
     mock_delay: float = 0.03
     data_dir: Path | None = None
+    config_dir: Path | None = None
 
     @staticmethod
     def api_key(env_name: str) -> str | None:
@@ -30,7 +31,8 @@ class Settings:
 
 def load_settings() -> Settings:
     # usecwd: procura o .env a partir do diretório atual, não do pacote instalado.
-    load_dotenv(find_dotenv(usecwd=True), override=False)
+    # encoding explícito: no Windows o padrão seria cp1252.
+    load_dotenv(find_dotenv(usecwd=True), override=False, encoding="utf-8")
 
     raw_delay = os.environ.get("FNK_SWARM_MOCK_DELAY", "0.03")
     try:
@@ -40,6 +42,7 @@ def load_settings() -> Settings:
 
     try:
         data_dir = resolve_data_dir(os.environ.get("FNK_SWARM_DATA_DIR") or None)
+        config_dir = resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None)
     except UnsafeDataDirError as exc:
         raise ConfigError(str(exc)) from exc
 
@@ -47,4 +50,5 @@ def load_settings() -> Settings:
         provider=os.environ.get("FNK_SWARM_PROVIDER", "mock").strip().lower() or "mock",
         mock_delay=mock_delay,
         data_dir=data_dir,
+        config_dir=config_dir,
     )

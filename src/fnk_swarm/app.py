@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -9,7 +11,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher
 
-from fnk_swarm.core.config import Settings
+from fnk_swarm.core.config import ConfigError, Settings, load_settings
 from fnk_swarm.core.models import Session, SessionKind
 from fnk_swarm.core.providers import Provider, create_provider
 from fnk_swarm.styles import FNK_DARK, MAIN_CSS
@@ -304,5 +306,16 @@ class FnkSwarmApp(App[None]):
             self.set_focus(None)
 
 
+def main() -> None:
+    """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
+    try:
+        settings = load_settings()
+        app = FnkSwarmApp(settings=settings)
+    except ConfigError as exc:
+        print(f"fnk-swarm: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+    app.run()
+
+
 if __name__ == "__main__":
-    FnkSwarmApp().run()
+    main()

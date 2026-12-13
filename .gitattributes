@@ -1,0 +1,5 @@
+# Finais de linha LF em todo SO (o checkout no Windows não vira CRLF).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

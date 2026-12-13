@@ -206,8 +206,8 @@ async def test_ctrl_b_hides_sidebar_in_wide():
 
 
 @pytest.mark.parametrize(
-    "size,tier", [((130, 40), "full"), ((80, 24), "compact"), ((80, 18), "minimal"), ((60, 30), "compact"), ((44, 30), "minimal"),
-                  ((120, 12), "minimal")],
+    "size,tier", [((130, 40), "full"), ((80, 24), "full"), ((80, 18), "compact"), ((60, 30), "full"), ((44, 30), "full"),
+                  ((120, 12), "minimal"), ((30, 16), "minimal")],
 )
 async def test_banner_tiers_follow_size(size, tier):
     app = make_app()

@@ -7,14 +7,12 @@
 
 $background: #080A0E;
 $surface: #0D1017;
-$raised: #17191D;
-$line: #24272C;
 $primary: #FF9900;
-$primary-dim: #CC7A00;
+$secondary: #CC7A00;
 $text: #FFFFFF;
-$white: #FFFFFF;
 $text-soft: #E6EDF3;
-$muted: #8B949E;
+$text-muted: #8B949E;
+$white: #FFFFFF;
 $ink: #080A0E;
 
 /* ---------- Raiz ---------- */
@@ -71,7 +69,7 @@ Sidebar.-hidden {
     max-width: 100%;
     padding: 0 1;
     margin-bottom: 1;
-    background: $primary-dim;
+    background: $secondary;
     color: $ink;
     text-style: bold;
     text-wrap: nowrap;
@@ -89,7 +87,7 @@ Sidebar.-hidden {
 .empty-hint {
     width: 100%;
     padding: 0 1;
-    color: $muted;
+    color: $text-muted;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
@@ -107,7 +105,7 @@ Sidebar ListView > SessionItem.-highlight {
 }
 
 Sidebar ListView:focus > SessionItem.-highlight {
-    background: $raised;
+    background: $text-muted 18%;
 }
 
 SessionItem {
@@ -132,7 +130,7 @@ SessionItem.-active .marker {
 
 SessionItem .session-title {
     width: 1fr;
-    color: $muted;
+    color: $text-muted;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
@@ -145,7 +143,7 @@ SessionItem.-active .session-title {
 SessionItem .status {
     width: auto;
     padding-left: 1;
-    color: $muted;
+    color: $text-muted;
     text-wrap: nowrap;
 }
 
@@ -173,7 +171,7 @@ SessionItem.-ready .status {
 }
 
 SessionItem.-error .status {
-    color: $primary-dim;
+    color: $secondary;
     text-style: bold;
 }
 
@@ -201,7 +199,7 @@ FolderTabs > .folder-tabs--active {
 }
 
 FolderTabs > .folder-tabs--inactive {
-    color: $primary-dim;
+    color: $secondary;
 }
 
 FolderTabs > .folder-tabs--label-active {
@@ -210,7 +208,7 @@ FolderTabs > .folder-tabs--label-active {
 }
 
 FolderTabs > .folder-tabs--label {
-    color: $muted;
+    color: $text-muted;
 }
 
 #workspace {
@@ -236,42 +234,6 @@ Banner {
     overflow: hidden hidden;
 }
 
-Banner > .banner--fill {
-    color: $white;
-}
-
-Banner > .banner--extrude {
-    color: $primary;
-}
-
-Banner > .banner--slim {
-    color: $white;
-    text-style: bold;
-}
-
-Banner > .banner--rule {
-    color: $primary;
-}
-
-Banner > .banner--signature {
-    color: $white;
-    text-style: bold;
-}
-
-Banner > .banner--accent {
-    color: $primary;
-    text-style: bold;
-}
-
-Banner > .banner--message {
-    color: $white;
-}
-
-Banner > .banner--key {
-    color: $primary;
-    text-style: bold;
-}
-
 /* ---------- Conversa ---------- */
 
 ChatPanel {
@@ -288,7 +250,7 @@ ChatPanel .session-header {
 
 ChatPanel #session-info {
     width: 1fr;
-    color: $muted;
+    color: $text-muted;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
@@ -323,12 +285,12 @@ MessageView {
     margin: 0 0 1 0;
     padding: 0 1 0 2;
     background: $background;
-    border-left: outer $line;
+    border-left: outer $text-muted 35%;
 }
 
 MessageView .role {
     height: 1;
-    color: $muted;
+    color: $text-muted;
     text-style: bold;
     text-wrap: nowrap;
     text-overflow: ellipsis;
@@ -356,13 +318,13 @@ MessageView MarkdownBlock > .code_inline {
 }
 
 MessageView MarkdownBlockQuote {
-    border-left: outer $primary-dim;
+    border-left: outer $secondary;
 }
 
 MessageView MarkdownFence {
     background: $surface;
     color: $text-soft;
-    border-left: outer $primary-dim;
+    border-left: outer $secondary;
 }
 
 MessageView.-user {
@@ -383,22 +345,22 @@ MessageView.-assistant .role {
 }
 
 MessageView.-system Markdown {
-    color: $muted;
+    color: $text-muted;
 }
 
 MessageView.-error {
-    border-left: outer $primary-dim;
+    border-left: outer $secondary;
 }
 
 MessageView.-error .role {
-    color: $primary-dim;
+    color: $secondary;
 }
 
 ChatPanel #prompt {
     margin: 0 1;
     background: $surface;
     color: $white;
-    border: tall $line;
+    border: tall $text-muted 35%;
 }
 
 ChatPanel #prompt:focus {
@@ -411,7 +373,7 @@ ChatPanel #prompt > .input--cursor {
 }
 
 ChatPanel #prompt > .input--placeholder {
-    color: $muted;
+    color: $text-muted;
 }
 
 /* ---------- Diff / Terminal ---------- */
@@ -498,7 +460,7 @@ HelpScreen, PromptScreen {
 
 .dialog-hint {
     margin-top: 1;
-    color: $muted;
+    color: $text-muted;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }

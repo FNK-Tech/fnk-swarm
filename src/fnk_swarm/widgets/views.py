@@ -43,17 +43,17 @@ class DiffView(SessionView):
         replies = [m for m in session.messages if m.role is Role.ASSISTANT] if session else []
         if not session or session.kind is not SessionKind.AGENT or not replies:
             name = session.title if session else "this session"
-            return [_line("[$muted]No code changes from $name yet.[/]", name=name)]
+            return [_line("[$text-muted]No code changes from $name yet.[/]", name=name)]
         out = []
         for raw in MOCK_DIFF.splitlines():
             if raw.startswith(("+++", "---")):
                 out.append(_line("[b $white]$t[/]", t=raw))
             elif raw.startswith("@@"):
-                out.append(_line("[$muted]$t[/]", t=raw))
+                out.append(_line("[$text-muted]$t[/]", t=raw))
             elif raw.startswith("+"):
                 out.append(_line("[$primary]$t[/]", t=raw))
             elif raw.startswith("-"):
-                out.append(_line("[$primary-dim]$t[/]", t=raw))
+                out.append(_line("[$secondary]$t[/]", t=raw))
             else:
                 out.append(_line("[$text-soft]$t[/]", t=raw))
         return out
@@ -63,17 +63,17 @@ class TerminalView(SessionView):
     def lines(self, session: Session | None) -> list[Content]:
         if not session or session.kind is not SessionKind.AGENT:
             return [
-                _line("[$muted]The terminal is attached to agents only.[/]"),
-                _line("[$muted]Press [b $primary]a[/] to spin one up.[/]"),
+                _line("[$text-muted]The terminal is attached to agents only.[/]"),
+                _line("[$text-muted]Press [b $primary]a[/] to spin one up.[/]"),
             ]
-        out = [_line("[$muted]$ fnk-agent attach $name  # mock[/]", name=session.title)]
+        out = [_line("[$text-muted]$ fnk-agent attach $name  # mock[/]", name=session.title)]
         for msg in session.messages:
             if msg.role is Role.USER:
                 out.append(_line("[b $primary]❯[/] [$white]$t[/]", t=msg.content))
             elif msg.role is Role.ASSISTANT and msg.content:
                 first = msg.content.strip().splitlines()[0][:120]
-                out.append(_line("[$muted]  $t[/]", t=first))
+                out.append(_line("[$text-muted]  $t[/]", t=first))
                 out.append(_line("[$white]  ✓ done[/]"))
         if len(out) == 1:
-            out.append(_line("[$white]$name ready.[/] [$muted]Send a task from Preview / Chat.[/]", name=session.title))
+            out.append(_line("[$white]$name ready.[/] [$text-muted]Send a task from Preview / Chat.[/]", name=session.title))
         return out
