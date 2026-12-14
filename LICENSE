@@ -1,0 +1,68 @@
+FNK Swarm — Source-Available License
+
+Copyright © 2026 FNK Tech (Erick da Cruz Fanka) — All Rights Reserved
+
+The source code of FNK Swarm (the "Software") is made available for viewing.
+It is NOT open source. All rights not expressly granted below are reserved by
+FNK Tech.
+
+1. PERMITTED USE
+
+   You may, free of charge:
+
+   a) view, read and study the source code;
+   b) clone this repository and fork it on GitHub;
+   c) install and run the Software, and modify your copy, exclusively for your
+      own personal use or for internal use within your own organization;
+   d) modify the code in your fork for the purpose of submitting Pull Requests
+      to the official repository https://github.com/FNK-Tech/fnk-swarm.
+
+2. RESTRICTIONS
+
+   You may NOT, without prior written permission from FNK Tech:
+
+   a) redistribute, publish, sell, resell, sublicense or rent the Software or
+      any modified version of it, in source or binary form;
+   b) offer the Software, or any work based on it, as a hosted, managed or
+      commercial service to third parties;
+   c) publish derivative, renamed or rebranded versions of the Software, except
+      a public fork on GitHub whose purpose is to contribute changes back to the
+      official repository;
+   d) remove or alter this license, the copyright notice or the FNK Tech and
+      FNK Swarm names and logos.
+
+3. CONTRIBUTIONS
+
+   By submitting any Pull Request, issue, patch, suggestion or other material
+   (a "Contribution") to https://github.com/FNK-Tech/fnk-swarm, you grant FNK
+   Tech a worldwide, perpetual, irrevocable, non-exclusive, royalty-free,
+   transferable and sublicensable license to use, copy, modify, adapt, publish,
+   distribute and otherwise exploit the Contribution as an integral part of
+   FNK Swarm or any other FNK Tech product. You represent that you have the
+   right to grant this license and that the Contribution is your original work.
+
+4. THIRD-PARTY SOFTWARE
+
+   The Software depends on third-party libraries (for example Textual, Rich,
+   python-dotenv and platformdirs) and runs third-party command line agents
+   (for example Claude Code, OpenCode and Codex). Those are governed by their
+   own licenses and terms, not by this license.
+
+5. TERMINATION
+
+   Any use outside these terms automatically terminates the permissions
+   granted above. Upon termination you must stop using the Software and delete
+   your copies, except a fork kept solely as the source of Pull Requests
+   already submitted.
+
+6. NO WARRANTY
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL FNK
+   TECH OR THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+   IN CONNECTION WITH THE SOFTWARE OR ITS USE. AI agents launched by the
+   Software act on your files under your own responsibility.
+
+Contact: https://fnktech.com.br

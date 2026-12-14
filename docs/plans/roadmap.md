@@ -43,6 +43,14 @@
 - [x] Prompt `guided` pede blocos ```text por instância (9 idiomas), com migração do padrão antigo
 - [x] Remover o atalho `l` e o seletor de idioma do banner (idioma só em Settings)
 
+## Fase 0.9: distribuição pública Source-Available (concluída)
+- [x] `LICENSE` proprietário com cláusula de contribuição + `CONTRIBUTING.md`
+- [x] hatchling com `styles/*.tcss` no wheel; `--version`/`--help`; `.env` do cwd + global
+- [x] Zero-config (detecta claude/opencode/codex) e aviso no banner sem agentes
+- [x] `scripts/install.sh` e `scripts/install.ps1`; logo `assets/logo.svg`; README em inglês
+- [x] CI: `uv build` + `uv tool install` do wheel + `fnk-swarm --version` fora do repo
+- [ ] Tornar o repositório público (os instaladores e o `uv tool install git+https` dependem disso)
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [ ] Escolher o agente por instância na UI (hoje: padrão das Settings ou `spawn --agent`)

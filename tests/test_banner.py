@@ -113,3 +113,11 @@ def test_banner_has_only_lockup_and_instruction():
         text = plain(rows)
         assert "EN • PT" not in text and "'l'" not in text and "[ " not in text
         assert "'a'" in text and "','" in text
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+@pytest.mark.parametrize("width", [20, 44, 64, 130])
+def test_no_agents_warning_fits(lang, width):
+    _, rows = Banner().choose(width, 40, lang, no_agents=True)
+    assert all(row_width(row) <= max(width - 4, 2) for row in rows), (lang, width)
+    assert "✕" in plain(rows)

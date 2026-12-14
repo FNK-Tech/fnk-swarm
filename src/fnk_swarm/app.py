@@ -16,7 +16,15 @@ from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher, Input, TextArea
 
 from fnk_swarm.core import spawn
-from fnk_swarm.core.agents import KNOWN_AGENTS, AgentSpec, detect_agents, find_executable, spec_for
+from fnk_swarm import __version__
+from fnk_swarm.core.agents import (
+    KNOWN_AGENTS,
+    AgentSpec,
+    detect_agents,
+    find_executable,
+    first_available_agent,
+    spec_for,
+)
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
 from fnk_swarm.core.i18n import t
 from fnk_swarm.core.models import Session, SessionKind
@@ -120,7 +128,7 @@ class FnkSwarmApp(App[None]):
         super().__init__()
         self.settings = settings or Settings()
         self.persist = persist and self.settings.config_path is not None
-        self.config = config or load_config(self.settings.config_path if persist else None)
+        self.config = config or self._initial_config()
         self.agent_specs = tuple(agents)
         self.poll_spawn = poll_spawn and self.settings.data_dir is not None
         self.cwd = cwd
@@ -129,8 +137,22 @@ class FnkSwarmApp(App[None]):
         self.view = "terminal"
         self.layout_mode = "wide"
         self._applied_accent = ""
+        self.agents_missing = False  # nenhum CLI conhecido no PATH: o banner mostra como instalar
         # Registrado antes do CSS ser aplicado: o markup de Content usa as variáveis do tema.
         self._register_accent_theme(self.config.accent)
+
+    def _initial_config(self) -> AppConfig:
+        """config.json salvo; na primeira execução (sem arquivo), o primeiro agente instalado
+        (claude, opencode, codex) vira o padrão e a config é gravada."""
+        path = self.settings.config_path if self.persist else None
+        if path is None or path.is_file():
+            return load_config(path)
+        config = AppConfig()
+        found = first_available_agent()
+        if found:
+            config = config.with_changes(default_agent=found)
+            save_config(config, path)
+        return config
 
     # ---------- idioma e acento ----------
 
@@ -189,6 +211,8 @@ class FnkSwarmApp(App[None]):
 
     def compose(self) -> ComposeResult:
         detected = [a.spec.name for a in detect_agents(self.agent_specs) if a.available]
+        # Nenhum CLI conhecido e o default_agent também não está no PATH.
+        self.agents_missing = not detected and find_executable(self.config.default_agent) is None
         with Horizontal(id="body"):
             yield Sidebar(id="sidebar")
             with Vertical(id="main"):
@@ -206,7 +230,7 @@ class FnkSwarmApp(App[None]):
         self.apply_accent(self.config.accent)
         self._apply_layout_mode(self.size.width, self.size.height)
         self.sidebar.focus_session(None)
-        if self.config.auto_start_orchestrator:
+        if self.config.auto_start_orchestrator and not self.agents_missing:
             await self.start_orchestrator()
         if self.poll_spawn:
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
@@ -535,7 +559,12 @@ class FnkSwarmApp(App[None]):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="fnk-swarm", description="FNK Swarm: terminal agent orchestrator")
+    parser = argparse.ArgumentParser(
+        prog="fnk-swarm",
+        description="FNK Swarm: orchestrate terminal AI agents (Claude Code, OpenCode, Codex...) "
+        "in the current folder.",
+    )
+    parser.add_argument("-V", "--version", action="version", version=f"fnk-swarm {__version__}")
     sub = parser.add_subparsers(dest="command")
     sp = sub.add_parser("spawn", help="queue a new agent instance in the running FNK Swarm")
     sp.add_argument("--name", required=True, help="instance name shown in the sidebar")
@@ -565,8 +594,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             except ValueError as exc:
                 print(f"fnk-swarm: {exc}", file=sys.stderr)
                 raise SystemExit(2) from exc
-        settings = load_settings()
-        app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=Path.cwd())
+        cwd = Path.cwd()  # agentes e Orquestrador rodam na pasta de onde o usuário chamou
+        settings = load_settings(cwd)
+        app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=cwd)
     except ConfigError as exc:
         print(f"fnk-swarm: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc

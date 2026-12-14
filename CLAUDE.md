@@ -14,10 +14,37 @@ uv run fnk-swarm             # abre a TUI (entrada: fnk_swarm.app:main; ou uv ru
 uv run fnk-swarm spawn --name <nome> --prompt <texto> [--agent <cli>]   # enfileira uma instância
 uv run textual run --dev src/fnk_swarm/app.py   # com o console de devtools (`uv run textual console`)
 uv run pytest -q             # testes (Textual pilot + agente falso em Python, sem terminal real)
+uv run fnk-swarm --version   # -V / --help também; saem antes de abrir o Textual
+uv build                     # wheel + sdist em dist/ (hatchling; o wheel leva styles/*.tcss)
+uv tool install --editable . # comando global `fnk-swarm` a partir do clone
 ```
 
 Dependências: só com `uv add <pacote>` / `uv add --dev <pacote>`; nunca `pip install`.
 Python >= 3.12. Plano e próximos passos ficam em `docs/plans/roadmap.md`: marque os itens ao concluir.
+
+## Distribuição (Source-Available)
+
+- **Licença proprietária**: `LICENSE` (Copyright © 2026 FNK Tech, All Rights Reserved). Pode ver,
+  clonar, fazer fork e modificar para uso próprio/interno ou para PRs ao `FNK-Tech/fnk-swarm`;
+  proibido redistribuir, revender, hospedar como serviço ou publicar versões rebranded. Enviar PR,
+  issue ou patch concede à FNK Tech licença perpétua sobre a contribuição (§3).
+  `CONTRIBUTING.md` explica o fluxo. Nunca troque por licença open source sem o dono pedir.
+- `pyproject.toml`: `license = { text = "Proprietary - All Rights Reserved" }` + classifier
+  `License :: Other/Proprietary License`; build com **hatchling**, `include` explícito de
+  `src/fnk_swarm/styles/*.tcss` (o TUI lê o CSS em tempo de execução). `__version__` em
+  `__init__.py` tem de ser igual ao `version` do `pyproject.toml` (há teste).
+- Instalação: `scripts/install.sh` (Linux/macOS) e `scripts/install.ps1` (Windows, só ASCII para
+  o PowerShell 5.1) instalam o uv se faltar e rodam `uv tool install --force git+https://...`;
+  `FNK_SWARM_REPO` troca a origem (útil para testar com um caminho local).
+- Execução global: `main()` usa `Path.cwd()` como pasta dos agentes e carrega `<cwd>/.env` e depois
+  `<user_config_dir>/.env` (nenhum sobrescreve o que já está no ambiente).
+- **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`)
+  vira o `default_agent` e a config é gravada. Sem nenhum agente no PATH, o Orquestrador não sobe
+  e o banner mostra `banner.no_agents` (como instalar); nada é gravado, para detectar de novo.
+- CI: além do pytest, `uv build`, `uv tool install dist/*.whl` e `fnk-swarm --version` numa pasta
+  vazia fora do repo, conferindo que o `main.tcss` foi no wheel (Ubuntu, Windows e macOS).
+- README em inglês (padrão FNK Tech: bloco centralizado, logo `assets/logo.svg`, badges em
+  `0C0E12`). A logo usa só `#FF9900`, `#FFFFFF` e o contorno `#080A0E`.
 
 ## Arquitetura (agents-only)
 
@@ -33,14 +60,15 @@ src/fnk_swarm/
 │   ├── config.py      # Settings (ambiente/.env) + AppConfig (config.json) + presets de cor
 │   ├── paths.py       # platformdirs: dados/config/config.json/db/logs/spawn-queue + trava do repo
 │   ├── models.py      # Session (ORCHESTRATOR|INSTANCE, agente, agent_session), Message, status
-│   ├── agents.py      # AgentSpec por CLI, shutil.which + asyncio.create_subprocess_exec
+│   ├── agents.py      # AgentSpec por CLI, shutil.which + asyncio.create_subprocess_exec,
+│   │                  # first_available_agent (zero-config)
 │   ├── spawn.py       # fila de arquivos do `fnk-swarm spawn` (enqueue/drain atômicos)
 │   └── storage.py     # histórico SQLite (sessões + mensagens); ainda não plugado na UI
 ├── widgets/           # um widget por arquivo
 │   ├── _tr.py         # tr(widget, key): idioma e acento vindos do app
 │   ├── sidebar.py     # ORCHESTRATOR (topo, só quando existe) + INSTANCES, status traduzidos
 │   ├── folder_tabs.py # abas estilo pasta: Terminal, Diff, Settings (rótulos i18n, cell_len)
-│   ├── banner.py      # empty state: lockup FNK + instrução inicial
+│   ├── banner.py      # empty state: lockup FNK + instrução inicial (+ aviso sem agentes)
 │   ├── agent_panel.py # aba Terminal: cabeçalho INSERT/NORMAL, saída selecionável, Copy: [ Prompt N ], Input
 │   ├── views.py       # aba Diff (mock até ler `git diff` real)
 │   ├── settings_view.py # aba Settings: Select, Switch, Input, TextArea, Button

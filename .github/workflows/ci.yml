@@ -26,3 +26,21 @@ jobs:
         run: uv sync --locked
       - name: Testes
         run: uv run pytest -q
+      # Empacotamento: o wheel instalado como ferramenta global precisa rodar de qualquer pasta
+      # e levar o main.tcss junto (sem ele o TUI quebra fora do repositório).
+      - name: Build do wheel
+        run: uv build
+      - name: Instalar o wheel como ferramenta global
+        shell: bash
+        run: |
+          uv tool install --force dist/*.whl
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+          echo "WHEEL=$(ls "$PWD"/dist/*.whl)" >> "$GITHUB_ENV"
+      - name: fnk-swarm --version fora do repositório
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
+          fnk-swarm --version | grep -E '^fnk-swarm [0-9]+\.[0-9]+\.[0-9]+'
+          fnk-swarm --help > /dev/null
+          uv run --no-project --isolated --with "$WHEEL" python -c \
+            "from fnk_swarm.styles import MAIN_CSS; assert MAIN_CSS.is_file(), MAIN_CSS; print('css ok:', MAIN_CSS)"

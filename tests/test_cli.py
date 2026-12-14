@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+
+import pytest
+
+from fnk_swarm import __version__
+from fnk_swarm import app as app_module
+from fnk_swarm.app import FnkSwarmApp, main
+from fnk_swarm.core.config import Settings
+from fnk_swarm.widgets import Banner
+
+from .conftest import WIDE
+
+
+@pytest.mark.parametrize("flag", ["--version", "-V"])
+def test_version_flag_exits_before_textual(flag, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main([flag])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == f"fnk-swarm {__version__}"
+
+
+def test_help_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    assert "fnk-swarm" in out and "spawn" in out and "--version" in out
+
+
+def test_module_entry_point_runs_from_any_folder(tmp_path):
+    result = subprocess.run([sys.executable, "-m", "fnk_swarm", "--version"], cwd=tmp_path,
+                            capture_output=True, text=True, encoding="utf-8", check=True)
+    assert result.stdout.strip() == f"fnk-swarm {__version__}"
+
+
+async def test_first_run_picks_installed_agent_and_saves(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_module, "first_available_agent", lambda: "opencode")
+    app = FnkSwarmApp(settings=Settings(data_dir=tmp_path / "d", config_dir=tmp_path / "c"), persist=True)
+    assert app.config.default_agent == "opencode"
+    saved = json.loads((tmp_path / "c" / "config.json").read_text(encoding="utf-8"))
+    assert saved["default_agent"] == "opencode"
+
+
+async def test_existing_config_is_not_redetected(tmp_path, monkeypatch):
+    (tmp_path / "c").mkdir()
+    (tmp_path / "c" / "config.json").write_text('{"default_agent": "aider"}', encoding="utf-8")
+    monkeypatch.setattr(app_module, "first_available_agent", lambda: "claude")
+    app = FnkSwarmApp(settings=Settings(data_dir=tmp_path / "d", config_dir=tmp_path / "c"), persist=True)
+    assert app.config.default_agent == "aider"
+
+
+async def test_no_agent_installed_shows_warning(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_module, "first_available_agent", lambda: None)
+    monkeypatch.setattr(app_module, "find_executable", lambda name: None)  # nada no PATH
+    app = FnkSwarmApp(settings=Settings(data_dir=tmp_path / "d", config_dir=tmp_path / "c"),
+                      persist=True, agents=())
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.pause()
+        assert app.agents_missing and app.sessions == {}  # sem Orquestrador fadado a falhar
+        assert not (tmp_path / "c" / "config.json").exists()  # detecta de novo na próxima abertura
+        text = "\n".join("".join(seg.text for seg in strip) for strip in app.screen._compositor.render_strips())
+        assert "No agent CLI found in PATH. Install Claude Code" in " ".join(text.split())
+
+
+def test_package_metadata_matches_and_ships_css():
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["version"] == __version__  # `--version` e o wheel não divergem
+    assert "License :: Other/Proprietary License" in project["project"]["classifiers"]
+    wheel = project["tool"]["hatch"]["build"]["targets"]["wheel"]
+    assert "src/fnk_swarm/styles/*.tcss" in wheel["include"]
+    for name in ("LICENSE", "CONTRIBUTING.md", "README.md", "assets/logo.svg",
+                 "scripts/install.sh", "scripts/install.ps1"):
+        assert (root / name).is_file(), name

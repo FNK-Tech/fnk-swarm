@@ -149,3 +149,22 @@ def test_saved_old_default_prompt_migrates_to_new_default(tmp_path):
 def test_old_default_still_syncs_on_language_change():
     old = AppConfig(language="fr", orchestrator_prompt=t("orchestrator.guided", "fr"))
     assert old.with_changes(language="ja").orchestrator_prompt == default_orchestrator_prompt("ja", "guided")
+
+
+def test_load_settings_uses_cwd_env_then_config_dir_env(monkeypatch, tmp_path):
+    project, cfg = tmp_path / "projeto", tmp_path / "cfg"
+    project.mkdir()
+    cfg.mkdir()
+    (project / ".env").write_text("FNK_A=projeto ✓\n", encoding="utf-8")
+    (cfg / ".env").write_text("FNK_A=global\nFNK_B=global ✓\n", encoding="utf-8")
+    for var in ("FNK_A", "FNK_B", "FNK_SWARM_DATA_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("FNK_SWARM_CONFIG_DIR", str(cfg))
+    try:
+        settings = load_settings(project)
+        assert settings.config_dir == cfg.resolve()
+        assert Settings.api_key("FNK_A") == "projeto ✓"  # o .env do projeto vence
+        assert Settings.api_key("FNK_B") == "global ✓"  # fallback do config dir
+    finally:
+        monkeypatch.delenv("FNK_A", raising=False)
+        monkeypatch.delenv("FNK_B", raising=False)

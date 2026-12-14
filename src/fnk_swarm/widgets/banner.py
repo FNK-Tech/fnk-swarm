@@ -192,7 +192,7 @@ class Banner(Widget):
     def on_resize(self, event: events.Resize) -> None:
         self.refresh()
 
-    def _layouts(self, width: int, lang: str) -> list[tuple[str, Grid]]:
+    def _layouts(self, width: int, lang: str, no_agents: bool = False) -> list[tuple[str, Grid]]:
         """Candidatos do mais rico ao mais simples; o primeiro que cabe vence."""
         blank: Row = []
         avail = max(10, width - 4)
@@ -201,14 +201,20 @@ class Banner(Widget):
         minimal_head: Row = [("◆", "white"), (" ", ""), *[(c, "orange") for c in "FNK"],
                              (" ", ""), *[(c, "white") for c in "SWARM"]]
         short = wrap_cells(message_chunks(lang, short=True), avail)
+        if no_agents:
+            warning: list[Cell] = [("✕ " + t("banner.no_agents", lang), "orange")]
+            msg = [*msg, blank, *wrap_cells(warning, min(avail, 72))]
+            short = [*short, blank, *wrap_cells(warning, avail)]
         return [
             ("full", [*build_lockup(True), blank, signature, blank, blank, *msg]),
             ("compact", [*build_lockup(False), blank, signature, blank, *msg]),
             ("minimal", [minimal_head, blank, *short]),
         ]
 
-    def choose(self, width: int, height: int, lang: str = DEFAULT_LANGUAGE) -> tuple[str, Grid]:
-        for tier, rows in self._layouts(width, lang):
+    def choose(
+        self, width: int, height: int, lang: str = DEFAULT_LANGUAGE, no_agents: bool = False
+    ) -> tuple[str, Grid]:
+        for tier, rows in self._layouts(width, lang, no_agents):
             fits = all(row_width(row) <= width - 4 for row in rows) and len(rows) <= height
             if tier == "minimal" or fits:
                 return tier, rows
@@ -218,7 +224,7 @@ class Banner(Widget):
         width, height = self.size.width, self.size.height
         if width <= 0 or height <= 0:
             return Text()
-        self.tier, rows = self.choose(width, height, lang_of(self))
+        self.tier, rows = self.choose(width, height, lang_of(self), getattr(self.app, "agents_missing", False))
         style_map = styles(accent_of(self))
         top = max(0, (height - len(rows)) // 2)
         visible = rows[: max(0, height - top)]

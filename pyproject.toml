@@ -1,23 +1,53 @@
 [project]
 name = "fnk-swarm"
 version = "0.1.0"
-description = "TUI para gerenciar múltiplos chats de IA simultâneos e orquestrar agentes de terminal"
+description = "Terminal UI to orchestrate AI coding agents (Claude Code, OpenCode, Codex...) in parallel"
+readme = "README.md"
 authors = [
-    { name = "Erick Fanka", email = "erickfanka@gmail.com" }
+    { name = "FNK Tech (Erick da Cruz Fanka)", email = "erickfanka@gmail.com" }
 ]
+license = { text = "Proprietary - All Rights Reserved" }
 requires-python = ">=3.12"
+keywords = ["tui", "textual", "ai-agents", "claude-code", "orchestrator", "terminal"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: Other/Proprietary License",
+    "Natural Language :: English",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+]
 dependencies = [
     "platformdirs>=4.14.10",
     "python-dotenv>=1.2.4",
     "textual>=8.2.8",
 ]
 
+[project.urls]
+Homepage = "https://fnktech.com.br"
+Repository = "https://github.com/FNK-Tech/fnk-swarm"
+Issues = "https://github.com/FNK-Tech/fnk-swarm/issues"
+
 [project.scripts]
 fnk-swarm = "fnk_swarm.app:main"
 
 [build-system]
-requires = ["uv_build>=0.13.12,<0.14.0"]
-build-backend = "uv_build"
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+# O TUI lê styles/main.tcss em tempo de execução: o arquivo precisa ir no wheel.
+[tool.hatch.build.targets.wheel]
+packages = ["src/fnk_swarm"]
+include = ["src/fnk_swarm/**/*.py", "src/fnk_swarm/styles/*.tcss"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/fnk_swarm", "tests", "scripts", "assets", "README.md", "LICENSE", "CONTRIBUTING.md"]
 
 [dependency-groups]
 dev = [

@@ -101,6 +101,14 @@ def find_executable(command: str) -> Path | None:
     return Path(found) if found else None
 
 
+# Ordem de preferência na primeira execução (sem config.json).
+FIRST_RUN_AGENTS = ("claude", "opencode", "codex")
+
+
+def first_available_agent(names: Sequence[str] = FIRST_RUN_AGENTS) -> str | None:
+    return next((name for name in names if find_executable(name)), None)
+
+
 def detect_agents(specs: Sequence[AgentSpec] = KNOWN_AGENTS) -> list[AgentAvailability]:
     return [AgentAvailability(spec, find_executable(spec.command)) for spec in specs]
 

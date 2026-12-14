@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from dotenv import find_dotenv, load_dotenv
+from dotenv import load_dotenv
 
 from fnk_swarm.core.i18n import (
     DEFAULT_LANGUAGE,
@@ -81,13 +81,17 @@ class Settings:
         return config_file(self.config_dir) if self.config_dir else None
 
 
-def load_settings() -> Settings:
-    # usecwd: procura o .env a partir do diretório atual; encoding explícito (Windows = cp1252).
-    load_dotenv(find_dotenv(usecwd=True), override=False, encoding="utf-8")
+def load_settings(cwd: Path | None = None) -> Settings:
+    """Ambiente: `<cwd>/.env` (projeto de onde `fnk-swarm` foi chamado) e, como fallback,
+    `<user_config_dir>/.env`. Nenhum dos dois sobrescreve variáveis já exportadas no shell."""
+    cwd = cwd or Path.cwd()
+    load_dotenv(cwd / ".env", override=False, encoding="utf-8")  # encoding explícito: Windows = cp1252
     try:
+        config_dir = resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None)
+        load_dotenv(config_dir / ".env", override=False, encoding="utf-8")
         return Settings(
             data_dir=resolve_data_dir(os.environ.get("FNK_SWARM_DATA_DIR") or None),
-            config_dir=resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None),
+            config_dir=config_dir,
         )
     except UnsafeDataDirError as exc:
         raise ConfigError(str(exc)) from exc

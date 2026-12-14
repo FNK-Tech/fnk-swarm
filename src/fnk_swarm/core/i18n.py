@@ -37,6 +37,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "en": {
         "banner.instructions": "No agents running yet. Press {a} to spin up an agent or {settings} to open Settings.",
         "banner.short": "Press {a} for an agent · {settings} Settings",
+        "banner.no_agents": "No agent CLI found in PATH. Install Claude Code, OpenCode or Codex and reopen FNK Swarm.",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Settings",
@@ -140,6 +141,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "pt": {
         "banner.instructions": "Nenhum agente rodando ainda. Pressione {a} para criar um agente ou {settings} para abrir as Configurações.",
         "banner.short": "{a} novo agente · {settings} Configurações",
+        "banner.no_agents": "Nenhum agente CLI encontrado no PATH. Instale Claude Code, OpenCode ou Codex e reabra o FNK Swarm.",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Configurações",
@@ -243,6 +245,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "es": {
         "banner.instructions": "Todavía no hay agentes en ejecución. Pulsa {a} para crear un agente o {settings} para abrir los Ajustes.",
         "banner.short": "{a} nuevo agente · {settings} Ajustes",
+        "banner.no_agents": "No se encontró ningún agente CLI en el PATH. Instala Claude Code, OpenCode o Codex y vuelve a abrir FNK Swarm.",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Ajustes",
@@ -346,6 +349,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "fr": {
         "banner.instructions": "Aucun agent en cours d'exécution. Appuyez sur {a} pour lancer un agent ou sur {settings} pour ouvrir les Paramètres.",
         "banner.short": "{a} nouvel agent · {settings} Paramètres",
+        "banner.no_agents": "Aucun agent CLI trouvé dans le PATH. Installez Claude Code, OpenCode ou Codex et relancez FNK Swarm.",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Paramètres",
@@ -449,6 +453,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "de": {
         "banner.instructions": "Noch keine Agenten aktiv. Drücke {a}, um einen Agenten zu starten, oder {settings}, um die Einstellungen zu öffnen.",
         "banner.short": "{a} neuer Agent · {settings} Einstellungen",
+        "banner.no_agents": "Kein Agenten-CLI im PATH gefunden. Installiere Claude Code, OpenCode oder Codex und starte FNK Swarm neu.",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Einstellungen",
@@ -552,6 +557,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "ru": {
         "banner.instructions": "Агенты пока не запущены. Нажмите {a}, чтобы создать агента, или {settings}, чтобы открыть настройки.",
         "banner.short": "{a} новый агент · {settings} настройки",
+        "banner.no_agents": "В PATH не найден ни один CLI-агент. Установите Claude Code, OpenCode или Codex и перезапустите FNK Swarm.",
         "tab.terminal": "Терминал",
         "tab.diff": "Diff",
         "tab.settings": "Настройки",
@@ -655,6 +661,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "zh": {
         "banner.instructions": "还没有运行中的智能体。按 {a} 创建智能体，或按 {settings} 打开设置。",
         "banner.short": "{a} 新建智能体 · {settings} 设置",
+        "banner.no_agents": "PATH 中没有找到智能体 CLI。请安装 Claude Code、OpenCode 或 Codex，然后重新打开 FNK Swarm。",
         "tab.terminal": "终端",
         "tab.diff": "差异",
         "tab.settings": "设置",
@@ -757,6 +764,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "ja": {
         "banner.instructions": "実行中のエージェントはまだありません。{a} でエージェントを作成、{settings} で設定を開きます。",
         "banner.short": "{a} 新規エージェント · {settings} 設定",
+        "banner.no_agents": "PATH にエージェント CLI が見つかりません。Claude Code、OpenCode、Codex のいずれかをインストールして FNK Swarm を開き直してください。",
         "tab.terminal": "ターミナル",
         "tab.diff": "差分",
         "tab.settings": "設定",
@@ -861,6 +869,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "ko": {
         "banner.instructions": "아직 실행 중인 에이전트가 없습니다. {a} 키로 에이전트를 만들거나 {settings} 키로 설정을 여세요.",
         "banner.short": "{a} 새 에이전트 · {settings} 설정",
+        "banner.no_agents": "PATH에서 에이전트 CLI를 찾을 수 없습니다. Claude Code, OpenCode 또는 Codex를 설치한 뒤 FNK Swarm을 다시 여세요.",
         "tab.terminal": "터미널",
         "tab.diff": "변경점",
         "tab.settings": "설정",
