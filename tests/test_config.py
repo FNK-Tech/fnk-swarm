@@ -16,7 +16,7 @@ from fnk_swarm.core.config import (
     load_settings,
     save_config,
 )
-from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt
+from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt, t
 
 
 def test_default_dirs_come_from_platformdirs(monkeypatch):
@@ -135,3 +135,17 @@ def test_load_settings_reads_utf8_dotenv(monkeypatch, tmp_path):
     settings = load_settings()
     monkeypatch.delenv("FNK_SWARM_CONFIG_DIR", raising=False)
     assert settings.config_dir == (tmp_path / "cfg ✓").resolve()
+
+
+def test_saved_old_default_prompt_migrates_to_new_default(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"language": "pt", "orchestrator_prompt": t("orchestrator.guided", "pt")}),
+                    encoding="utf-8")
+    config = load_config(path)
+    assert config.orchestrator_prompt == default_orchestrator_prompt("pt", "guided")
+    assert "```text" in config.orchestrator_prompt
+
+
+def test_old_default_still_syncs_on_language_change():
+    old = AppConfig(language="fr", orchestrator_prompt=t("orchestrator.guided", "fr"))
+    assert old.with_changes(language="ja").orchestrator_prompt == default_orchestrator_prompt("ja", "guided")

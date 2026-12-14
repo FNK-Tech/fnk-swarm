@@ -1,7 +1,14 @@
-"""Aba Terminal de uma sessão: saída do agente CLI em streaming + campo para enviar tarefas.
+"""Aba Terminal de uma sessão: saída selecionável do agente CLI + campo para enviar tarefas.
+
+- Saída num `VerticalScroll` de `Static` (texto selecionável com o mouse), uma entrada por
+  nota/tarefa/resposta. A resposta é texto puro como no terminal (ANSI removido).
+- Blocos ```...``` de cada resposta viram a barra `Copy:  [ Prompt 1 ]  [ Prompt 2 ]`;
+  clicar (ou `1`..`9` no modo NORMAL) copia o texto limpo do bloco.
+- Foco: Input focado = INSERT; saída/sidebar focadas = NORMAL. `i`/`Enter` na saída entram no
+  INSERT; `Esc` no Input volta para a saída (NORMAL) sem parar o agente.
 
 Cada tarefa roda o CLI em modo não interativo (`AgentSpec.argv`); o prompt vai pelo stdin
-quando o CLI aceita. Para o Claude Code a conversa continua entre tarefas
+quando o CLI aceita. O Claude Code continua a conversa entre tarefas
 (`--session-id` na primeira, `--resume` nas seguintes).
 """
 
@@ -11,23 +18,34 @@ import asyncio
 from collections.abc import Sequence
 from pathlib import Path
 
+from rich.cells import cell_len
 from rich.text import Text
 from textual import events, on, work
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message as TextualMessage
-from textual.widgets import Input, Label, RichLog
+from textual.widgets import Input, Label, Static
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
+from fnk_swarm.core.prompts import extract_code_blocks
 from fnk_swarm.styles.theme import TOKENS, secondary_for
 from fnk_swarm.widgets._tr import accent_of, tr
+
+MAX_COPY_KEYS = 9
 
 
 def display_command(argv: Sequence[str], limit: int = 120) -> str:
     """`$ claude -p --session-id …` (nome do binário, sem caminho; uma linha só)."""
     text = " ".join([Path(argv[0]).name, *(" ".join(a.split()) for a in argv[1:])])
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def copy_text(widget, text: str, message: str) -> None:
+    """Copia para a área de transferência do terminal (OSC 52) e confirma com notificação."""
+    widget.app.copy_to_clipboard(text)
+    widget.notify(message)
 
 
 class SessionHeader(Horizontal):
@@ -59,6 +77,77 @@ class SessionHeader(Horizontal):
         badge.set_class(not insert, "-normal")
 
 
+class CopyChip(Static):
+    """`[ Prompt N ]` clicável: copia o bloco N da resposta."""
+
+    def __init__(self, index: int, text: str) -> None:
+        super().__init__(classes="copy-chip")
+        self.index = index
+        self.text = text
+        self.short = False
+
+    def on_mount(self) -> None:
+        self.relabel()
+
+    def label_text(self, short: bool = False) -> str:
+        return f"[ {self.index} ]" if short else f"[ {tr(self, 'copy.prompt', n=self.index)} ]"
+
+    def relabel(self, short: bool | None = None) -> None:
+        if short is not None:
+            self.short = short
+        self.update(self.label_text(self.short))
+
+    def on_click(self, event: events.Click) -> None:
+        event.stop()
+        copy_text(self, self.text, tr(self, "notify.prompt_copied", n=self.index))
+
+
+class CopyBar(Horizontal):
+    """`Copy:  [ Prompt 1 ]   [ Prompt 2 ]` logo abaixo de uma resposta com blocos de código.
+
+    Se não couber na largura (medida com `cell_len`), vira `[ 1 ]  [ 2 ]`, sem o rótulo.
+    """
+
+    CHIP_GAP = 2  # margin-right dos chips no TCSS
+
+    def __init__(self, blocks: Sequence[str]) -> None:
+        super().__init__(classes="copy-bar")
+        self.blocks = list(blocks)
+
+    def compose(self) -> ComposeResult:
+        yield Label(classes="copy-label")
+        for i, block in enumerate(self.blocks, start=1):
+            yield CopyChip(i, block)
+
+    def on_mount(self) -> None:
+        self.relabel()
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.relabel()
+
+    def relabel(self) -> None:
+        label = self.query_one(".copy-label", Label)
+        label.update(tr(self, "copy.label"))
+        chips = list(self.query(CopyChip))
+        full = cell_len(tr(self, "copy.label")) + 1 + sum(
+            cell_len(c.label_text()) + self.CHIP_GAP for c in chips)
+        short = bool(self.size.width) and full > self.size.width
+        label.display = not short
+        for chip in chips:
+            chip.relabel(short)
+
+
+class OutputView(VerticalScroll):
+    """Saída da sessão. Focada = modo NORMAL; `i` ou `Enter` entram no INSERT."""
+
+    BINDINGS = [Binding("i,enter", "insert", "Insert", show=False)]
+
+    def action_insert(self) -> None:
+        panel = next((a for a in self.ancestors if isinstance(a, AgentPanel)), None)
+        if panel is not None:
+            panel.focus_input()
+
+
 class AgentPanel(Vertical):
     """Uma sessão de agente. Publica StatusChanged para a sidebar e o app."""
 
@@ -82,45 +171,97 @@ class AgentPanel(Vertical):
         self.cwd = cwd
         self.env = env
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
+        self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
+        self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
 
     def compose(self) -> ComposeResult:
         yield SessionHeader(self.session)
-        yield RichLog(id="output", wrap=True, markup=False, highlight=False, min_width=1, max_lines=5000)
+        yield OutputView(id="output")
         yield Input(id="prompt")
 
     def on_mount(self) -> None:
+        self.output.anchor()
         self.relabel()
         self._note(tr(self, "terminal.waiting", name=self.session.title))
 
     def relabel(self) -> None:
         self.header.relabel()
         self.query_one("#prompt", Input).placeholder = tr(self, "terminal.placeholder", name=self.session.title)
+        for bar in self.query(CopyBar):
+            bar.relabel()
 
     @property
     def header(self) -> SessionHeader:
         return self.query_one(SessionHeader)
 
     @property
-    def output(self) -> RichLog:
-        return self.query_one("#output", RichLog)
+    def output(self) -> OutputView:
+        return self.query_one("#output", OutputView)
 
+    @property
+    def prompt_input(self) -> Input:
+        return self.query_one("#prompt", Input)
+
+    def plain_text(self) -> str:
+        return "\n".join(self.transcript)
+
+    # ---------- foco (INSERT / NORMAL) ----------
+
+    # Blur/Focus de descendentes chegam em qualquer ordem quando o foco troca entre a saída e o
+    # Input: o badge é recalculado a partir do estado real, não do evento.
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:
-        self.header.set_insert(self.query_one("#prompt", Input).has_focus)
+        self.sync_mode()
 
     def on_descendant_blur(self, event: events.DescendantBlur) -> None:
-        self.header.set_insert(False)
+        self.sync_mode()
+        self.call_after_refresh(self.sync_mode)
+
+    def sync_mode(self) -> None:
+        self.header.set_insert(self.prompt_input.has_focus)
 
     def focus_input(self) -> None:
-        self.query_one("#prompt", Input).focus()
+        """Entra no modo INSERT."""
+        self.prompt_input.focus()
+
+    def focus_output(self) -> None:
+        """Modo NORMAL: foco na saída (atalhos de uma tecla liberados)."""
+        self.output.focus()
 
     # ---------- saída ----------
 
+    def _mount(self, widget: Static, plain: str) -> None:
+        self.transcript.append(plain)
+        self.output.mount(widget)
+
     def _note(self, text: str, style: str = TOKENS["text-muted"]) -> None:
-        self.output.write(Text(text, style=style))
+        self._mount(Static(Text(text, style=style), classes="note"), text)
+
+    def _error(self, text: str) -> None:
+        self._note(text, secondary_for(accent_of(self)))
 
     def _set_status(self, status: SessionStatus) -> None:
         self.session.status = status
         self.post_message(self.StatusChanged(self.session))
+
+    def last_reply(self) -> str:
+        replies = [m.content for m in self.session.messages if m.role is Role.AGENT and m.content.strip()]
+        return replies[-1].rstrip("\n") if replies else ""
+
+    def copy_last_reply(self) -> bool:
+        reply = self.last_reply()
+        if not reply:
+            self.notify(tr(self, "notify.nothing_to_copy"))
+            return False
+        copy_text(self, reply, tr(self, "notify.copied_reply"))
+        return True
+
+    def copy_block(self, index: int) -> bool:
+        """Copia o bloco `index` (1..9) da última resposta com código."""
+        if not 1 <= index <= len(self.blocks):
+            self.notify(tr(self, "notify.nothing_to_copy"))
+            return False
+        copy_text(self, self.blocks[index - 1], tr(self, "notify.prompt_copied", n=index))
+        return True
 
     # ---------- tarefas ----------
 
@@ -133,7 +274,8 @@ class AgentPanel(Vertical):
             self.notify(tr(self, "notify.busy"))
             return False
         self.session.messages.append(Message(Role.USER, text))
-        self.output.write(Text.assemble(("❯ ", f"bold {accent_of(self)}"), (text, f"bold {TOKENS['text']}")))
+        line = Text.assemble(("❯ ", f"bold {accent_of(self)}"), (text, f"bold {TOKENS['text']}"))
+        self._mount(Static(line, classes="task"), f"❯ {text}")
         self._run(text)
         return True
 
@@ -159,6 +301,9 @@ class AgentPanel(Vertical):
         session.messages.append(reply)
         final = SessionStatus.READY
         proc: AgentProcess | None = None
+        response: Static | None = None
+        slot = -1
+        body = Text(style=TOKENS["text-soft"])
         try:
             argv = self.spec.argv(prompt, session=session.agent_session, first_run=first_run,
                                   autonomous=self.autonomous)
@@ -169,25 +314,39 @@ class AgentPanel(Vertical):
             if self.spec.prompt_via == "stdin":
                 await proc.send(prompt)
                 await proc.close_stdin()
-            async for line in proc.lines():
+            async for raw in proc.lines():
+                line = Text.from_ansi(raw).plain
                 reply.content += line + "\n"
-                self.output.write(Text.from_ansi(line))
+                body.append(("\n" if body.plain else "") + line)
+                if response is None:
+                    response = Static(body, classes="response")
+                    slot = len(self.transcript)
+                    self.transcript.append("")
+                    await self.output.mount(response)
+                else:
+                    response.update(body)
+                self.transcript[slot] = body.plain
             code = await proc.wait()
             if code == 0:
                 self._note(tr(self, "terminal.exit_ok", agent=session.agent), TOKENS["text"])
             else:
                 final = SessionStatus.ERROR
-                self._note(tr(self, "terminal.exit_error", agent=session.agent, code=code), secondary_for(accent_of(self)))
+                self._error(tr(self, "terminal.exit_error", agent=session.agent, code=code))
         except AgentNotFound:
             final = SessionStatus.ERROR
-            self._note(tr(self, "terminal.not_found", agent=session.agent), secondary_for(accent_of(self)))
+            self._error(tr(self, "terminal.not_found", agent=session.agent))
         except AgentError as exc:
             final = SessionStatus.ERROR
-            self._note(f"✕ {exc}", secondary_for(accent_of(self)))
+            self._error(f"✕ {exc}")
         except asyncio.CancelledError:
-            self._note(tr(self, "terminal.stopped"), secondary_for(accent_of(self)))
+            self._error(tr(self, "terminal.stopped"))
             raise
         finally:
+            blocks = extract_code_blocks(reply.content)
+            if blocks:
+                self.blocks = blocks
+                if response is not None:
+                    self.output.mount(CopyBar(blocks), after=response)
             if proc is not None:
                 await proc.stop()
             self._set_status(final)

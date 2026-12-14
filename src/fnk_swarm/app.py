@@ -13,12 +13,12 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import ContentSwitcher
+from textual.widgets import ContentSwitcher, Input, TextArea
 
 from fnk_swarm.core import spawn
 from fnk_swarm.core.agents import KNOWN_AGENTS, AgentSpec, detect_agents, find_executable, spec_for
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
-from fnk_swarm.core.i18n import LANGUAGE_LABELS, next_language, t
+from fnk_swarm.core.i18n import t
 from fnk_swarm.core.models import Session, SessionKind
 from fnk_swarm.styles import MAIN_CSS
 from fnk_swarm.styles.theme import make_theme, secondary_for
@@ -28,6 +28,7 @@ from fnk_swarm.widgets import (
     DiffView,
     FolderTabs,
     HelpScreen,
+    NameScreen,
     PromptScreen,
     SettingsView,
     Sidebar,
@@ -54,12 +55,12 @@ def layout_mode(width: int, height: int) -> str:
 # (tecla exibida, chave i18n da descrição)
 FOOTERS = {
     "wide": (
-        (("a", "footer.new_agent"), ("N", "footer.with_prompt"), (",", "footer.settings"),
-         ("l", "footer.language")),
+        (("a", "footer.new_agent"), ("N", "footer.with_prompt"), ("r", "footer.rename"),
+         ("y", "footer.copy"), (",", "footer.settings")),
         (("Tab", "footer.switch_tab"), ("?", "footer.help"), ("q", "footer.quit")),
     ),
     "medium": (
-        (("a", "footer.agent"), ("N", "footer.prompt"), (",", "footer.settings")),
+        (("a", "footer.agent"), ("r", "footer.rename"), ("y", "footer.copy"), (",", "footer.settings")),
         (("Tab", "footer.tab"), ("?", "footer.help"), ("q", "footer.quit")),
     ),
     "compact": ((("a", "footer.agent"), (",", "footer.settings"), ("^b", "footer.menu"),
@@ -68,8 +69,9 @@ FOOTERS = {
 
 # Ações bloqueadas enquanto um diálogo modal está aberto.
 _GLOBAL_ACTIONS = frozenset(
-    {"new_agent", "new_agent_prompt", "open_settings", "cycle_language", "switch_view", "help",
-     "quit", "toggle_sidebar", "close_session", "next_session", "prev_session", "escape"}
+    {"new_agent", "new_agent_prompt", "open_settings", "switch_view", "help", "quit",
+     "toggle_sidebar", "close_session", "next_session", "prev_session", "escape", "rename",
+     "copy_reply", "copy_prompt", "insert"}
 )
 _ACCENT_LINES = re.compile(r"^\$(primary|secondary): #[0-9A-Fa-f]{6};", re.M)
 
@@ -82,12 +84,18 @@ class FnkSwarmApp(App[None]):
     TITLE = "FNK Swarm"
     CSS_PATH = str(MAIN_CSS)
 
-    # A descrição de cada Binding é a chave i18n mostrada na ajuda (?).
+    # A descrição de cada Binding é a chave i18n mostrada na ajuda (?). Teclas de uma letra só
+    # chegam aqui fora de campos de texto (modo NORMAL); Ctrl+N tem prioridade em qualquer lugar.
     BINDINGS = [
         Binding("a", "new_agent", "help.new_agent"),
+        Binding("ctrl+n", "new_agent", "help.new_agent_anywhere", priority=True),
         Binding("N", "new_agent_prompt", "help.new_agent_prompt", key_display="N"),
+        Binding("i", "insert", "help.insert"),
+        Binding("r", "rename", "help.rename"),
+        Binding("y", "copy_reply", "help.copy_reply"),
+        Binding("1", "copy_prompt(1)", "help.copy_prompt", key_display="1–9"),
+        *(Binding(str(n), f"copy_prompt({n})", "", show=False) for n in range(2, 10)),
         Binding("comma", "open_settings", "help.settings", key_display=","),
-        Binding("l", "cycle_language", "help.language"),
         Binding("tab", "switch_view", "help.switch_view", priority=True),
         Binding("question_mark", "help", "help.help", key_display="?"),
         Binding("q", "quit", "help.quit"),
@@ -120,7 +128,6 @@ class FnkSwarmApp(App[None]):
         self.active_id: str | None = None
         self.view = "terminal"
         self.layout_mode = "wide"
-        self._instance_counter = 0
         self._applied_accent = ""
         # Registrado antes do CSS ser aplicado: o markup de Content usa as variáveis do tema.
         self._register_accent_theme(self.config.accent)
@@ -266,11 +273,10 @@ class FnkSwarmApp(App[None]):
         title: str | None = None,
         prompt: str | None = None,
         activate: bool = True,
+        focus_input: bool = False,
     ) -> Session:
         agent = agent or self.config.default_agent
-        if title is None:
-            self._instance_counter += 1
-            title = f"agent-{self._instance_counter}"
+        title = title or self.next_instance_name()
         session = Session(title=title, agent=agent, kind=kind)
         self.sessions[session.id] = session
         autonomous = kind is SessionKind.ORCHESTRATOR and self.config.orchestrator_mode == "autonomous"
@@ -279,7 +285,7 @@ class FnkSwarmApp(App[None]):
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
         await self.sidebar.add_session(session)
         if activate or self.active_id is None:
-            self.activate(session.id)
+            self.activate(session.id, focus_input=focus_input)
         if prompt:
             await panel.send(prompt)
         return session
@@ -307,12 +313,21 @@ class FnkSwarmApp(App[None]):
             ))
         return created
 
-    def activate(self, session_id: str | None) -> None:
+    def next_instance_name(self) -> str:
+        """Menor `agent-N` ainda não usado (agent-1, agent-2, ...)."""
+        used = {s.title for s in self.sessions.values()}
+        n = 1
+        while f"agent-{n}" in used:
+            n += 1
+        return f"agent-{n}"
+
+    def activate(self, session_id: str | None, *, focus_input: bool = False) -> None:
+        """Mostra a sessão. Por padrão NÃO entra no Input (fica em NORMAL)."""
         self.active_id = session_id
         self.sidebar.set_active(session_id)
         self._sync_workspace()
         self._refresh_chrome()
-        self.call_after_refresh(self._focus_workspace)
+        self.call_after_refresh(self._focus_workspace, focus_input)
 
     def _sync_workspace(self) -> None:
         workspace = self.query_one("#workspace", ContentSwitcher)
@@ -330,12 +345,19 @@ class FnkSwarmApp(App[None]):
             self.query_one(DiffView).show(session)
             workspace.current = "diff-view"
 
-    def _focus_workspace(self) -> None:
+    def _focus_workspace(self, focus_input: bool = False) -> None:
         panel = self.active_panel()
         if self.view == "settings":
             self.query_one(SettingsView).focus_first()
-        elif panel and self.view == "terminal":
-            panel.focus_input()
+            return
+        if panel and self.view == "terminal" and focus_input:
+            panel.focus_input()  # INSERT só quando pedido (nova instância nomeada, `i`)
+            return
+        focused = self.focused
+        if focused is not None and self.sidebar_visible and self.sidebar in focused.ancestors:
+            return  # navegando pela sidebar: o foco fica lá (NORMAL)
+        if panel and self.view == "terminal":
+            panel.focus_output()
         elif self.sidebar_visible:
             self.sidebar.focus_session(self.active_session)
         else:
@@ -378,10 +400,58 @@ class FnkSwarmApp(App[None]):
 
     # ---------- ações ----------
 
-    async def action_new_agent(self) -> None:
+    def action_new_agent(self) -> None:
+        """`a` / `Ctrl+N`: pede o nome (pré-preenchido com o próximo agent-N) e cria."""
+        self.push_screen(NameScreen(self.next_instance_name()), self._create_named_instance)
+
+    async def _create_named_instance(self, name: str | None) -> None:
+        if not name:
+            return
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE)
+        await self.add_session(SessionKind.INSTANCE, title=name, focus_input=True)
+
+    def action_insert(self) -> None:
+        """`i`: entra no modo INSERT no Input da sessão ativa."""
+        panel = self.active_panel()
+        if panel is None:
+            return
+        if self.view != "terminal":
+            self.query_one(FolderTabs).select("terminal")
+        panel.focus_input()
+
+    def action_rename(self) -> None:
+        session = self.active_session
+        if session is None:
+            return
+        if session.kind is SessionKind.ORCHESTRATOR:
+            self.notify(t("notify.cannot_rename", self.language), severity="warning")
+            return
+        self.push_screen(NameScreen(session.title, rename=True),
+                         lambda name: self.rename_session(session.id, name))
+
+    def rename_session(self, session_id: str, name: str | None) -> None:
+        """Novo título na sidebar e no cabeçalho; `agent_session` (contexto do agente) não muda."""
+        session = self.sessions.get(session_id)
+        if not name or session is None or session.kind is SessionKind.ORCHESTRATOR:
+            return
+        session.title = name
+        self.sidebar.update_session(session)
+        self.panel_for(session).relabel()
+        self.notify(t("notify.renamed", self.language, name=name))
+
+    def action_copy_reply(self) -> None:
+        panel = self.active_panel()
+        if panel is None:
+            self.notify(t("notify.nothing_to_copy", self.language))
+            return
+        panel.copy_last_reply()
+
+    def action_copy_prompt(self, index: int) -> None:
+        panel = self.active_panel()
+        if panel is None or self.view != "terminal":
+            return
+        panel.copy_block(index)
 
     def action_new_agent_prompt(self) -> None:
         self.push_screen(PromptScreen(), self._start_agent_with_prompt)
@@ -395,11 +465,6 @@ class FnkSwarmApp(App[None]):
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")
-
-    def action_cycle_language(self) -> None:
-        self.update_config(self.config.with_changes(language=next_language(self.language)))
-        self.query_one(SettingsView).load(self.config)
-        self.notify(t("notify.language", self.language, language=LANGUAGE_LABELS[self.language]))
 
     def action_switch_view(self) -> None:
         self.query_one(FolderTabs).cycle(1)
@@ -445,7 +510,18 @@ class FnkSwarmApp(App[None]):
         self._cycle_session(-1)
 
     def action_escape(self) -> None:
+        """Esc: 1) sai do campo de texto (INSERT -> NORMAL) sem parar o agente;
+        2) em NORMAL, para o agente que está rodando; 3) senão, volta para a sidebar."""
         panel = self.active_panel()
+        focused = self.focused
+        if isinstance(focused, (Input, TextArea)):
+            if panel is not None and focused is panel.prompt_input:
+                panel.focus_output()
+            elif self.view == "settings":
+                self.query_one(SettingsView).focus()
+            else:
+                self.set_focus(None)
+            return
         if panel and panel.cancel_run():
             self.notify(t("terminal.stopped", self.language))
             return

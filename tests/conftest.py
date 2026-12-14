@@ -10,7 +10,8 @@ from fnk_swarm.core.agents import AgentSpec
 from fnk_swarm.core.config import AppConfig, Settings
 
 # Agente falso multiplataforma: lê o prompt do stdin (como `claude -p`) e responde.
-# "slow" -> demora (para testar Esc); "fail" -> sai com código 3.
+# "slow" -> demora (para testar Esc); "fail" -> sai com código 3;
+# "blocks" -> responde como o Orquestrador guiado (nome + prompt em bloco ```text).
 FAKE_SCRIPT = """\
 import sys, time
 prompt = sys.stdin.read().strip()
@@ -19,6 +20,16 @@ if "slow" in prompt:
     time.sleep(10)
 if "fail" in prompt:
     sys.exit(3)
+if "blocks" in prompt:
+    print("Instance: auth-api")
+    print("```text")
+    print("Implemente o login com JWT ✓")
+    print("```")
+    print("Instance: db-schema")
+    print("```text")
+    print("Crie o schema do banco")
+    print("com duas tabelas: users e sessions")
+    print("```", flush=True)
 print("◆ done 完了", flush=True)
 """
 FAKE = AgentSpec("fake", sys.executable, ("-c", FAKE_SCRIPT), description="fake agent")
@@ -41,8 +52,18 @@ def make_app(tmp_path: Path | None = None, *, persist: bool = False, poll: bool 
 
 
 def log_text(panel) -> str:
-    """Texto visível do RichLog de um AgentPanel."""
-    return "\n".join("".join(seg.text for seg in strip) for strip in panel.output.lines)
+    """Texto puro de tudo o que a saída de um AgentPanel mostrou, na ordem."""
+    return panel.plain_text()
+
+
+async def new_instance(pilot, name: str | None = None) -> None:
+    """`a` + modal de nome: Enter aceita o nome sugerido; `name` substitui (texto já selecionado)."""
+    await pilot.press("a")
+    await pilot.pause()
+    if name:
+        await pilot.press(*name)
+    await pilot.press("enter")
+    await pilot.pause()
 
 
 @pytest.fixture

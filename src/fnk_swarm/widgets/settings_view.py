@@ -23,7 +23,7 @@ from fnk_swarm.core.config import (
     AppConfig,
     is_hex_color,
 )
-from fnk_swarm.core.i18n import LANGUAGE_LABELS, LANGUAGES, default_orchestrator_prompt
+from fnk_swarm.core.i18n import LANGUAGE_LABELS, LANGUAGES, default_orchestrator_prompt, is_default_prompt
 from fnk_swarm.widgets._tr import tr
 
 FIELD_LABELS = {
@@ -151,8 +151,7 @@ class SettingsView(VerticalScroll):
         mode = str(self.query_one("#set-mode", Select).value)
         if (lang, mode) == (self._prompt_lang, self._prompt_mode):
             return
-        old_default = default_orchestrator_prompt(self._prompt_lang, self._prompt_mode)
-        if self.prompt_area.text.strip() == old_default.strip():
+        if is_default_prompt(self.prompt_area.text, self._prompt_lang, self._prompt_mode):
             self.prompt_area.text = default_orchestrator_prompt(lang, mode)
         self._prompt_lang, self._prompt_mode = lang, mode
 

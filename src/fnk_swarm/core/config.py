@@ -28,6 +28,7 @@ from fnk_swarm.core.i18n import (
     Language,
     OrchestratorMode,
     default_orchestrator_prompt,
+    is_default_prompt,
 )
 from fnk_swarm.core.paths import (
     UnsafeDataDirError,
@@ -106,7 +107,12 @@ class AppConfig:
     orchestrator_prompt: str = field(default="")
 
     def __post_init__(self) -> None:
-        if not self.orchestrator_prompt.strip():
+        # Vazio ou igual a um padrão de versão anterior -> padrão atual do (idioma, modo).
+        prompt = self.orchestrator_prompt
+        if not prompt.strip() or (
+            prompt.strip() != self.default_prompt.strip()
+            and is_default_prompt(prompt, self.language, self.orchestrator_mode)
+        ):
             object.__setattr__(self, "orchestrator_prompt", self.default_prompt)
 
     @property
@@ -126,7 +132,7 @@ class AppConfig:
             data["language"] != self.language or data["orchestrator_mode"] != self.orchestrator_mode
         )
         if lang_or_mode_changed and "orchestrator_prompt" not in changes:
-            if self.orchestrator_prompt.strip() == self.default_prompt.strip():
+            if is_default_prompt(self.orchestrator_prompt, self.language, self.orchestrator_mode):
                 data["orchestrator_prompt"] = default_orchestrator_prompt(
                     data["language"], data["orchestrator_mode"]
                 )

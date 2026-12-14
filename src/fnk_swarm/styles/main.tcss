@@ -284,6 +284,50 @@ AgentPanel #output {
     overflow-y: auto;
 }
 
+AgentPanel #output > Static {
+    width: 100%;
+    height: auto;
+}
+
+AgentPanel #output > .task {
+    margin-top: 1;
+}
+
+AgentPanel #output > .response {
+    color: $text-soft;
+    padding-left: 2;
+    border-left: outer $primary;
+}
+
+AgentPanel .copy-bar {
+    width: 100%;
+    height: 1;
+    margin: 0 0 1 3;
+    overflow: hidden hidden;
+}
+
+AgentPanel .copy-label {
+    width: auto;
+    padding-right: 1;
+    color: $text-muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+AgentPanel .copy-chip {
+    width: auto;
+    margin-right: 2;
+    color: $primary;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+AgentPanel .copy-chip:hover {
+    background: $primary;
+    color: $ink;
+}
+
 AgentPanel #prompt {
     margin: 0 1;
     background: $surface;
@@ -490,7 +534,7 @@ Screen.-compact StatusBar #footer-compact {
 
 /* ---------- Diálogos ---------- */
 
-HelpScreen, PromptScreen {
+HelpScreen, PromptScreen, NameScreen {
     align: center middle;
     background: $background 70%;
 }
@@ -506,6 +550,10 @@ HelpScreen, PromptScreen {
     border: round $primary;
     overflow-x: hidden;
     overflow-y: auto;
+}
+
+.dialog.-compact {
+    max-width: 48;
 }
 
 .dialog-title {

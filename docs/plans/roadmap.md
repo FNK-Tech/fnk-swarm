@@ -36,10 +36,18 @@
 - [x] Orquestrador automático + `fnk-swarm spawn` via fila local
 - [x] Testes: config, i18n (100 % das chaves), overflow em 9 idiomas × 4 tamanhos
 
+## Fase 0.8: ergonomia, foco e cópia de prompts (concluída)
+- [x] INSERT/NORMAL confiável: `Esc` sai do Input sem parar o agente; trocar de sessão não entra no Input; `i`/`Enter`
+- [x] `Ctrl+N` global; `a` com modal de nome (próximo agent-N); `r` renomeia (não o Orquestrador)
+- [x] Saída selecionável (Static em VerticalScroll), `y` copia a resposta, `[ Prompt N ]` + teclas 1–9
+- [x] Prompt `guided` pede blocos ```text por instância (9 idiomas), com migração do padrão antigo
+- [x] Remover o atalho `l` e o seletor de idioma do banner (idioma só em Settings)
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [ ] Escolher o agente por instância na UI (hoje: padrão das Settings ou `spawn --agent`)
 - [ ] Aba Diff real (`git diff` do diretório do agente / worktree por instância)
+- [ ] Botão "criar instância com este prompt" ao lado de cada `[ Prompt N ]`
 - [ ] Stream JSON (`--output-format stream-json`) para mostrar ferramentas usadas pelo agente
 
 ## Fase 2: persistência

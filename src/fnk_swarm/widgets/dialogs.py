@@ -39,7 +39,7 @@ class HelpScreen(ModalScreen[None]):
             ))
         with Vertical(classes="dialog"):
             yield Label(tr(self, "help.title"), classes="dialog-title")
-            yield Static(Content("\n").join(rows))
+            yield Static(Content("\n").join(rows), id="help-body")
             yield Label(tr(self, "help.close"), classes="dialog-hint")
 
 
@@ -58,6 +58,39 @@ class PromptScreen(ModalScreen[str | None]):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
         self.dismiss(event.value.strip() or None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class NameScreen(ModalScreen[str | None]):
+    """Modal compacto para nomear (a / Ctrl+N) ou renomear (r) uma instância.
+
+    Vem pré-preenchido e com o texto todo selecionado: `Enter` aceita o nome sugerido,
+    digitar substitui. Nome vazio volta ao sugerido; `Esc` cancela (devolve None).
+    """
+
+    BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
+
+    def __init__(self, value: str, *, rename: bool = False) -> None:
+        super().__init__()
+        self.value = value
+        self.rename = rename
+
+    def compose(self) -> ComposeResult:
+        title = "name.rename_title" if self.rename else "name.new_title"
+        with Vertical(classes="dialog -compact"):
+            yield Label(tr(self, title), classes="dialog-title")
+            yield Input(self.value, placeholder=tr(self, "name.placeholder"), id="instance-name",
+                        max_length=64, select_on_focus=True)
+            yield Label(tr(self, "name.hint"), classes="dialog-hint")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        self.dismiss(" ".join(event.value.split()) or self.value)
 
     def action_cancel(self) -> None:
         self.dismiss(None)

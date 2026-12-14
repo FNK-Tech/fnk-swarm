@@ -12,7 +12,6 @@ from fnk_swarm.widgets.banner import (
     Banner,
     build_lockup,
     build_signature,
-    language_row,
     message_chunks,
     row_width,
     styles,
@@ -84,21 +83,10 @@ def test_wrap_measures_visual_width_for_cjk():
     assert styles == {"key"} or "key" in styles
 
 
-def test_language_selector_full_and_compact():
-    full = "".join(ch for ch, _ in language_row("zh", compact=False))
-    assert full.startswith("EN • PT • ES • FR • DE • RU • 中文 • 日本語 • 한국어  ")
-    assert full.endswith("（按 'l' 切换）")
-    active = "".join(ch for ch, s in language_row("zh", compact=False) if s == "lang-active")
-    assert active == "中文"
-    compact = "".join(ch for ch, _ in language_row("ko", compact=True))
-    assert compact == "[ 한국어 ] ('l'로 전환)"
-    assert "".join(ch for ch, _ in language_row("en", compact=True)) == "[ EN ] ('l' to switch)"
-
-
 @pytest.mark.parametrize(
     "size,tier",
-    [((130, 40), "full"), ((40, 24), "full"), ((80, 16), "compact"), ((33, 30), "full"),
-     ((32, 30), "minimal"), ((100, 12), "minimal")],
+    [((130, 40), "full"), ((40, 24), "full"), ((80, 16), "full"), ((80, 15), "compact"), ((33, 30), "full"),
+     ((32, 30), "minimal"), ((100, 10), "minimal")],
 )
 def test_tier_thresholds(size, tier):
     chosen, rows = Banner().choose(*size)
@@ -115,15 +103,13 @@ def test_tier_thresholds(size, tier):
 @pytest.mark.parametrize("lang", LANGUAGES)
 @pytest.mark.parametrize("width", [130, 90, 60, 44, 30, 20])
 def test_banner_rows_never_exceed_width(lang, width):
-    for compact_screen in (False, True):
-        _, rows = Banner().choose(width, 40, lang, compact_screen)
-        assert all(row_width(row) <= max(width - 4, 2) for row in rows), (lang, width)
+    _, rows = Banner().choose(width, 40, lang)
+    assert all(row_width(row) <= max(width - 4, 2) for row in rows), (lang, width)
 
 
-def test_compact_screen_forces_compact_selector():
-    banner = Banner()
-    _, rows = banner.choose(130, 40, "ja", compact_screen=True)
-    assert banner.language_compact
-    assert "[ 日本語 ]" in plain(rows)
-    _, rows = banner.choose(130, 40, "ja", compact_screen=False)
-    assert not banner.language_compact and "EN • PT" in plain(rows)
+def test_banner_has_only_lockup_and_instruction():
+    for lang in LANGUAGES:
+        _, rows = Banner().choose(130, 40, lang)
+        text = plain(rows)
+        assert "EN • PT" not in text and "'l'" not in text and "[ " not in text
+        assert "'a'" in text and "','" in text

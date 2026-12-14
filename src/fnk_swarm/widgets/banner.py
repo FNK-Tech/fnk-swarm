@@ -3,9 +3,8 @@
 Blocos `█`, o losango `◆` e as letras em branco puro negrito; sombra e moldura
 (`╔ ╗ ╚ ╝ ═ ║ ◢ ◣ ◤ ◥ ╭ ╮ ╰ ╯ ─ ━`) na cor de acento atual (padrão laranja FNK).
 
-Abaixo: subtítulo, instrução (teclas 'a' e ',' no acento) e o seletor de idioma:
-- largo:   `EN • PT • ES • FR • DE • RU • 中文 • 日本語 • 한국어  ('l' to switch)`
-- compact: `[ 中文 ] ('l' to switch)` (Screen `-compact` ou quando o largo não cabe)
+Abaixo, só a instrução inicial (teclas 'a' e ',' no acento). O idioma é escolhido na
+aba Settings (não há seletor nem atalho `l` no banner).
 
 Três níveis, escolhidos pelo tamanho do próprio widget (a arte nunca passa de width - 4):
 full (selo + FNK + assinatura), compact (FNK + assinatura), minimal (`◆ FNK SWARM`).
@@ -22,7 +21,7 @@ from rich.text import Text
 from textual import events
 from textual.widget import Widget
 
-from fnk_swarm.core.i18n import DEFAULT_LANGUAGE, LANGUAGE_LABELS, LANGUAGES, t
+from fnk_swarm.core.i18n import DEFAULT_LANGUAGE, t
 from fnk_swarm.styles.theme import PALETTE, TOKENS
 from fnk_swarm.widgets._tr import accent_of, lang_of
 
@@ -63,9 +62,6 @@ def styles(accent: str = PALETTE["primary"]) -> dict[str, str]:
         "orange": accent,
         "message": TOKENS["text"],
         "key": f"bold {accent}",
-        "muted": TOKENS["text-muted"],
-        "lang": TOKENS["text-soft"],
-        "lang-active": f"bold {accent}",
     }
 
 
@@ -118,22 +114,6 @@ def message_chunks(lang: str, short: bool = False) -> list[Cell]:
     if pos < len(template):
         chunks.append((template[pos:], "message"))
     return chunks
-
-
-def language_row(lang: str, compact: bool) -> Row:
-    hint = t("banner.lang_hint", lang)
-    row: Row = []
-    if compact:
-        row += [(c, "muted") for c in "[ "]
-        row += [(c, "lang-active") for c in LANGUAGE_LABELS.get(lang, "EN")]
-        row += [(c, "muted") for c in " ] "]
-    else:
-        for i, code in enumerate(LANGUAGES):
-            if i:
-                row += [(c, "muted") for c in " • "]
-            row += [(c, "lang-active" if code == lang else "lang") for c in LANGUAGE_LABELS[code]]
-        row += [(" ", ""), (" ", "")]
-    return row + [(c, "muted") for c in hint]
 
 
 def wrap_cells(chunks: list[Cell], width: int) -> Grid:
@@ -208,49 +188,27 @@ class Banner(Widget):
     def __init__(self, *, id: str | None = None, classes: str | None = None) -> None:
         super().__init__(id=id, classes=classes)
         self.tier = "full"
-        self.language_compact = False
 
     def on_resize(self, event: events.Resize) -> None:
         self.refresh()
 
-    def _screen_is_compact(self) -> bool:
-        try:
-            return self.screen.has_class("-compact")
-        except Exception:
-            return False
-
-    def language_rows(self, width: int, lang: str, force_compact: bool = False) -> Grid:
-        avail = max(2, width - 4)
-        full = language_row(lang, compact=False)
-        if not force_compact and row_width(full) <= avail:
-            self.language_compact = False
-            return [full]
-        self.language_compact = True
-        compact = language_row(lang, compact=True)
-        if row_width(compact) <= avail:
-            return [compact]
-        return wrap_cells(compact, avail)  # células também são trechos (texto, estilo)
-
-    def _layouts(self, width: int, height: int, lang: str, compact_screen: bool) -> list[tuple[str, Grid]]:
+    def _layouts(self, width: int, lang: str) -> list[tuple[str, Grid]]:
         """Candidatos do mais rico ao mais simples; o primeiro que cabe vence."""
         blank: Row = []
         avail = max(10, width - 4)
         signature = build_signature()
-        subtitle = wrap_cells([(t("app.subtitle", lang), "muted")], avail)
         msg = wrap_cells(message_chunks(lang), min(avail, 72))
-        langs = self.language_rows(width, lang, compact_screen)
         minimal_head: Row = [("◆", "white"), (" ", ""), *[(c, "orange") for c in "FNK"],
                              (" ", ""), *[(c, "white") for c in "SWARM"]]
         short = wrap_cells(message_chunks(lang, short=True), avail)
         return [
-            ("full", [*build_lockup(True), blank, signature, *subtitle, blank, *msg, blank, *langs]),
-            ("compact", [*build_lockup(False), blank, signature, *subtitle, blank, *msg, blank, *langs]),
-            ("minimal", [minimal_head, blank, *short, blank, *langs]),
+            ("full", [*build_lockup(True), blank, signature, blank, blank, *msg]),
+            ("compact", [*build_lockup(False), blank, signature, blank, *msg]),
+            ("minimal", [minimal_head, blank, *short]),
         ]
 
-    def choose(self, width: int, height: int, lang: str = DEFAULT_LANGUAGE,
-               compact_screen: bool = False) -> tuple[str, Grid]:
-        for tier, rows in self._layouts(width, height, lang, compact_screen):
+    def choose(self, width: int, height: int, lang: str = DEFAULT_LANGUAGE) -> tuple[str, Grid]:
+        for tier, rows in self._layouts(width, lang):
             fits = all(row_width(row) <= width - 4 for row in rows) and len(rows) <= height
             if tier == "minimal" or fits:
                 return tier, rows
@@ -260,7 +218,7 @@ class Banner(Widget):
         width, height = self.size.width, self.size.height
         if width <= 0 or height <= 0:
             return Text()
-        self.tier, rows = self.choose(width, height, lang_of(self), self._screen_is_compact())
+        self.tier, rows = self.choose(width, height, lang_of(self))
         style_map = styles(accent_of(self))
         top = max(0, (height - len(rows)) // 2)
         visible = rows[: max(0, height - top)]

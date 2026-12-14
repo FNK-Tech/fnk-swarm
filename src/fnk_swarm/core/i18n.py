@@ -2,6 +2,7 @@
 
 Regras:
 - Toda string visível da UI sai daqui via `t(key, lang, **kwargs)`.
+- Idioma só muda pela aba Settings (o atalho `l` foi removido).
 - As 9 tabelas têm exatamente as mesmas chaves e os mesmos `{placeholders}`
   (`tests/test_i18n.py` confere). Nada de string vazia.
 - Largura visual NUNCA com `len()`: CJK ocupa 2 colunas. Use `rich.cells.cell_len`
@@ -34,10 +35,8 @@ LANGUAGE_LABELS: dict[str, str] = {
 STRINGS: dict[str, dict[str, str]] = {
     # ------------------------------------------------------------------ English
     "en": {
-        "app.subtitle": "Terminal agent orchestrator",
         "banner.instructions": "No agents running yet. Press {a} to spin up an agent or {settings} to open Settings.",
         "banner.short": "Press {a} for an agent · {settings} Settings",
-        "banner.lang_hint": "('l' to switch)",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Settings",
@@ -51,7 +50,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "new agent",
         "footer.with_prompt": "with prompt",
         "footer.settings": "settings",
-        "footer.language": "language",
         "footer.switch_tab": "switch tab",
         "footer.help": "help",
         "footer.quit": "quit",
@@ -64,7 +62,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Spin up a new agent",
         "help.new_agent_prompt": "New agent with a prompt",
         "help.settings": "Open Settings",
-        "help.language": "Switch language",
         "help.switch_view": "Switch tab (Terminal / Diff / Settings)",
         "help.help": "Help",
         "help.quit": "Quit",
@@ -72,8 +69,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Close the session",
         "help.next_session": "Next session",
         "help.prev_session": "Previous session",
-        "help.escape": "Stop the agent / back to the sidebar",
+        "help.escape": "Leave the text field · stop the agent · back to the sidebar",
         "help.quit_anywhere": "Quit (anywhere)",
+        "help.new_agent_anywhere": "New agent (even inside a text field)",
+        "help.rename": "Rename the instance",
+        "help.copy_reply": "Copy the last reply",
+        "help.copy_prompt": "Copy prompt 1–9 from the last reply",
+        "help.insert": "Type a task (INSERT mode)",
+        "name.new_title": "NEW INSTANCE",
+        "name.rename_title": "RENAME INSTANCE",
+        "name.placeholder": "Instance name",
+        "name.hint": "Enter confirm · Esc cancel",
+        "notify.cannot_rename": "The Orchestrator can't be renamed.",
+        "notify.renamed": "Renamed to {name}.",
+        "notify.copied_reply": "Last reply copied.",
+        "notify.nothing_to_copy": "Nothing to copy yet.",
+        "notify.prompt_copied": "Prompt {n} copied.",
+        "copy.label": "Copy:",
+        "copy.prompt": "Prompt {n}",
+        "footer.rename": "rename",
+        "footer.copy": "copy",
         "prompt.title": "NEW AGENT WITH PROMPT",
         "prompt.placeholder": "What should the agent do?",
         "prompt.hint": "Enter start · Esc cancel",
@@ -89,7 +104,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} is ready. Type a task below.",
         "diff.empty": "No code changes from {name} yet.",
         "notify.busy": "Wait for the agent or press Esc to stop it.",
-        "notify.language": "Language: {language}",
         "notify.saved": "Settings saved.",
         "notify.invalid_accent": "Invalid accent color: use #RRGGBB.",
         "settings.title": "SETTINGS",
@@ -116,6 +130,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "break down the tasks, and give me the instructions and ready-to-use prompts so I can "
             "create and run each instance manually."
         ),
+        "orchestrator.guided_format": "For every task, write a line with the recommended instance name (for example: Instance: auth-api) and then put the exact prompt alone inside its own ```text code block, with no explanations or comments inside the block.",
         "orchestrator.autonomous": (
             "Hello, you are the orchestrator of this FNK Swarm session. Break down the tasks and create "
             "the necessary instances using the command 'fnk-swarm spawn --name <name> --prompt <instruction>'."
@@ -123,10 +138,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # --------------------------------------------------------------- Português
     "pt": {
-        "app.subtitle": "Orquestrador de agentes de terminal",
         "banner.instructions": "Nenhum agente rodando ainda. Pressione {a} para criar um agente ou {settings} para abrir as Configurações.",
         "banner.short": "{a} novo agente · {settings} Configurações",
-        "banner.lang_hint": "('l' para trocar)",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Configurações",
@@ -140,7 +153,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "novo agente",
         "footer.with_prompt": "com prompt",
         "footer.settings": "configurações",
-        "footer.language": "idioma",
         "footer.switch_tab": "trocar aba",
         "footer.help": "ajuda",
         "footer.quit": "sair",
@@ -153,7 +165,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Criar um novo agente",
         "help.new_agent_prompt": "Novo agente com prompt",
         "help.settings": "Abrir as Configurações",
-        "help.language": "Trocar idioma",
         "help.switch_view": "Trocar aba (Terminal / Diff / Configurações)",
         "help.help": "Ajuda",
         "help.quit": "Sair",
@@ -161,8 +172,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Fechar a sessão",
         "help.next_session": "Próxima sessão",
         "help.prev_session": "Sessão anterior",
-        "help.escape": "Parar o agente / voltar à barra lateral",
+        "help.escape": "Sair do campo de texto · parar o agente · voltar à barra lateral",
         "help.quit_anywhere": "Sair (de qualquer lugar)",
+        "help.new_agent_anywhere": "Novo agente (mesmo dentro de um campo de texto)",
+        "help.rename": "Renomear a instância",
+        "help.copy_reply": "Copiar a última resposta",
+        "help.copy_prompt": "Copiar o prompt 1–9 da última resposta",
+        "help.insert": "Digitar uma tarefa (modo INSERT)",
+        "name.new_title": "NOVA INSTÂNCIA",
+        "name.rename_title": "RENOMEAR INSTÂNCIA",
+        "name.placeholder": "Nome da instância",
+        "name.hint": "Enter confirma · Esc cancela",
+        "notify.cannot_rename": "O Orquestrador não pode ser renomeado.",
+        "notify.renamed": "Renomeada para {name}.",
+        "notify.copied_reply": "Última resposta copiada.",
+        "notify.nothing_to_copy": "Nada para copiar ainda.",
+        "notify.prompt_copied": "Prompt {n} copiado.",
+        "copy.label": "Copiar:",
+        "copy.prompt": "Prompt {n}",
+        "footer.rename": "renomear",
+        "footer.copy": "copiar",
         "prompt.title": "NOVO AGENTE COM PROMPT",
         "prompt.placeholder": "O que o agente deve fazer?",
         "prompt.hint": "Enter inicia · Esc cancela",
@@ -178,7 +207,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} está pronto. Digite uma tarefa abaixo.",
         "diff.empty": "Nenhuma alteração de código de {name} ainda.",
         "notify.busy": "Aguarde o agente ou pressione Esc para pará-lo.",
-        "notify.language": "Idioma: {language}",
         "notify.saved": "Configurações salvas.",
         "notify.invalid_accent": "Cor de acento inválida: use #RRGGBB.",
         "settings.title": "CONFIGURAÇÕES",
@@ -205,6 +233,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "divida as tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar "
             "cada instância manualmente."
         ),
+        "orchestrator.guided_format": "Para cada tarefa, escreva uma linha com o nome recomendado da instância (por exemplo: Instância: auth-api) e coloque o prompt exato, sozinho, dentro de um bloco de código ```text próprio, sem explicações ou comentários dentro do bloco.",
         "orchestrator.autonomous": (
             "Olá, você é o orquestrador desta sessão no FNK Swarm. Divida as tarefas e crie as "
             "instâncias necessárias usando o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
@@ -212,10 +241,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ----------------------------------------------------------------- Español
     "es": {
-        "app.subtitle": "Orquestador de agentes de terminal",
         "banner.instructions": "Todavía no hay agentes en ejecución. Pulsa {a} para crear un agente o {settings} para abrir los Ajustes.",
         "banner.short": "{a} nuevo agente · {settings} Ajustes",
-        "banner.lang_hint": "('l' para cambiar)",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Ajustes",
@@ -229,7 +256,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "nuevo agente",
         "footer.with_prompt": "con prompt",
         "footer.settings": "ajustes",
-        "footer.language": "idioma",
         "footer.switch_tab": "cambiar pestaña",
         "footer.help": "ayuda",
         "footer.quit": "salir",
@@ -242,7 +268,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Crear un nuevo agente",
         "help.new_agent_prompt": "Nuevo agente con prompt",
         "help.settings": "Abrir los Ajustes",
-        "help.language": "Cambiar idioma",
         "help.switch_view": "Cambiar pestaña (Terminal / Diff / Ajustes)",
         "help.help": "Ayuda",
         "help.quit": "Salir",
@@ -250,8 +275,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Cerrar la sesión",
         "help.next_session": "Sesión siguiente",
         "help.prev_session": "Sesión anterior",
-        "help.escape": "Detener el agente / volver a la barra lateral",
+        "help.escape": "Salir del campo de texto · detener el agente · volver a la barra lateral",
         "help.quit_anywhere": "Salir (desde cualquier lugar)",
+        "help.new_agent_anywhere": "Nuevo agente (incluso dentro de un campo de texto)",
+        "help.rename": "Renombrar la instancia",
+        "help.copy_reply": "Copiar la última respuesta",
+        "help.copy_prompt": "Copiar el prompt 1–9 de la última respuesta",
+        "help.insert": "Escribir una tarea (modo INSERT)",
+        "name.new_title": "NUEVA INSTANCIA",
+        "name.rename_title": "RENOMBRAR INSTANCIA",
+        "name.placeholder": "Nombre de la instancia",
+        "name.hint": "Enter confirma · Esc cancela",
+        "notify.cannot_rename": "El Orquestador no se puede renombrar.",
+        "notify.renamed": "Renombrada a {name}.",
+        "notify.copied_reply": "Última respuesta copiada.",
+        "notify.nothing_to_copy": "Todavía no hay nada que copiar.",
+        "notify.prompt_copied": "Prompt {n} copiado.",
+        "copy.label": "Copiar:",
+        "copy.prompt": "Prompt {n}",
+        "footer.rename": "renombrar",
+        "footer.copy": "copiar",
         "prompt.title": "NUEVO AGENTE CON PROMPT",
         "prompt.placeholder": "¿Qué debe hacer el agente?",
         "prompt.hint": "Enter inicia · Esc cancela",
@@ -267,7 +310,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} está listo. Escribe una tarea abajo.",
         "diff.empty": "Todavía no hay cambios de código de {name}.",
         "notify.busy": "Espera al agente o pulsa Esc para detenerlo.",
-        "notify.language": "Idioma: {language}",
         "notify.saved": "Ajustes guardados.",
         "notify.invalid_accent": "Color de acento no válido: usa #RRGGBB.",
         "settings.title": "AJUSTES",
@@ -294,6 +336,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "divide las tareas y entrégame las instrucciones y los prompts listos para que yo cree y "
             "ejecute cada instancia manualmente."
         ),
+        "orchestrator.guided_format": "Para cada tarea, escribe una línea con el nombre recomendado de la instancia (por ejemplo: Instancia: auth-api) y luego coloca el prompt exacto, solo, dentro de su propio bloque de código ```text, sin explicaciones ni comentarios dentro del bloque.",
         "orchestrator.autonomous": (
             "Hola, eres el orquestador de esta sesión en FNK Swarm. Divide las tareas y crea las "
             "instancias necesarias usando el comando 'fnk-swarm spawn --name <nombre> --prompt <instruccion>'."
@@ -301,10 +344,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ---------------------------------------------------------------- Français
     "fr": {
-        "app.subtitle": "Orchestrateur d'agents de terminal",
         "banner.instructions": "Aucun agent en cours d'exécution. Appuyez sur {a} pour lancer un agent ou sur {settings} pour ouvrir les Paramètres.",
         "banner.short": "{a} nouvel agent · {settings} Paramètres",
-        "banner.lang_hint": "('l' pour changer)",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Paramètres",
@@ -318,7 +359,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "nouvel agent",
         "footer.with_prompt": "avec prompt",
         "footer.settings": "paramètres",
-        "footer.language": "langue",
         "footer.switch_tab": "changer d'onglet",
         "footer.help": "aide",
         "footer.quit": "quitter",
@@ -331,7 +371,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Lancer un nouvel agent",
         "help.new_agent_prompt": "Nouvel agent avec prompt",
         "help.settings": "Ouvrir les Paramètres",
-        "help.language": "Changer de langue",
         "help.switch_view": "Changer d'onglet (Terminal / Diff / Paramètres)",
         "help.help": "Aide",
         "help.quit": "Quitter",
@@ -339,8 +378,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Fermer la session",
         "help.next_session": "Session suivante",
         "help.prev_session": "Session précédente",
-        "help.escape": "Arrêter l'agent / revenir à la barre latérale",
+        "help.escape": "Quitter le champ de texte · arrêter l'agent · revenir à la barre latérale",
         "help.quit_anywhere": "Quitter (de n'importe où)",
+        "help.new_agent_anywhere": "Nouvel agent (même dans un champ de texte)",
+        "help.rename": "Renommer l'instance",
+        "help.copy_reply": "Copier la dernière réponse",
+        "help.copy_prompt": "Copier le prompt 1–9 de la dernière réponse",
+        "help.insert": "Saisir une tâche (mode INSERT)",
+        "name.new_title": "NOUVELLE INSTANCE",
+        "name.rename_title": "RENOMMER L'INSTANCE",
+        "name.placeholder": "Nom de l'instance",
+        "name.hint": "Entrée confirme · Esc annule",
+        "notify.cannot_rename": "L'Orchestrateur ne peut pas être renommé.",
+        "notify.renamed": "Renommée en {name}.",
+        "notify.copied_reply": "Dernière réponse copiée.",
+        "notify.nothing_to_copy": "Rien à copier pour l'instant.",
+        "notify.prompt_copied": "Prompt {n} copié.",
+        "copy.label": "Copier :",
+        "copy.prompt": "Prompt {n}",
+        "footer.rename": "renommer",
+        "footer.copy": "copier",
         "prompt.title": "NOUVEL AGENT AVEC PROMPT",
         "prompt.placeholder": "Que doit faire l'agent ?",
         "prompt.hint": "Entrée lance · Esc annule",
@@ -356,7 +413,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} est prêt. Saisissez une tâche ci-dessous.",
         "diff.empty": "Aucune modification de code de {name} pour l'instant.",
         "notify.busy": "Attendez l'agent ou appuyez sur Esc pour l'arrêter.",
-        "notify.language": "Langue : {language}",
         "notify.saved": "Paramètres enregistrés.",
         "notify.invalid_accent": "Couleur d'accent invalide : utilisez #RRGGBB.",
         "settings.title": "PARAMÈTRES",
@@ -383,6 +439,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "découpe les tâches et fournis-moi les instructions et les prompts prêts à l'emploi pour que "
             "je crée et lance chaque instance manuellement."
         ),
+        "orchestrator.guided_format": "Pour chaque tâche, écris une ligne avec le nom d'instance recommandé (par exemple : Instance : auth-api), puis place le prompt exact, seul, dans son propre bloc de code ```text, sans explication ni commentaire à l'intérieur du bloc.",
         "orchestrator.autonomous": (
             "Bonjour, tu es l'orchestrateur de cette session FNK Swarm. Découpe les tâches et crée les "
             "instances nécessaires avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction>'."
@@ -390,10 +447,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ----------------------------------------------------------------- Deutsch
     "de": {
-        "app.subtitle": "Orchestrator für Terminal-Agenten",
         "banner.instructions": "Noch keine Agenten aktiv. Drücke {a}, um einen Agenten zu starten, oder {settings}, um die Einstellungen zu öffnen.",
         "banner.short": "{a} neuer Agent · {settings} Einstellungen",
-        "banner.lang_hint": "('l' zum Wechseln)",
         "tab.terminal": "Terminal",
         "tab.diff": "Diff",
         "tab.settings": "Einstellungen",
@@ -407,7 +462,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "neuer Agent",
         "footer.with_prompt": "mit Prompt",
         "footer.settings": "Einstellungen",
-        "footer.language": "Sprache",
         "footer.switch_tab": "Tab wechseln",
         "footer.help": "Hilfe",
         "footer.quit": "Beenden",
@@ -420,7 +474,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Neuen Agenten starten",
         "help.new_agent_prompt": "Neuer Agent mit Prompt",
         "help.settings": "Einstellungen öffnen",
-        "help.language": "Sprache wechseln",
         "help.switch_view": "Tab wechseln (Terminal / Diff / Einstellungen)",
         "help.help": "Hilfe",
         "help.quit": "Beenden",
@@ -428,8 +481,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Sitzung schließen",
         "help.next_session": "Nächste Sitzung",
         "help.prev_session": "Vorherige Sitzung",
-        "help.escape": "Agenten stoppen / zurück zur Seitenleiste",
+        "help.escape": "Textfeld verlassen · Agenten stoppen · zurück zur Seitenleiste",
         "help.quit_anywhere": "Beenden (überall)",
+        "help.new_agent_anywhere": "Neuer Agent (auch im Textfeld)",
+        "help.rename": "Instanz umbenennen",
+        "help.copy_reply": "Letzte Antwort kopieren",
+        "help.copy_prompt": "Prompt 1–9 der letzten Antwort kopieren",
+        "help.insert": "Aufgabe eingeben (INSERT-Modus)",
+        "name.new_title": "NEUE INSTANZ",
+        "name.rename_title": "INSTANZ UMBENENNEN",
+        "name.placeholder": "Instanzname",
+        "name.hint": "Enter bestätigt · Esc bricht ab",
+        "notify.cannot_rename": "Der Orchestrator kann nicht umbenannt werden.",
+        "notify.renamed": "Umbenannt in {name}.",
+        "notify.copied_reply": "Letzte Antwort kopiert.",
+        "notify.nothing_to_copy": "Noch nichts zum Kopieren.",
+        "notify.prompt_copied": "Prompt {n} kopiert.",
+        "copy.label": "Kopieren:",
+        "copy.prompt": "Prompt {n}",
+        "footer.rename": "Umbenennen",
+        "footer.copy": "Kopieren",
         "prompt.title": "NEUER AGENT MIT PROMPT",
         "prompt.placeholder": "Was soll der Agent tun?",
         "prompt.hint": "Enter startet · Esc bricht ab",
@@ -445,7 +516,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} ist bereit. Gib unten eine Aufgabe ein.",
         "diff.empty": "Noch keine Codeänderungen von {name}.",
         "notify.busy": "Warte auf den Agenten oder drücke Esc, um ihn zu stoppen.",
-        "notify.language": "Sprache: {language}",
         "notify.saved": "Einstellungen gespeichert.",
         "notify.invalid_accent": "Ungültige Akzentfarbe: verwende #RRGGBB.",
         "settings.title": "EINSTELLUNGEN",
@@ -472,6 +542,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "teile die Aufgaben auf und gib mir die Anweisungen und fertigen Prompts, damit ich jede "
             "Instanz manuell erstellen und ausführen kann."
         ),
+        "orchestrator.guided_format": "Schreibe für jede Aufgabe eine Zeile mit dem empfohlenen Instanznamen (zum Beispiel: Instanz: auth-api) und setze danach den exakten Prompt allein in einen eigenen ```text-Codeblock, ohne Erklärungen oder Kommentare innerhalb des Blocks.",
         "orchestrator.autonomous": (
             "Hallo, du bist der Orchestrator dieser FNK-Swarm-Sitzung. Teile die Aufgaben auf und "
             "erstelle die nötigen Instanzen mit dem Befehl 'fnk-swarm spawn --name <name> --prompt <anweisung>'."
@@ -479,10 +550,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ----------------------------------------------------------------- Русский
     "ru": {
-        "app.subtitle": "Оркестратор терминальных агентов",
         "banner.instructions": "Агенты пока не запущены. Нажмите {a}, чтобы создать агента, или {settings}, чтобы открыть настройки.",
         "banner.short": "{a} новый агент · {settings} настройки",
-        "banner.lang_hint": "('l' — сменить)",
         "tab.terminal": "Терминал",
         "tab.diff": "Diff",
         "tab.settings": "Настройки",
@@ -496,7 +565,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "новый агент",
         "footer.with_prompt": "с промптом",
         "footer.settings": "настройки",
-        "footer.language": "язык",
         "footer.switch_tab": "сменить вкладку",
         "footer.help": "справка",
         "footer.quit": "выход",
@@ -509,7 +577,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "Создать нового агента",
         "help.new_agent_prompt": "Новый агент с промптом",
         "help.settings": "Открыть настройки",
-        "help.language": "Сменить язык",
         "help.switch_view": "Сменить вкладку (Терминал / Diff / Настройки)",
         "help.help": "Справка",
         "help.quit": "Выход",
@@ -517,8 +584,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "Закрыть сессию",
         "help.next_session": "Следующая сессия",
         "help.prev_session": "Предыдущая сессия",
-        "help.escape": "Остановить агента / вернуться к боковой панели",
+        "help.escape": "Выйти из поля · остановить агента · вернуться к боковой панели",
         "help.quit_anywhere": "Выход (откуда угодно)",
+        "help.new_agent_anywhere": "Новый агент (даже в текстовом поле)",
+        "help.rename": "Переименовать экземпляр",
+        "help.copy_reply": "Скопировать последний ответ",
+        "help.copy_prompt": "Скопировать промпт 1–9 из последнего ответа",
+        "help.insert": "Ввести задачу (режим INSERT)",
+        "name.new_title": "НОВЫЙ ЭКЗЕМПЛЯР",
+        "name.rename_title": "ПЕРЕИМЕНОВАТЬ ЭКЗЕМПЛЯР",
+        "name.placeholder": "Имя экземпляра",
+        "name.hint": "Enter — подтвердить · Esc — отмена",
+        "notify.cannot_rename": "Оркестратор нельзя переименовать.",
+        "notify.renamed": "Переименовано в {name}.",
+        "notify.copied_reply": "Последний ответ скопирован.",
+        "notify.nothing_to_copy": "Пока нечего копировать.",
+        "notify.prompt_copied": "Промпт {n} скопирован.",
+        "copy.label": "Копировать:",
+        "copy.prompt": "Промпт {n}",
+        "footer.rename": "переименовать",
+        "footer.copy": "копировать",
         "prompt.title": "НОВЫЙ АГЕНТ С ПРОМПТОМ",
         "prompt.placeholder": "Что должен сделать агент?",
         "prompt.hint": "Enter — запуск · Esc — отмена",
@@ -534,7 +619,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} готов. Введите задачу ниже.",
         "diff.empty": "Изменений кода от {name} пока нет.",
         "notify.busy": "Дождитесь агента или нажмите Esc, чтобы остановить его.",
-        "notify.language": "Язык: {language}",
         "notify.saved": "Настройки сохранены.",
         "notify.invalid_accent": "Недопустимый цвет акцента: используйте #RRGGBB.",
         "settings.title": "НАСТРОЙКИ",
@@ -561,6 +645,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "задачи и дай мне инструкции и готовые промпты, чтобы я вручную создал и запустил каждый "
             "экземпляр."
         ),
+        "orchestrator.guided_format": "Для каждой задачи напиши строку с рекомендуемым именем экземпляра (например: Экземпляр: auth-api), а затем помести точный промпт отдельно в собственный блок кода ```text, без пояснений и комментариев внутри блока.",
         "orchestrator.autonomous": (
             "Привет! Ты — оркестратор этой сессии FNK Swarm. Раздели задачи и создай нужные экземпляры "
             "с помощью команды 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
@@ -568,10 +653,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # -------------------------------------------------------- 中文（简体）
     "zh": {
-        "app.subtitle": "终端智能体编排器",
         "banner.instructions": "还没有运行中的智能体。按 {a} 创建智能体，或按 {settings} 打开设置。",
         "banner.short": "{a} 新建智能体 · {settings} 设置",
-        "banner.lang_hint": "（按 'l' 切换）",
         "tab.terminal": "终端",
         "tab.diff": "差异",
         "tab.settings": "设置",
@@ -585,7 +668,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "新建智能体",
         "footer.with_prompt": "带提示词",
         "footer.settings": "设置",
-        "footer.language": "语言",
         "footer.switch_tab": "切换标签",
         "footer.help": "帮助",
         "footer.quit": "退出",
@@ -598,7 +680,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "新建智能体",
         "help.new_agent_prompt": "带提示词新建智能体",
         "help.settings": "打开设置",
-        "help.language": "切换语言",
         "help.switch_view": "切换标签（终端 / 差异 / 设置）",
         "help.help": "帮助",
         "help.quit": "退出",
@@ -606,8 +687,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "关闭会话",
         "help.next_session": "下一个会话",
         "help.prev_session": "上一个会话",
-        "help.escape": "停止智能体 / 返回侧边栏",
+        "help.escape": "离开文本框 · 停止智能体 · 返回侧边栏",
         "help.quit_anywhere": "退出（任意位置）",
+        "help.new_agent_anywhere": "新建智能体（在文本框内也可用）",
+        "help.rename": "重命名实例",
+        "help.copy_reply": "复制最后一条回复",
+        "help.copy_prompt": "复制最后一条回复中的提示词 1–9",
+        "help.insert": "输入任务（INSERT 模式）",
+        "name.new_title": "新建实例",
+        "name.rename_title": "重命名实例",
+        "name.placeholder": "实例名称",
+        "name.hint": "Enter 确认 · Esc 取消",
+        "notify.cannot_rename": "编排器不能重命名。",
+        "notify.renamed": "已重命名为 {name}。",
+        "notify.copied_reply": "已复制最后一条回复。",
+        "notify.nothing_to_copy": "还没有可复制的内容。",
+        "notify.prompt_copied": "已复制提示词 {n}。",
+        "copy.label": "复制：",
+        "copy.prompt": "提示词 {n}",
+        "footer.rename": "重命名",
+        "footer.copy": "复制",
         "prompt.title": "带提示词新建智能体",
         "prompt.placeholder": "智能体要做什么？",
         "prompt.hint": "Enter 开始 · Esc 取消",
@@ -623,7 +722,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} 已就绪。请在下方输入任务。",
         "diff.empty": "{name} 还没有代码改动。",
         "notify.busy": "请等待智能体完成，或按 Esc 停止。",
-        "notify.language": "语言：{language}",
         "notify.saved": "设置已保存。",
         "notify.invalid_accent": "强调色无效：请使用 #RRGGBB。",
         "settings.title": "设置",
@@ -649,6 +747,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "你好，你是本次 FNK Swarm 会话的编排者。请分析项目上下文，拆分任务，并给我说明和可直接使用的"
             "提示词，以便我手动创建并运行每个实例。"
         ),
+        "orchestrator.guided_format": "对于每个任务，先写一行推荐的实例名称（例如：实例：auth-api），然后把确切的提示词单独放进一个独立的 ```text 代码块中，代码块内不要包含任何解释或注释。",
         "orchestrator.autonomous": (
             "你好，你是本次 FNK Swarm 会话的编排者。请拆分任务，并使用命令 "
             "'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
@@ -656,10 +755,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ------------------------------------------------------------------ 日本語
     "ja": {
-        "app.subtitle": "ターミナルエージェント・オーケストレーター",
         "banner.instructions": "実行中のエージェントはまだありません。{a} でエージェントを作成、{settings} で設定を開きます。",
         "banner.short": "{a} 新規エージェント · {settings} 設定",
-        "banner.lang_hint": "（'l' で切り替え）",
         "tab.terminal": "ターミナル",
         "tab.diff": "差分",
         "tab.settings": "設定",
@@ -673,7 +770,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "新規エージェント",
         "footer.with_prompt": "プロンプト付き",
         "footer.settings": "設定",
-        "footer.language": "言語",
         "footer.switch_tab": "タブ切替",
         "footer.help": "ヘルプ",
         "footer.quit": "終了",
@@ -686,7 +782,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "新しいエージェントを作成",
         "help.new_agent_prompt": "プロンプト付きで新規エージェント",
         "help.settings": "設定を開く",
-        "help.language": "言語を切り替え",
         "help.switch_view": "タブを切り替え（ターミナル / 差分 / 設定）",
         "help.help": "ヘルプ",
         "help.quit": "終了",
@@ -694,8 +789,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "セッションを閉じる",
         "help.next_session": "次のセッション",
         "help.prev_session": "前のセッション",
-        "help.escape": "エージェントを停止 / サイドバーに戻る",
+        "help.escape": "入力欄を離れる · エージェントを停止 · サイドバーに戻る",
         "help.quit_anywhere": "終了（どこからでも）",
+        "help.new_agent_anywhere": "新規エージェント（テキスト入力中でも可）",
+        "help.rename": "インスタンス名を変更",
+        "help.copy_reply": "最後の応答をコピー",
+        "help.copy_prompt": "最後の応答のプロンプト 1–9 をコピー",
+        "help.insert": "タスクを入力（INSERT モード）",
+        "name.new_title": "新規インスタンス",
+        "name.rename_title": "インスタンス名の変更",
+        "name.placeholder": "インスタンス名",
+        "name.hint": "Enter で確定 · Esc でキャンセル",
+        "notify.cannot_rename": "オーケストレーターの名前は変更できません。",
+        "notify.renamed": "{name} に名前を変更しました。",
+        "notify.copied_reply": "最後の応答をコピーしました。",
+        "notify.nothing_to_copy": "まだコピーできる内容がありません。",
+        "notify.prompt_copied": "プロンプト {n} をコピーしました。",
+        "copy.label": "コピー：",
+        "copy.prompt": "プロンプト {n}",
+        "footer.rename": "名前変更",
+        "footer.copy": "コピー",
         "prompt.title": "プロンプト付きで新規エージェント",
         "prompt.placeholder": "エージェントに何をさせますか？",
         "prompt.hint": "Enter で開始 · Esc でキャンセル",
@@ -711,7 +824,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} の準備ができました。下にタスクを入力してください。",
         "diff.empty": "{name} によるコード変更はまだありません。",
         "notify.busy": "エージェントの完了を待つか、Esc で停止してください。",
-        "notify.language": "言語：{language}",
         "notify.saved": "設定を保存しました。",
         "notify.invalid_accent": "アクセントカラーが無効です：#RRGGBB を使ってください。",
         "settings.title": "設定",
@@ -738,6 +850,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "コンテキストを分析してタスクを分割し、各インスタンスを私が手動で作成・実行できるよう、"
             "手順とすぐに使えるプロンプトを提示してください。"
         ),
+        "orchestrator.guided_format": "各タスクについて、推奨インスタンス名を 1 行で書き（例：インスタンス：auth-api）、その後に正確なプロンプトだけを独立した ```text コードブロックに入れてください。ブロック内には説明やコメントを含めないでください。",
         "orchestrator.autonomous": (
             "こんにちは。あなたはこの FNK Swarm セッションのオーケストレーターです。タスクを分割し、"
             "コマンド 'fnk-swarm spawn --name <名前> --prompt <指示>' を使って必要なインスタンスを"
@@ -746,10 +859,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     # ------------------------------------------------------------------ 한국어
     "ko": {
-        "app.subtitle": "터미널 에이전트 오케스트레이터",
         "banner.instructions": "아직 실행 중인 에이전트가 없습니다. {a} 키로 에이전트를 만들거나 {settings} 키로 설정을 여세요.",
         "banner.short": "{a} 새 에이전트 · {settings} 설정",
-        "banner.lang_hint": "('l'로 전환)",
         "tab.terminal": "터미널",
         "tab.diff": "변경점",
         "tab.settings": "설정",
@@ -763,7 +874,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "footer.new_agent": "새 에이전트",
         "footer.with_prompt": "프롬프트와 함께",
         "footer.settings": "설정",
-        "footer.language": "언어",
         "footer.switch_tab": "탭 전환",
         "footer.help": "도움말",
         "footer.quit": "종료",
@@ -776,7 +886,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.new_agent": "새 에이전트 만들기",
         "help.new_agent_prompt": "프롬프트로 새 에이전트 만들기",
         "help.settings": "설정 열기",
-        "help.language": "언어 전환",
         "help.switch_view": "탭 전환 (터미널 / 변경점 / 설정)",
         "help.help": "도움말",
         "help.quit": "종료",
@@ -784,8 +893,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "help.close_session": "세션 닫기",
         "help.next_session": "다음 세션",
         "help.prev_session": "이전 세션",
-        "help.escape": "에이전트 중지 / 사이드바로 돌아가기",
+        "help.escape": "입력란 나가기 · 에이전트 중지 · 사이드바로 돌아가기",
         "help.quit_anywhere": "종료 (어디서나)",
+        "help.new_agent_anywhere": "새 에이전트 (텍스트 입력 중에도)",
+        "help.rename": "인스턴스 이름 바꾸기",
+        "help.copy_reply": "마지막 응답 복사",
+        "help.copy_prompt": "마지막 응답의 프롬프트 1–9 복사",
+        "help.insert": "작업 입력 (INSERT 모드)",
+        "name.new_title": "새 인스턴스",
+        "name.rename_title": "인스턴스 이름 바꾸기",
+        "name.placeholder": "인스턴스 이름",
+        "name.hint": "Enter 확인 · Esc 취소",
+        "notify.cannot_rename": "오케스트레이터는 이름을 바꿀 수 없습니다.",
+        "notify.renamed": "{name}(으)로 이름을 바꿨습니다.",
+        "notify.copied_reply": "마지막 응답을 복사했습니다.",
+        "notify.nothing_to_copy": "아직 복사할 내용이 없습니다.",
+        "notify.prompt_copied": "프롬프트 {n}을(를) 복사했습니다.",
+        "copy.label": "복사:",
+        "copy.prompt": "프롬프트 {n}",
+        "footer.rename": "이름 변경",
+        "footer.copy": "복사",
         "prompt.title": "프롬프트로 새 에이전트 만들기",
         "prompt.placeholder": "에이전트가 무엇을 해야 하나요?",
         "prompt.hint": "Enter 시작 · Esc 취소",
@@ -801,7 +928,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.waiting": "{name} 준비 완료. 아래에 작업을 입력하세요.",
         "diff.empty": "{name}의 코드 변경이 아직 없습니다.",
         "notify.busy": "에이전트를 기다리거나 Esc로 중지하세요.",
-        "notify.language": "언어: {language}",
         "notify.saved": "설정을 저장했습니다.",
         "notify.invalid_accent": "강조 색상이 잘못되었습니다: #RRGGBB 형식을 사용하세요.",
         "settings.title": "설정",
@@ -828,6 +954,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "작업을 나눈 뒤, 제가 각 인스턴스를 직접 생성하고 실행할 수 있도록 지침과 바로 쓸 수 있는 "
             "프롬프트를 제공해 주세요."
         ),
+        "orchestrator.guided_format": "각 작업마다 추천 인스턴스 이름을 한 줄로 쓰고(예: 인스턴스: auth-api), 그다음 정확한 프롬프트만 별도의 ```text 코드 블록에 넣으세요. 블록 안에는 설명이나 주석을 넣지 마세요.",
         "orchestrator.autonomous": (
             "안녕하세요, 당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 작업을 나누고 "
             "'fnk-swarm spawn --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 생성하세요."
@@ -857,11 +984,20 @@ def t(key: str, lang: str | None, **kwargs: object) -> str:
     return text.format_map(_KeepMissing(kwargs)) if kwargs else text
 
 
-def next_language(lang: str) -> Language:
-    i = LANGUAGES.index(normalize_language(lang))
-    return LANGUAGES[(i + 1) % len(LANGUAGES)]
-
-
 def default_orchestrator_prompt(lang: str, mode: str) -> str:
-    key = "orchestrator.autonomous" if mode == "autonomous" else "orchestrator.guided"
-    return t(key, lang)
+    """Prompt padrão do Orquestrador. No modo `guided` inclui a regra de formatação:
+    nome recomendado da instância + prompt exato num bloco ```text isolado (vira `[ Prompt N ]`)."""
+    if mode == "autonomous":
+        return t("orchestrator.autonomous", lang)
+    return f"{t('orchestrator.guided', lang)} {t('orchestrator.guided_format', lang)}"
+
+
+def _legacy_defaults(lang: str, mode: str) -> set[str]:
+    """Padrões de versões anteriores (o `guided` antes da regra de formatação)."""
+    return {t("orchestrator.guided", lang).strip()} if mode != "autonomous" else set()
+
+
+def is_default_prompt(text: str, lang: str, mode: str) -> bool:
+    """`text` é o padrão (atual ou de uma versão anterior) para (idioma, modo)?"""
+    clean = text.strip()
+    return clean == default_orchestrator_prompt(lang, mode).strip() or clean in _legacy_defaults(lang, mode)

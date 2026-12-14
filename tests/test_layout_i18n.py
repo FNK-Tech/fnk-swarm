@@ -14,7 +14,7 @@ SIZES = {(130, 38): "wide", (90, 30): "medium", (64, 24): "compact", (44, 16): "
 # Textos de uma linha só: precisam de nowrap + ellipsis e não podem crescer em altura.
 ONE_LINE = (
     ".section-badge, .empty-hint, SessionItem .session-title, SessionItem .status, "
-    "#session-info, .footer-variant, SettingsView .field-label, .switch-label"
+    "#session-info, .footer-variant, SettingsView .field-label, .switch-label, .copy-chip, .copy-label"
 )
 
 
@@ -64,8 +64,12 @@ async def test_no_overflow_in_any_language(lang, size):
         panel = app.active_panel()
         assert panel is not None and panel.output.region.height >= 1, "painel do agente invisível"
 
-        await pilot.press("escape", "a")  # instância nova
+        await pilot.press("escape", "a", "enter")  # instância nova (modal de nome)
         await pilot.pause()
+        await pilot.press("i", *"blocks", "enter")  # resposta com [ Prompt 1 ] [ Prompt 2 ]
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        await pilot.press("escape")
         for view in ("terminal", "diff", "settings"):
             app.query_one(FolderTabs).select(view)
             await pilot.pause()
@@ -78,14 +82,15 @@ async def test_no_overflow_in_any_language(lang, size):
 
 @pytest.mark.parametrize("lang", ["zh", "ja", "ko", "de", "ru", "pt"])
 @pytest.mark.parametrize("size", list(SIZES), ids=[f"{w}x{h}" for w, h in SIZES])
-async def test_empty_state_selector_fits(lang, size):
+async def test_empty_state_and_dialogs_fit(lang, size):
     app = make_app(language=lang)
     async with app.run_test(size=size) as pilot:
         await pilot.pause()
-        banner = app.query_one(Banner)
-        assert_render_fits(banner, f"{lang} {size}")
-        text = banner.render().plain
-        assert "'l'" in text
-        if SIZES[size] == "compact":
-            assert banner.language_compact
+        assert_render_fits(app.query_one(Banner), f"{lang} {size}")
         assert_inside_screen(app, f"{lang} {size} empty")
+        await pilot.press("a")  # modal de nome
+        await pilot.pause()
+        assert_inside_screen(app, f"{lang} {size} name modal")
+        await pilot.press("escape", "question_mark")
+        await pilot.pause()
+        assert_inside_screen(app, f"{lang} {size} help")

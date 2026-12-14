@@ -12,7 +12,7 @@ from fnk_swarm.core.i18n import (
     LANGUAGES,
     STRINGS,
     default_orchestrator_prompt,
-    next_language,
+    is_default_prompt,
     t,
 )
 
@@ -50,9 +50,10 @@ def test_required_ui_areas_are_covered():
 
 
 def test_portuguese_orchestrator_prompts_match_spec():
-    assert default_orchestrator_prompt("pt", "guided") == (
+    assert default_orchestrator_prompt("pt", "guided").startswith(
         "Olá, você é o orquestrador desta sessão no FNK Swarm. Analise o contexto do projeto, divida as "
-        "tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar cada instância manualmente."
+        "tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar cada instância manualmente. "
+        "Para cada tarefa, escreva uma linha com o nome recomendado da instância"
     )
     assert default_orchestrator_prompt("pt", "autonomous") == (
         "Olá, você é o orquestrador desta sessão no FNK Swarm. Divida as tarefas e crie as instâncias "
@@ -75,7 +76,7 @@ def test_prompts_are_actually_translated():
 
 
 def test_t_formats_and_falls_back_to_english():
-    assert t("notify.language", "pt", language="PT") == "Idioma: PT"
+    assert t("notify.renamed", "pt", name="auth-api") == "Renomeada para auth-api."
     assert t("tab.settings", "xx") == "Settings"  # idioma desconhecido -> en
     assert t("tab.settings", None) == "Settings"
     assert t("no.such.key", "ja") == "no.such.key"
@@ -83,15 +84,29 @@ def test_t_formats_and_falls_back_to_english():
     assert "{a}" in t("banner.instructions", "ko")  # sem kwargs: texto cru
 
 
-def test_next_language_cycles_all_nine():
-    seen, lang = [], "en"
-    for _ in range(9):
-        lang = next_language(lang)
-        seen.append(lang)
-    assert seen[-1] == "en" and set(seen) == set(LANGUAGES)
-    assert next_language("xx") == "pt"
-
-
 def test_cjk_labels_are_double_width():
     assert cell_len(LANGUAGE_LABELS["zh"]) == 4 and len(LANGUAGE_LABELS["zh"]) == 2
     assert cell_len(t("tab.terminal", "ja")) == 2 * len(t("tab.terminal", "ja"))
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_guided_prompt_asks_for_isolated_text_blocks(lang):
+    prompt = default_orchestrator_prompt(lang, "guided")
+    assert "```text" in prompt and "auth-api" in prompt
+    assert prompt.startswith(t("orchestrator.guided", lang))  # base + regra de formatação
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_old_guided_default_is_still_recognized(lang):
+    old = t("orchestrator.guided", lang)  # padrão das versões anteriores (sem a regra de blocos)
+    assert is_default_prompt(old, lang, "guided")
+    assert is_default_prompt(default_orchestrator_prompt(lang, "guided"), lang, "guided")
+    assert not is_default_prompt("meu prompt", lang, "guided")
+    assert not is_default_prompt(old, lang, "autonomous")
+
+
+def test_removed_language_shortcut_keys():
+    for key in ("banner.lang_hint", "footer.language", "help.language", "notify.language"):
+        assert key not in KEYS
+    for key in ("copy.label", "copy.prompt", "help.rename", "help.copy_prompt", "name.new_title"):
+        assert key in KEYS

@@ -29,6 +29,7 @@ src/fnk_swarm/
 │                      # breakpoints, idioma (relabel), acento ao vivo, fila de spawn
 ├── core/              # SEM imports de Textual: testável e reaproveitável
 │   ├── i18n.py        # 9 idiomas, t(key, lang, **kw), prompts padrão do Orquestrador
+│   ├── prompts.py     # extract_code_blocks: blocos ```...``` -> [ Prompt N ]
 │   ├── config.py      # Settings (ambiente/.env) + AppConfig (config.json) + presets de cor
 │   ├── paths.py       # platformdirs: dados/config/config.json/db/logs/spawn-queue + trava do repo
 │   ├── models.py      # Session (ORCHESTRATOR|INSTANCE, agente, agent_session), Message, status
@@ -39,11 +40,11 @@ src/fnk_swarm/
 │   ├── _tr.py         # tr(widget, key): idioma e acento vindos do app
 │   ├── sidebar.py     # ORCHESTRATOR (topo, só quando existe) + INSTANCES, status traduzidos
 │   ├── folder_tabs.py # abas estilo pasta: Terminal, Diff, Settings (rótulos i18n, cell_len)
-│   ├── banner.py      # empty state: lockup FNK + instrução + seletor de idioma
-│   ├── agent_panel.py # aba Terminal de uma sessão: cabeçalho, RichLog da saída, Input de tarefas
+│   ├── banner.py      # empty state: lockup FNK + instrução inicial
+│   ├── agent_panel.py # aba Terminal: cabeçalho INSERT/NORMAL, saída selecionável, Copy: [ Prompt N ], Input
 │   ├── views.py       # aba Diff (mock até ler `git diff` real)
 │   ├── settings_view.py # aba Settings: Select, Switch, Input, TextArea, Button
-│   ├── dialogs.py     # ajuda (?) e novo agente com prompt (N)
+│   ├── dialogs.py     # ajuda (?), novo agente com prompt (N), nome/renomear instância (a, r)
 │   └── status_bar.py  # footer de atalhos centralizado, uma variante por breakpoint
 └── styles/
     ├── theme.py       # PALETTE/TOKENS + make_theme(accent) (fonte única das cores)
@@ -59,11 +60,23 @@ src/fnk_swarm/
   Binário desconhecido (ex.: `default_agent` customizado) também recebe pelo stdin.
 - Claude Code mantém o contexto por sessão: `--session-id <uuid>` na 1ª tarefa e
   `--resume <uuid>` nas seguintes (`Session.agent_session`). Validado com o CLI real.
-- Saída: linhas UTF-8 com ANSI convertido (`Text.from_ansi`) num `RichLog(min_width=1)`.
-  Status: RUNNING → READY (código 0) ou ERROR (código != 0 / binário ausente). `Esc` cancela o
-  worker do grupo `run`, que encerra o processo (`terminate()`/`kill()`).
+- Saída **selecionável com o mouse**: `OutputView(VerticalScroll)` com um `Static` por nota,
+  tarefa e resposta (nada de `RichLog`/`Log`, que não deixam selecionar). A resposta é texto
+  puro como no terminal (ANSI removido com `Text.from_ansi(...).plain`); `AgentPanel.transcript`
+  guarda o mesmo texto, na ordem da tela (usado nos testes).
+- Blocos ```...``` de cada resposta (`core/prompts.py::extract_code_blocks`) viram a barra
+  `Copy:  [ Prompt 1 ]  [ Prompt 2 ]` logo abaixo; em tela estreita ela encolhe para
+  `[ 1 ]  [ 2 ]`. Clique ou `1`..`9` (modo NORMAL, aba Terminal) copia o bloco da última
+  resposta que tinha código; `y` copia a última resposta inteira. Cópia via
+  `app.copy_to_clipboard` (OSC 52: Windows Terminal, iTerm2, kitty, WezTerm…) + notificação;
+  nos testes, confira `app.clipboard`.
+- Status: RUNNING → READY (código 0) ou ERROR (código != 0 / binário ausente). Parar o agente
+  cancela o worker do grupo `run`, que encerra o processo (`terminate()`/`kill()`).
 - Orquestrador: com `auto_start_orchestrator=True`, `on_mount` cria a sessão `Orchestrator`
-  (título traduzido) com `default_agent` e envia `orchestrator_prompt`. No modo `autonomous`
+  (título traduzido, não pode ser renomeado) com `default_agent` e envia `orchestrator_prompt`,
+  sem tirar o app do modo NORMAL. No modo `guided` o prompt padrão pede, para cada tarefa, o nome
+  recomendado da instância e o prompt exato sozinho num bloco ```text (vira `[ Prompt N ]`).
+  No modo `autonomous`
   o Claude recebe `--allowedTools "Bash(fnk-swarm spawn:*)"` (só esse comando liberado).
 - `fnk-swarm spawn --name X --prompt Y [--agent Z]` grava um JSON em
   `user_data_dir/spawn-queue/` (tmp + `Path.replace`, atômico em todo SO). O TUI aberto
@@ -78,12 +91,32 @@ src/fnk_swarm/
 - Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo,
   `prompt_via`, e opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`).
 - Execução em `@work(exclusive=True, group="run")` por painel; `Esc` cancela o grupo.
-- O app abre no empty state (ou com o Orquestrador, se habilitado). Atalhos de uma tecla
-  só disparam fora de campos de texto (Input/TextArea consomem texto); `Esc` sai do campo.
+- O app abre no empty state (ou com o Orquestrador, se habilitado), sempre em modo NORMAL.
   Ações globais ficam bloqueadas com diálogo modal aberto (`FnkSwarmApp.check_action`).
+
+### Foco: INSERT × NORMAL
+
+- **INSERT** (badge no acento) = o `Input` da sessão tem o foco: letras viram texto.
+  **NORMAL** (badge branco) = foco na saída, na sidebar ou em nenhum lugar: atalhos de uma
+  tecla (`a`, `N`, `i`, `r`, `y`, `1`–`9`, `,`, `?`, `q`) funcionam.
+- O badge é recalculado do estado real (`AgentPanel.sync_mode`), porque blur/focus dos
+  descendentes chegam em qualquer ordem.
+- `Esc` em camadas (`FnkSwarmApp.action_escape`): 1) dentro de um campo de texto, só sai
+  dele (Input da sessão → foco na saída; **não** para o agente); 2) em NORMAL com agente
+  rodando, para o agente; 3) senão, foco na sidebar.
+- Entrar no INSERT: `i` (de qualquer lugar), `Enter` na área de saída, ou clicar no Input.
+- Trocar de sessão (sidebar, `Alt+↑/↓`, autostart do Orquestrador) **não** entra no Input
+  (`activate(..., focus_input=False)` é o padrão). Só a instância recém-criada pelo modal de
+  nome (`a`/`Ctrl+N`) já abre em INSERT, pronta para receber a tarefa.
+- `Ctrl+N` tem `priority=True`: cria instância mesmo com o foco num campo de texto.
+- `a`/`Ctrl+N` abrem `NameScreen` com o próximo `agent-N` livre (`next_instance_name`, preenche
+  buracos) já selecionado: `Enter` aceita, digitar substitui. `r` abre o mesmo modal para
+  renomear a instância ativa (sidebar + cabeçalho + placeholder; `agent_session` e histórico
+  ficam intactos, então a conversa do Claude continua). O Orquestrador não é renomeável.
 - Não use `self._bindings` em widgets/telas: é atributo interno do Textual.
 - Toda funcionalidade nova ganha teste em `tests/` com `App.run_test()` e o agente falso de
-  `tests/conftest.py` (`FAKE`: lê o stdin; "slow" demora, "fail" sai com código 3).
+  `tests/conftest.py` (`FAKE`: lê o stdin; "slow" demora, "fail" sai com código 3, "blocks" responde com dois
+  blocos ```text). `new_instance(pilot, nome)` cria uma instância pelo modal de nome.
   Confira também que o widget **aparece** (região com altura), não só que os dados existem.
   Para ver a tela como texto: `app.screen._compositor.render_strips()`.
 
@@ -93,13 +126,18 @@ src/fnk_swarm/
   nativos `EN • PT • ES • FR • DE • RU • 中文 • 日本語 • 한국어`. `t(key, lang, **kw)` cai para
   `en` (e por fim devolve a própria chave); sem kwargs devolve o texto cru com `{placeholders}`.
 - **Toda string visível** sai do i18n: banner, abas, sidebar, status, footer, ajuda (a
-  descrição de cada `Binding` é a chave i18n), diálogos, Settings, Terminal, notificações e
-  os prompts padrão do Orquestrador (`orchestrator.guided` / `orchestrator.autonomous`).
+  descrição de cada `Binding` é a chave i18n), diálogos, Settings, Terminal, barra de cópia,
+  notificações e os prompts padrão do Orquestrador. O `guided` é
+  `orchestrator.guided` + `orchestrator.guided_format` (regra dos blocos ```text); use sempre
+  `default_orchestrator_prompt(lang, mode)`.
+- `is_default_prompt` reconhece também o padrão de versões anteriores (o `guided` sem a regra
+  de blocos): um config.json antigo com o padrão velho migra sozinho para o novo.
 - `tests/test_i18n.py` exige as mesmas chaves e os mesmos `{placeholders}` nos 9 idiomas e
   nenhuma string vazia. Chave nova = adicionar nas 9 tabelas.
-- Trocar idioma (`l`, ou salvar em Settings) chama `FnkSwarmApp.relabel()`: cada widget
+- O idioma muda **só** pelo `Select` da aba Settings (o atalho `l` e o seletor do banner foram
+  removidos). Salvar chama `FnkSwarmApp.relabel()`: cada widget
   reaplica seus textos (`relabel()` / `refresh()`), sem recriar sessões. Saída antiga dos
-  agentes no RichLog não é retraduzida.
+  agentes não é retraduzida.
 - **Regra CJK (largura dupla, estrita):** nunca use `len()` para largura visual. Use
   `rich.cells.cell_len` (banner, abas, ajuda) e, em Labels, o corte do Textual
   (`text-wrap: nowrap; text-overflow: ellipsis;`). `banner.wrap_cells` quebra entre
@@ -158,10 +196,8 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 - Badges de seção: fundo acento, texto `$ink` negrito. Bordas `round` em `$primary`.
 - Empty state (`widgets/banner.py`), Rich markup com as cores de `TOKENS` e o acento atual:
   `█`, `◆` e letras em `$text` negrito; moldura/sombra (`╔ ╗ ╚ ╝ ═ ║ ◢ ◣ ◤ ◥ ╭ ╮ ╰ ╯ ─ ━`)
-  no acento. Proibido pontilhado (`░`/`▒`). Abaixo: subtítulo, instrução (`'a'` e `','` no
-  acento) e o seletor de idioma (ativo no acento):
-  `-wide`/`-medium`: `EN • PT • ES • FR • DE • RU • 中文 • 日本語 • 한국어  ('l' to switch)`;
-  `-compact` (ou quando não cabe): `[ 中文 ] ('l' to switch)`.
+  no acento. Proibido pontilhado (`░`/`▒`). Abaixo, só a instrução inicial (`'a'` e `','` no
+  acento); sem subtítulo e sem seletor de idioma.
 
 ```text
           ╭───────╮
@@ -186,7 +222,7 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 - Todo texto de sidebar, aba, footer e rótulo de Settings usa
   `text-wrap: nowrap; text-overflow: ellipsis;` (ou é desenhado já cortado no `render()`).
 - Raiz com `overflow-x: hidden`; `overflow-y: auto` só nas listas da sidebar, na saída do
-  agente, no Diff, na aba Settings e nos diálogos. `RichLog` sempre com `min_width=1`
+  agente, no Diff, na aba Settings e nos diálogos. Se usar `RichLog`, sempre `min_width=1`
   (o padrão 78 estoura telas estreitas).
 - Breakpoints (`app.py::layout_mode`, aplicados à Screen no `on_resize`):
 
@@ -194,7 +230,7 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 |---|---|---|
 | `-wide` | `width >= 105` | sidebar `24%` (min 24, max 32), status por extenso, footer completo |
 | `-medium` | `75 <= width < 105` | sidebar ~20 col, status só com ícone, footer enxuto |
-| `-compact` | `width < 75` ou `height < 20` | sidebar recolhida (`Ctrl+B` mostra), painel 100%, footer essencial + badge `☰ ^B n`, seletor de idioma compacto |
+| `-compact` | `width < 75` ou `height < 20` | sidebar recolhida (`Ctrl+B` mostra), painel 100%, footer essencial + badge `☰ ^B n` |
 
 - Banner decide pelo **próprio** tamanho e nunca passa de `width - 4` (medido com `cell_len`):
   full (selo + FNK + assinatura), compact (FNK + assinatura), minimal (`◆ FNK SWARM`).
@@ -242,10 +278,15 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 
 ## Atalhos atuais
 
-Fora de campos de texto: `a` novo agente · `N` novo agente com prompt · `,` abre Settings ·
-`l` alterna idioma (salva no config.json) · `?` ajuda · `q` sair. Em qualquer lugar:
+Modo NORMAL (fora de campos de texto): `a` nova instância (modal de nome) · `N` nova instância
+com prompt · `i` entra no INSERT · `r` renomeia a instância ativa · `y` copia a última resposta ·
+`1`–`9` copia o `[ Prompt N ]` da última resposta (aba Terminal) · `,` abre Settings · `?` ajuda ·
+`q` sair. Na área de saída: `Enter` também entra no INSERT.
+
+Em qualquer lugar: `Ctrl+N` nova instância (prioridade, funciona até dentro do Input) ·
 `Tab` alterna Terminal → Diff → Settings · `Ctrl+B` sidebar · `Ctrl+W` fecha a sessão ·
-`Ctrl+PgDn`/`Ctrl+PgUp` (ou `Alt+↓`/`Alt+↑`) troca de sessão · `Esc` para o agente ou volta
-para a sidebar · `Ctrl+Q` sair. Na aba Settings: `Ctrl+S` salva. `Enter` na sidebar abre a
-sessão. `Tab` tem prioridade, então para mover o foco use `Shift+Tab` ou `Esc`. `Ctrl+W` tem
-prioridade sobre o "apagar palavra" do Input (use `Ctrl+Backspace`).
+`Ctrl+PgDn`/`Ctrl+PgUp` (ou `Alt+↓`/`Alt+↑`) troca de sessão · `Esc` sai do campo de texto →
+para o agente → volta para a sidebar · `Ctrl+Q` sair. Na aba Settings: `Ctrl+S` salva.
+`Enter` na sidebar abre a sessão (sem entrar no Input). `Tab` tem prioridade, então para mover
+o foco use `Shift+Tab` ou `Esc`. `Ctrl+W` tem prioridade sobre o "apagar palavra" do Input
+(use `Ctrl+Backspace`). Não existe mais o atalho `l`: idioma só na aba Settings.
