@@ -9,14 +9,19 @@ Linux, Windows e macOS, sem sockets nem sinais.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
+from itertools import count
 from pathlib import Path
 from uuid import uuid4
 
 from fnk_swarm.core.paths import ensure_data_dir, spawn_queue_dir
 
 MAX_PER_DRAIN = 16
+# No Windows o relógio tem resolução grossa (pedidos seguidos podem ter o mesmo time_ns):
+# o número de sequência garante a ordem dentro de um processo.
+_SEQUENCE = count()
 
 
 @dataclass(frozen=True)
@@ -46,7 +51,7 @@ def enqueue(data_dir: Path, name: str, prompt: str, agent: str | None = None) ->
     if request is None:
         raise ValueError("spawn precisa de --name e --prompt não vazios")
     queue = ensure_data_dir(spawn_queue_dir(data_dir))
-    stem = f"{time.time_ns():020d}-{uuid4().hex[:8]}"
+    stem = f"{time.time_ns():020d}-{os.getpid():08d}-{next(_SEQUENCE):08d}-{uuid4().hex[:8]}"
     tmp = queue / f"{stem}.tmp"
     final = queue / f"{stem}.json"
     data = {**asdict(request), "created_at": time.time()}

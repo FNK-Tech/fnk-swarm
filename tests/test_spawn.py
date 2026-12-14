@@ -20,6 +20,13 @@ def test_enqueue_and_drain_in_order(tmp_path):
     assert spawn.drain(tmp_path) == []
 
 
+def test_order_is_kept_even_with_identical_timestamps(tmp_path, monkeypatch):
+    monkeypatch.setattr(spawn.time, "time_ns", lambda: 1)  # relógio grosso, como no Windows
+    for i in range(20):
+        spawn.enqueue(tmp_path, f"n{i}", "p")
+    assert [r.name for r in spawn.drain(tmp_path, limit=50)] == [f"n{i}" for i in range(20)]
+
+
 def test_drain_discards_invalid_files(tmp_path):
     queue = spawn_queue_dir(tmp_path)
     queue.mkdir(parents=True)
