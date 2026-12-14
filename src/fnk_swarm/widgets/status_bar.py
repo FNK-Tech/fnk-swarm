@@ -51,6 +51,7 @@ class StatusBar(Horizontal):
         yield Label("☰ ^B", id="sidebar-hint")
         for name in self._variants:
             yield Static(id=f"footer-{name}", classes="footer-variant")
+        yield Label(id="update-hint")
 
     def on_mount(self) -> None:
         self.relabel()
@@ -59,6 +60,10 @@ class StatusBar(Horizontal):
         lang = lang_of(self)
         for name, groups in self._variants.items():
             self.query_one(f"#footer-{name}", Static).update(render_footer(groups, lang))
+        self.query_one("#update-hint", Label).update(f"↑ {t('footer.update', lang)}")
+
+    def show_update(self) -> None:
+        self.query_one("#update-hint", Label).add_class("-visible")
 
     def set_sidebar_hint(self, visible: bool, hidden_sessions: int) -> None:
         hint = self.query_one("#sidebar-hint", Label)

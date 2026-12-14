@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import re
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -15,7 +17,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher, Input, TextArea
 
-from fnk_swarm.core import spawn
+from fnk_swarm.core import spawn, update
 from fnk_swarm import __version__
 from fnk_swarm.core.agents import (
     KNOWN_AGENTS,
@@ -127,6 +129,7 @@ class FnkSwarmApp(App[None]):
         agents: Sequence[AgentSpec] = KNOWN_AGENTS,
         poll_spawn: bool = False,
         cwd: Path | None = None,
+        check_updates: bool = False,
     ) -> None:
         super().__init__()
         self.settings = settings or Settings()
@@ -135,6 +138,8 @@ class FnkSwarmApp(App[None]):
         self.agent_specs = tuple(agents)
         self.poll_spawn = poll_spawn and self.settings.data_dir is not None
         self.cwd = cwd
+        self.check_updates = check_updates  # só o `main()` liga: testes nunca consultam a rede
+        self.update_ready = False
         self.sessions: dict[str, Session] = {}
         self.active_id: str | None = None
         self.view = "terminal"
@@ -237,6 +242,17 @@ class FnkSwarmApp(App[None]):
             await self.start_orchestrator()
         if self.poll_spawn:
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
+        if self.check_updates and self.config.check_updates:
+            self.run_worker(self.check_for_update(), group="update", exit_on_error=False)
+
+    async def check_for_update(self, **kwargs) -> bool:
+        """Consulta o repositório numa thread (não trava a UI); avisa uma vez se houver commit novo."""
+        if not await asyncio.to_thread(update.update_available, self.settings.data_dir, **kwargs):
+            return False
+        self.update_ready = True
+        self.query_one(StatusBar).show_update()
+        self.notify(t("notify.update_available", self.language), timeout=15)
+        return True
 
     # ---------- responsividade ----------
 
@@ -594,7 +610,28 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--name", required=True, help="instance name shown in the sidebar")
     sp.add_argument("--prompt", required=True, help="task sent to the agent")
     sp.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
+    sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
+
+
+def run_update() -> int:
+    """`fnk-swarm update`: `uv tool install --force git+<origem da instalação>`."""
+    source = update.install_source()
+    if source is None:
+        print("fnk-swarm: not installed from git (editable or local install): use git pull instead.",
+              file=sys.stderr)
+        return 1
+    argv = update.update_argv(source)
+    manual = f"uv tool install --force {source.requirement}"
+    if argv is None:
+        print(f"fnk-swarm: uv not found in PATH. Install uv and run: {manual}", file=sys.stderr)
+        return 1
+    print(f"$ {manual}")
+    code = subprocess.run(argv, check=False).returncode
+    if code != 0:  # no Windows o .exe em uso pode travar a troca: rode de novo com o app fechado
+        print(f"fnk-swarm: update failed (code {code}). Close FNK Swarm and run: {manual}",
+              file=sys.stderr)
+    return code
 
 
 def run_spawn(name: str, prompt: str, agent: str | None) -> int:
@@ -612,6 +649,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "update":
+            raise SystemExit(run_update())
         if args.command == "spawn":
             try:
                 raise SystemExit(run_spawn(args.name, args.prompt, args.agent))
@@ -620,7 +659,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 raise SystemExit(2) from exc
         cwd = Path.cwd()  # agentes e Orquestrador rodam na pasta de onde o usuário chamou
         settings = load_settings(cwd)
-        app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=cwd)
+        app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=cwd, check_updates=True)
     except ConfigError as exc:
         print(f"fnk-swarm: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc

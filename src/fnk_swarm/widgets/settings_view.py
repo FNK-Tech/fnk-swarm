@@ -32,6 +32,7 @@ FIELD_LABELS = {
     "lbl-accent": "settings.custom_accent",
     "lbl-agent": "settings.default_agent",
     "lbl-autostart": "settings.auto_start",
+    "lbl-updates": "settings.check_updates",
     "lbl-mode": "settings.mode",
     "lbl-prompt": "settings.prompt",
     "settings-hint": "settings.hint",
@@ -78,6 +79,9 @@ class SettingsView(VerticalScroll):
         with Horizontal(classes="switch-row"):
             yield Switch(c.auto_start_orchestrator, id="set-autostart")
             yield Label(id="lbl-autostart", classes="switch-label")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.check_updates, id="set-updates")
+            yield Label(id="lbl-updates", classes="switch-label")
         yield Label(id="lbl-mode", classes="field-label")
         yield Select(self._mode_options(), value=c.orchestrator_mode, allow_blank=False, id="set-mode")
         yield Label(id="lbl-prompt", classes="field-label")
@@ -138,6 +142,7 @@ class SettingsView(VerticalScroll):
             agent.value = config.default_agent
         self.query_one("#set-accent", Input).value = config.custom_accent
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
+        self.query_one("#set-updates", Switch).value = config.check_updates
         self.query_one("#set-prompt", TextArea).text = config.orchestrator_prompt
         self.relabel()
 
@@ -183,6 +188,7 @@ class SettingsView(VerticalScroll):
             "custom_accent": accent,
             "default_agent": self.query_one("#set-agent", Select).value,
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
+            "check_updates": self.query_one("#set-updates", Switch).value,
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
             "orchestrator_prompt": self.prompt_area.text,
         })

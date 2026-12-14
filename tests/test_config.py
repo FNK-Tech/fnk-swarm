@@ -72,7 +72,7 @@ def test_invalid_fields_fall_back_to_defaults(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps({
         "language": "xx", "theme_preset": "neon", "custom_accent": "orange",
-        "default_agent": "  ", "auto_start_orchestrator": "yes", "orchestrator_mode": "chaos",
+        "default_agent": "  ", "auto_start_orchestrator": "yes", "check_updates": 1, "orchestrator_mode": "chaos",
         "orchestrator_prompt": 42,
     }), encoding="utf-8")
     assert load_config(path) == AppConfig()

@@ -107,6 +107,7 @@ class AppConfig:
     custom_accent: str = DEFAULT_ACCENT
     default_agent: str = DEFAULT_AGENT
     auto_start_orchestrator: bool = True
+    check_updates: bool = True
     orchestrator_mode: OrchestratorMode = "guided"
     orchestrator_prompt: str = field(default="")
 
@@ -156,6 +157,7 @@ class AppConfig:
         accent = raw.get("custom_accent")
         agent = raw.get("default_agent")
         auto = raw.get("auto_start_orchestrator")
+        updates = raw.get("check_updates")
         mode = raw.get("orchestrator_mode")
         prompt = raw.get("orchestrator_prompt")
         return cls(
@@ -164,6 +166,7 @@ class AppConfig:
             custom_accent=accent.upper() if is_hex_color(accent) else d.custom_accent,
             default_agent=agent.strip() if isinstance(agent, str) and agent.strip() else d.default_agent,
             auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
+            check_updates=updates if isinstance(updates, bool) else d.check_updates,
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
             orchestrator_prompt=prompt if isinstance(prompt, str) else "",
         )

@@ -15,6 +15,7 @@ uv run fnk-swarm spawn --name <nome> --prompt <texto> [--agent <cli>]   # enfile
 uv run textual run --dev src/fnk_swarm/app.py   # com o console de devtools (`uv run textual console`)
 uv run pytest -q             # testes (Textual pilot + agente falso em Python, sem terminal real)
 uv run fnk-swarm --version   # -V / --help também; saem antes de abrir o Textual
+fnk-swarm update            # uv tool install --force git+<origem gravada na instalação>
 uv build                     # wheel + sdist em dist/ (hatchling; o wheel leva styles/*.tcss)
 uv tool install --editable . # comando global `fnk-swarm` a partir do clone
 ```
@@ -41,6 +42,10 @@ Python >= 3.12. Plano e próximos passos ficam em `docs/plans/roadmap.md`: marqu
 - **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`)
   vira o `default_agent` e a config é gravada. Sem nenhum agente no PATH, o Orquestrador não sobe
   e o banner mostra `banner.no_agents` (como instalar); nada é gravado, para detectar de novo.
+- **Aviso de atualização** (`core/update.py`): só em instalação `git+...` (o `direct_url.json` do
+  uv guarda o commit). `main()` liga `check_updates=True`; o app roda `git ls-remote` numa thread
+  (sem prompt de senha, timeout 8 s, cache de 1 dia em `update-check.json`) e, se o commit difere,
+  mostra `↑ <footer.update>` no rodapé + notificação. Falha = silêncio. Testes nunca vão à rede.
 - CI: além do pytest, `uv build`, `uv tool install dist/*.whl` e `fnk-swarm --version` numa pasta
   vazia fora do repo, conferindo que o `main.tcss` foi no wheel (Ubuntu, Windows e macOS).
 - README em **português** no `README.md` (principal, também é o `readme` do pacote) e nos outros
@@ -68,6 +73,7 @@ src/fnk_swarm/
 │   ├── agents.py      # AgentSpec por CLI, shutil.which + asyncio.create_subprocess_exec,
 │   │                  # first_available_agent (zero-config)
 │   ├── spawn.py       # fila de arquivos do `fnk-swarm spawn` (enqueue/drain atômicos)
+│   ├── update.py      # aviso de atualização: commit do direct_url.json × git ls-remote
 │   └── storage.py     # histórico SQLite (sessões + mensagens); ainda não plugado na UI
 ├── widgets/           # um widget por arquivo
 │   ├── _tr.py         # tr(widget, key): idioma e acento vindos do app
@@ -191,6 +197,7 @@ src/fnk_swarm/
 | `custom_accent` | hex `#RRGGBB` validado (usado com `custom`) | `"#FF9900"` |
 | `default_agent` | nome do CLI (`claude`, `opencode`, … ou outro binário no PATH) | `"claude"` |
 | `auto_start_orchestrator` | bool | `true` |
+| `check_updates` | bool (aviso `↑` no rodapé quando o repo tem commit novo) | `true` |
 | `orchestrator_mode` | `guided` \| `autonomous` | `"guided"` |
 | `orchestrator_prompt` | texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
 

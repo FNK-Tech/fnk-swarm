@@ -102,6 +102,8 @@ fnk-swarm --version
 > If the command is not found, open a new terminal: installing uv may have just updated your
 > `PATH`. You can also run `uv tool update-shell`.
 
+**Updates:** when installed by the script or from `git+https`, FNK Swarm checks once a day whether the repository has a new commit and shows `↑ update` in the footer. Quit the app and run `fnk-swarm update`. Turn it off in Settings.
+
 ## Usage & Keyboard Shortcuts
 
 Open a terminal **in the project you want the agents to work on** and run:

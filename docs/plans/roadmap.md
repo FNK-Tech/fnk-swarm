@@ -56,6 +56,7 @@
 - [x] `d` deleta o agente da sidebar com confirmação (encerra o processo; Orquestrador protegido)
 - [x] `a` → `n`; `N` pede nome (opcional, fallback agent-N) + prompt, `Tab` entre os campos
 - [ ] Quando o histórico SQLite/worktrees forem plugados, `remove_session` também limpa os dois
+- [x] Aviso de atualização (`↑` no rodapé, commit instalado × `git ls-remote`) + `fnk-swarm update`
 
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)

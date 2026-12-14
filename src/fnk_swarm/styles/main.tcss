@@ -518,6 +518,19 @@ StatusBar #sidebar-hint.-visible {
     display: block;
 }
 
+StatusBar #update-hint {
+    width: auto;
+    padding: 0 1;
+    color: $primary;
+    text-style: bold;
+    text-wrap: nowrap;
+    display: none;
+}
+
+StatusBar #update-hint.-visible {
+    display: block;
+}
+
 StatusBar .footer-variant {
     width: 1fr;
     text-align: center;
