@@ -1,4 +1,7 @@
-"""Sidebar: seções INSTANCES (agentes) e CHATS (conversas de IA) com status."""
+"""Sidebar: ORCHESTRATOR (fixado no topo, quando existe) e INSTANCES (agentes CLI em paralelo).
+
+Textos vêm do i18n; o corte de texto longo/CJK é do Textual (`nowrap` + `ellipsis` no TCSS).
+"""
 
 from __future__ import annotations
 
@@ -9,15 +12,16 @@ from textual.message import Message
 from textual.widgets import Label, ListItem, ListView
 
 from fnk_swarm.core.models import Session, SessionKind, SessionStatus
+from fnk_swarm.widgets._tr import tr
 
 STATUS_GLYPH = {
-    SessionStatus.IDLE: ("○", "IDLE"),
-    SessionStatus.RUNNING: ("●", "RUNNING"),
-    SessionStatus.READY: ("●", "READY"),
-    SessionStatus.ERROR: ("✕", "ERROR"),
+    SessionStatus.IDLE: "○",
+    SessionStatus.RUNNING: "●",
+    SessionStatus.READY: "●",
+    SessionStatus.ERROR: "✕",
 }
 
-_SECTION = {SessionKind.AGENT: "agents", SessionKind.CHAT: "chats"}
+_SECTION = {SessionKind.ORCHESTRATOR: "orchestrator", SessionKind.INSTANCE: "instances"}
 
 
 def item_id(session_id: str) -> str:
@@ -41,8 +45,8 @@ class SessionItem(ListItem):
 
     def refresh_status(self) -> None:
         status = self.session.status
-        glyph, word = STATUS_GLYPH[status]
-        self.query_one(".status-long", Label).update(f"{glyph} {word}")
+        glyph = STATUS_GLYPH[status]
+        self.query_one(".status-long", Label).update(f"{glyph} {tr(self, f'status.{status.value}')}")
         self.query_one(".status-short", Label).update(glyph)
         for s in SessionStatus:
             self.set_class(s is status, f"-{s.value}")
@@ -56,34 +60,45 @@ class Sidebar(Vertical):
             self.session_id = session_id
 
     def compose(self) -> ComposeResult:
-        yield Label("INSTANCES", id="agents-badge", classes="section-badge")
-        yield ListView(id="agents-list")
-        yield Label("none · press a", id="agents-hint", classes="empty-hint")
-        yield Label("CHATS", id="chats-badge", classes="section-badge")
-        yield ListView(id="chats-list")
-        yield Label("none · press n", id="chats-hint", classes="empty-hint")
+        yield Label(id="orchestrator-badge", classes="section-badge")
+        yield ListView(id="orchestrator-list")
+        yield Label(id="instances-badge", classes="section-badge")
+        yield ListView(id="instances-list")
+        yield Label(id="instances-hint", classes="empty-hint")
 
     def on_mount(self) -> None:
-        self._refresh_hints()
+        self.relabel()
+
+    def relabel(self) -> None:
+        """Reaplica os textos no idioma atual (chamado ao trocar de idioma)."""
+        self.query_one("#orchestrator-badge", Label).update(tr(self, "sidebar.orchestrator"))
+        self.query_one("#instances-badge", Label).update(tr(self, "sidebar.instances"))
+        self.query_one("#instances-hint", Label).update(tr(self, "sidebar.empty"))
+        for item in self.query(SessionItem):
+            item.refresh_status()
+        self._refresh_sections()
 
     def list_for(self, kind: SessionKind) -> ListView:
         return self.query_one(f"#{_SECTION[kind]}-list", ListView)
 
-    def _refresh_hints(self) -> None:
-        for kind, name in _SECTION.items():
-            lst = self.list_for(kind)
-            empty = len(lst.children) == 0
-            self.query_one(f"#{name}-hint").display = empty
-            lst.display = not empty
+    def _refresh_sections(self) -> None:
+        orchestrator = self.list_for(SessionKind.ORCHESTRATOR)
+        has_orchestrator = len(orchestrator.children) > 0
+        orchestrator.display = has_orchestrator
+        self.query_one("#orchestrator-badge").display = has_orchestrator
+        instances = self.list_for(SessionKind.INSTANCE)
+        empty = len(instances.children) == 0
+        instances.display = not empty
+        self.query_one("#instances-hint").display = empty
 
     async def add_session(self, session: Session) -> None:
         await self.list_for(session.kind).append(SessionItem(session))
-        self._refresh_hints()
+        self._refresh_sections()
 
     async def remove_session(self, session_id: str) -> None:
         for item in self.query(f"#{item_id(session_id)}"):
             await item.remove()
-        self._refresh_hints()
+        self._refresh_sections()
 
     def update_session(self, session: Session) -> None:
         for item in self.query(f"#{item_id(session.id)}").results(SessionItem):
@@ -103,10 +118,10 @@ class Sidebar(Vertical):
             self.query_one(f"#{name}-badge").set_class(kind is active_kind, "-active")
 
     def focus_session(self, session: Session | None) -> None:
-        kind = session.kind if session else SessionKind.AGENT
+        kind = session.kind if session else SessionKind.ORCHESTRATOR
         lst = self.list_for(kind)
         if not lst.display:
-            lst = self.list_for(SessionKind.CHAT)
+            lst = self.list_for(SessionKind.INSTANCE)
         lst.focus()
 
     @on(ListView.Selected)

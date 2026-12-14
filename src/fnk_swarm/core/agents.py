@@ -5,6 +5,9 @@
 - Texto sempre em UTF-8 nos dois sentidos (`encoding` explícito; o filho recebe
   `PYTHONIOENCODING=utf-8` / `PYTHONUTF8=1`) para não cair em cp1252 no Windows.
 - Chaves de API chegam ao filho só pelo ambiente herdado, nunca por argumento.
+- Cada tarefa roda o CLI em modo não interativo (`claude -p`, `opencode run`, `codex exec -`).
+  O prompt vai pelo **stdin** sempre que o CLI aceita: evita o limite de linha de comando do
+  Windows e a reinterpretação de `< > " %` pelo cmd.exe em agentes instalados como `.cmd`.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ import sys
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 ENCODING = "utf-8"
 IS_WINDOWS = sys.platform == "win32"
@@ -28,21 +32,58 @@ class AgentError(Exception):
     """Falha ao localizar ou iniciar um agente; a mensagem é segura para a UI."""
 
 
+class AgentNotFound(AgentError):
+    """O binário do agente não está no PATH."""
+
+    def __init__(self, command: str) -> None:
+        super().__init__(f"agent {command!r} not found in PATH")
+        self.command = command
+
+
 @dataclass(frozen=True)
 class AgentSpec:
     name: str
-    command: str  # nome do binário procurado no PATH
-    args: tuple[str, ...] = ()
+    command: str  # nome do binário no PATH (ou caminho absoluto)
+    args: tuple[str, ...] = ()  # argumentos do modo não interativo
+    prompt_via: Literal["stdin", "arg"] = "stdin"
     description: str = ""
+    # Continuação da conversa por sessão ("{session}" vira o UUID da sessão).
+    first_run_args: tuple[str, ...] = ()
+    next_run_args: tuple[str, ...] = ()
+    # Extras só para o Orquestrador no modo autônomo (liberar `fnk-swarm spawn`).
+    autonomous_args: tuple[str, ...] = ()
+
+    def argv(self, prompt: str, *, session: str = "", first_run: bool = True,
+             autonomous: bool = False) -> list[str]:
+        """Linha de comando de uma tarefa (o prompt entra aqui só se `prompt_via == "arg"`)."""
+        session_args = self.first_run_args if first_run else self.next_run_args
+        args = [*self.args, *(a.replace("{session}", session) for a in session_args)]
+        if autonomous:
+            args.extend(self.autonomous_args)
+        if self.prompt_via == "arg":
+            args.append(prompt)
+        return resolve_argv(self.command, args)
 
 
 KNOWN_AGENTS: tuple[AgentSpec, ...] = (
-    AgentSpec("claude", "claude", description="Claude Code"),
-    AgentSpec("codex", "codex", description="OpenAI Codex CLI"),
-    AgentSpec("opencode", "opencode", description="OpenCode"),
-    AgentSpec("gemini", "gemini", description="Gemini CLI"),
-    AgentSpec("aider", "aider", description="Aider"),
+    AgentSpec(
+        "claude", "claude", ("-p",), description="Claude Code",
+        first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
+        autonomous_args=("--allowedTools", "Bash(fnk-swarm spawn:*)"),
+    ),
+    AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),
+    AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI"),
+    AgentSpec("gemini", "gemini", (), description="Gemini CLI"),
+    AgentSpec("aider", "aider", ("--message",), prompt_via="arg", description="Aider"),
 )
+
+
+def spec_for(name: str, specs: Sequence[AgentSpec] = KNOWN_AGENTS) -> AgentSpec:
+    """Spec conhecida pelo nome; um binário desconhecido recebe o prompt pelo stdin."""
+    for spec in specs:
+        if spec.name == name:
+            return spec
+    return AgentSpec(name, name)
 
 
 @dataclass(frozen=True)
@@ -68,7 +109,7 @@ def resolve_argv(command: str | Path, args: Sequence[str] = ()) -> list[str]:
     """Caminho absoluto do binário + argumentos. Levanta AgentError se não existir."""
     path = Path(command) if Path(command).is_absolute() else find_executable(str(command))
     if path is None or not path.exists():
-        raise AgentError(f"agente {str(command)!r} não encontrado no PATH")
+        raise AgentNotFound(str(command))
     if IS_WINDOWS and path.suffix.lower() in {".cmd", ".bat"}:
         bad = [a for a in args if _BATCH_UNSAFE & set(a)]
         if bad:
@@ -80,6 +121,12 @@ def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = ENCODING
     env["PYTHONUTF8"] = "1"
+    # O `fnk-swarm` do venv atual fica alcançável pelo agente (para `fnk-swarm spawn`),
+    # no fim do PATH para não sequestrar o `python` do projeto do usuário.
+    scripts = str(Path(sys.executable).parent)
+    path = env.get("PATH", "")
+    if scripts not in path.split(os.pathsep):
+        env["PATH"] = os.pathsep.join(p for p in (path, scripts) if p)
     if extra:
         env.update(extra)
     return env
@@ -88,11 +135,14 @@ def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
 class AgentProcess:
     """Um agente rodando: stdout+stderr em linhas UTF-8, stdin para enviar tarefas."""
 
-    def __init__(self, argv: Sequence[str], *, cwd: Path | None = None) -> None:
+    def __init__(
+        self, argv: Sequence[str], *, cwd: Path | None = None, env: dict[str, str] | None = None
+    ) -> None:
         if not argv:
             raise AgentError("comando vazio")
         self.argv = list(argv)
         self.cwd = cwd
+        self.env = env
         self._proc: asyncio.subprocess.Process | None = None
 
     @property
@@ -111,7 +161,7 @@ class AgentProcess:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
                 cwd=self.cwd,
-                env=child_env(),
+                env=child_env(self.env),
             )
         except OSError as exc:
             raise AgentError(f"não foi possível iniciar {Path(self.argv[0]).name}: {exc.strerror}") from exc
@@ -124,8 +174,18 @@ class AgentProcess:
 
     async def send(self, text: str) -> None:
         assert self._proc is not None and self._proc.stdin is not None, "chame start() antes"
-        self._proc.stdin.write((text + "\n").encode(ENCODING))
-        await self._proc.stdin.drain()
+        try:
+            self._proc.stdin.write((text + "\n").encode(ENCODING))
+            await self._proc.stdin.drain()
+        except OSError:  # o processo saiu antes de ler (BrokenPipe/ConnectionReset)
+            pass
+
+    async def close_stdin(self) -> None:
+        """Fecha o stdin (EOF): CLIs não interativos só começam depois disso."""
+        assert self._proc is not None and self._proc.stdin is not None, "chame start() antes"
+        self._proc.stdin.close()
+        with contextlib.suppress(OSError):
+            await self._proc.stdin.wait_closed()
 
     async def wait(self) -> int:
         assert self._proc is not None, "chame start() antes"

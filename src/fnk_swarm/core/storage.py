@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     id          TEXT PRIMARY KEY,
     title       TEXT NOT NULL,
     kind        TEXT NOT NULL,
-    provider    TEXT NOT NULL,
-    model       TEXT NOT NULL DEFAULT '',
+    agent       TEXT NOT NULL,
+    agent_session TEXT NOT NULL,
     position    INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS messages (
@@ -61,11 +61,12 @@ class Storage:
                 (session.id,),
             ).fetchone()[0]
             self._db.execute(
-                "INSERT INTO sessions (id, title, kind, provider, model, position)"
+                "INSERT INTO sessions (id, title, kind, agent, agent_session, position)"
                 " VALUES (?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(id) DO UPDATE SET title = excluded.title, kind = excluded.kind,"
-                " provider = excluded.provider, model = excluded.model",
-                (session.id, session.title, session.kind.value, session.provider, session.model, position),
+                " agent = excluded.agent, agent_session = excluded.agent_session",
+                (session.id, session.title, session.kind.value, session.agent, session.agent_session,
+                 position),
             )
 
     def add_message(self, session_id: str, message: Message) -> None:
@@ -82,11 +83,11 @@ class Storage:
     def load_sessions(self) -> list[Session]:
         """Sessões na ordem de criação, com mensagens; status volta como IDLE."""
         sessions: dict[str, Session] = {}
-        for sid, title, kind, provider, model in self._db.execute(
-            "SELECT id, title, kind, provider, model FROM sessions ORDER BY position"
+        for sid, title, kind, agent, agent_session in self._db.execute(
+            "SELECT id, title, kind, agent, agent_session FROM sessions ORDER BY position"
         ):
             sessions[sid] = Session(
-                id=sid, title=title, kind=SessionKind(kind), provider=provider, model=model,
+                id=sid, title=title, kind=SessionKind(kind), agent=agent, agent_session=agent_session,
                 status=SessionStatus.IDLE,
             )
         for sid, role, content, created_at in self._db.execute(

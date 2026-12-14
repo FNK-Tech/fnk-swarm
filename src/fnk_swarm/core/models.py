@@ -1,4 +1,4 @@
-"""Modelos de domínio: sessões (chats e agentes) e mensagens."""
+"""Modelos de domínio: sessões de agentes CLI (Orquestrador e instâncias) e mensagens."""
 
 from __future__ import annotations
 
@@ -9,21 +9,21 @@ from uuid import uuid4
 
 
 class SessionKind(StrEnum):
-    AGENT = "agent"
-    CHAT = "chat"
+    ORCHESTRATOR = "orchestrator"  # fixado no topo da sidebar
+    INSTANCE = "instance"  # agentes rodando em paralelo
 
 
 class SessionStatus(StrEnum):
-    IDLE = "idle"  # criada, ainda sem atividade
-    RUNNING = "running"  # resposta em streaming / agente trabalhando
-    READY = "ready"  # terminou e aguarda a próxima instrução
-    ERROR = "error"
+    IDLE = "idle"  # criada, ainda sem tarefa
+    RUNNING = "running"  # processo do agente rodando
+    READY = "ready"  # terminou e aguarda a próxima tarefa
+    ERROR = "error"  # binário ausente ou saída com código != 0
 
 
 class Role(StrEnum):
+    USER = "user"  # tarefa enviada ao agente
+    AGENT = "agent"  # saída do agente
     SYSTEM = "system"
-    USER = "user"
-    ASSISTANT = "assistant"
 
 
 @dataclass
@@ -36,18 +36,16 @@ class Message:
 @dataclass
 class Session:
     title: str
-    kind: SessionKind = SessionKind.CHAT
-    provider: str = "mock"
-    model: str = ""  # vazio = primeiro modelo do provider
+    agent: str = "claude"  # nome do CLI (claude, opencode, codex, ...)
+    kind: SessionKind = SessionKind.INSTANCE
     status: SessionStatus = SessionStatus.IDLE
     messages: list[Message] = field(default_factory=list)
     # Começa com letra: vira id de widget (`panel-<id>`). Único entre execuções (SQLite).
     id: str = field(default_factory=lambda: f"s{uuid4().hex[:12]}")
+    # UUID da conversa no próprio agente (ex.: `claude --session-id`), para continuar o contexto.
+    agent_session: str = field(default_factory=lambda: str(uuid4()))
+    runs: int = 0  # quantas tarefas já foram enviadas ao agente
 
     @property
     def is_busy(self) -> bool:
         return self.status is SessionStatus.RUNNING
-
-    def history(self) -> list[Message]:
-        """Mensagens enviadas ao provider (ignora respostas vazias em andamento)."""
-        return [m for m in self.messages if m.content or m.role is not Role.ASSISTANT]

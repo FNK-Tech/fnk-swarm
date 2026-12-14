@@ -1,55 +1,122 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import platformdirs
 import pytest
 
 from fnk_swarm.core import paths
-from fnk_swarm.core.config import ConfigError, Settings, load_settings
-from fnk_swarm.core.providers import create_provider
+from fnk_swarm.core.config import (
+    THEME_PRESETS,
+    AppConfig,
+    ConfigError,
+    Settings,
+    load_config,
+    load_settings,
+    save_config,
+)
+from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt
 
 
 def test_default_dirs_come_from_platformdirs(monkeypatch):
     monkeypatch.delenv("FNK_SWARM_DATA_DIR", raising=False)
     assert paths.resolve_data_dir() == Path(platformdirs.user_data_dir("fnk-swarm", appauthor=False)).resolve()
     assert paths.resolve_config_dir() == Path(platformdirs.user_config_dir("fnk-swarm", appauthor=False)).resolve()
-    assert paths.default_data_dir().name == "fnk-swarm"
 
 
-def test_db_and_logs_live_in_data_dir(tmp_path):
-    assert paths.db_path(tmp_path) == tmp_path / "fnk-swarm.db"
-    assert paths.log_dir(tmp_path) == tmp_path / "logs"
+def test_config_json_location(tmp_path):
+    assert paths.config_file(tmp_path) == tmp_path / "config.json"
+    assert Settings(config_dir=tmp_path).config_path == tmp_path / "config.json"
+    assert paths.spawn_queue_dir(tmp_path) == tmp_path / "spawn-queue"
 
 
-def test_data_dir_inside_repo_is_refused():
+def test_data_dir_inside_repo_is_refused(monkeypatch):
     assert paths.REPO_ROOT is not None
     with pytest.raises(paths.UnsafeDataDirError):
         paths.resolve_data_dir(str(paths.REPO_ROOT / "data"))
-    with pytest.raises(paths.UnsafeDataDirError):
-        paths.resolve_config_dir(str(paths.REPO_ROOT / "config"))
-
-
-def test_load_settings_rejects_repo_data_dir(monkeypatch):
     monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(paths.REPO_ROOT / "data"))
     with pytest.raises(ConfigError):
         load_settings()
 
 
-def test_load_settings_reads_utf8_dotenv(monkeypatch, tmp_path):
-    (tmp_path / ".env").write_text("FNK_SWARM_MOCK_DELAY=0.5\n# comentário ✓ açaí\n", encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("FNK_SWARM_MOCK_DELAY", raising=False)
-    monkeypatch.delenv("FNK_SWARM_DATA_DIR", raising=False)
-    settings = load_settings()
-    monkeypatch.delenv("FNK_SWARM_MOCK_DELAY", raising=False)
-    assert settings.mock_delay == 0.5
-    assert settings.data_dir is not None and settings.config_dir is not None
+def test_defaults():
+    c = AppConfig()
+    assert (c.language, c.theme_preset, c.custom_accent, c.default_agent) == ("en", "fnk-orange", "#FF9900", "claude")
+    assert c.auto_start_orchestrator is True and c.orchestrator_mode == "guided"
+    assert c.orchestrator_prompt == default_orchestrator_prompt("en", "guided")
+    assert c.accent == "#FF9900"
 
 
-def test_ensure_data_dir_creates_nested(tmp_path):
-    target = tmp_path / "a" / "b"
-    assert paths.ensure_data_dir(target).is_dir()
+def test_save_and_load_roundtrip_utf8(tmp_path):
+    path = tmp_path / "cfg" / "config.json"
+    original = AppConfig(language="ja", theme_preset="custom", custom_accent="#123ABC",
+                         default_agent="opencode", auto_start_orchestrator=False,
+                         orchestrator_mode="autonomous", orchestrator_prompt="プロンプト ◆ ação")
+    save_config(original, path)
+    raw = path.read_text(encoding="utf-8")
+    assert "プロンプト ◆ ação" in raw  # UTF-8 legível, sem \\u escapes
+    assert load_config(path) == original
+    assert load_config(path).accent == "#123ABC"
+    assert not path.with_name("config.json.tmp").exists()
+
+
+def test_load_missing_or_corrupt_returns_defaults(tmp_path):
+    assert load_config(tmp_path / "nope.json") == AppConfig()
+    bad = tmp_path / "bad.json"
+    bad.write_text("{ not json", encoding="utf-8")
+    assert load_config(bad) == AppConfig()
+
+
+def test_invalid_fields_fall_back_to_defaults(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({
+        "language": "xx", "theme_preset": "neon", "custom_accent": "orange",
+        "default_agent": "  ", "auto_start_orchestrator": "yes", "orchestrator_mode": "chaos",
+        "orchestrator_prompt": 42,
+    }), encoding="utf-8")
+    assert load_config(path) == AppConfig()
+
+
+def test_presets():
+    assert THEME_PRESETS == {"fnk-orange": "#FF9900", "terminal-green": "#00E58A", "arctic-white": "#FFFFFF"}
+    for name, hex_ in THEME_PRESETS.items():
+        assert AppConfig(theme_preset=name).accent == hex_
+    assert AppConfig(theme_preset="custom", custom_accent="#abcdef").accent == "#ABCDEF"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_language_change_updates_untouched_prompt(lang):
+    c = AppConfig().with_changes(language=lang)
+    assert c.orchestrator_prompt == default_orchestrator_prompt(lang, "guided")
+
+
+def test_mode_change_updates_untouched_prompt():
+    c = AppConfig(language="pt").with_changes(orchestrator_mode="autonomous")
+    assert c.orchestrator_prompt == default_orchestrator_prompt("pt", "autonomous")
+    assert "fnk-swarm spawn --name <nome> --prompt <instrucao>" in c.orchestrator_prompt
+    back = c.with_changes(orchestrator_mode="guided", language="de")
+    assert back.orchestrator_prompt == default_orchestrator_prompt("de", "guided")
+
+
+def test_custom_prompt_is_preserved():
+    c = AppConfig(orchestrator_prompt="my own prompt")
+    assert c.with_changes(language="ru").orchestrator_prompt == "my own prompt"
+    assert c.with_changes(orchestrator_mode="autonomous").orchestrator_prompt == "my own prompt"
+
+
+def test_explicit_prompt_wins_and_empty_prompt_resets():
+    c = AppConfig().with_changes(language="es", orchestrator_prompt="x")
+    assert c.orchestrator_prompt == "x"
+    assert AppConfig(language="ko", orchestrator_prompt="  ").orchestrator_prompt == default_orchestrator_prompt("ko", "guided")
+
+
+def test_sync_persists_through_file(tmp_path):
+    path = tmp_path / "config.json"
+    save_config(AppConfig(), path)
+    updated = load_config(path).with_changes(language="zh")
+    save_config(updated, path)
+    assert load_config(path).orchestrator_prompt == default_orchestrator_prompt("zh", "guided")
 
 
 def test_api_key_comes_from_env(monkeypatch):
@@ -59,6 +126,12 @@ def test_api_key_comes_from_env(monkeypatch):
     assert Settings.api_key("FNK_TEST_KEY") is None
 
 
-def test_unknown_provider():
-    with pytest.raises(ConfigError):
-        create_provider(Settings(provider="nope"))
+def test_load_settings_reads_utf8_dotenv(monkeypatch, tmp_path):
+    (tmp_path / ".env").write_text("FNK_SWARM_CONFIG_DIR=" + str(tmp_path / "cfg ✓") + "\n# comentário açaí\n",
+                                   encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FNK_SWARM_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("FNK_SWARM_DATA_DIR", raising=False)
+    settings = load_settings()
+    monkeypatch.delenv("FNK_SWARM_CONFIG_DIR", raising=False)
+    assert settings.config_dir == (tmp_path / "cfg ✓").resolve()

@@ -26,10 +26,21 @@
 - [x] CI em matriz ubuntu/windows/macos; `.gitattributes` com LF
 - [x] Clone de trabalho no Windows (`C:\Users\Erick\Desktop\repositorios\fnk-tech\fnk-swarm`)
 
-## Fase 1: providers reais
-- [ ] Provider HTTP com httpx (streaming SSE) atrás do mesmo `Provider.stream()`
-- [ ] Escolha de provider/modelo por sessão (não só global)
-- [ ] Tratamento de rate limit / timeout como `ProviderError` com mensagem amigável
+## Fase 0.7: agents-only, Settings, Orquestrador e 9 idiomas (concluída)
+- [x] Remover chat via API (`core/providers.py`, seção CHATS, MockProvider)
+- [x] Sidebar ORCHESTRATOR (topo) + INSTANCES; abas Terminal / Diff / Settings
+- [x] Agentes CLI reais por tarefa (`claude -p` com --session-id/--resume, `opencode run`, `codex exec -`…), prompt pelo stdin
+- [x] `core/i18n.py` com 9 idiomas, `cell_len` para largura visual, troca ao vivo com `l`
+- [x] `config.json` (platformdirs) com presets de acento, agente padrão, modo e prompt do Orquestrador + sincronização
+- [x] Aba Settings (Select, Switch, Input, TextArea, Button) com acento aplicado ao vivo
+- [x] Orquestrador automático + `fnk-swarm spawn` via fila local
+- [x] Testes: config, i18n (100 % das chaves), overflow em 9 idiomas × 4 tamanhos
+
+## Fase 1: agentes mais ricos (antigo "providers reais")
+- [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
+- [ ] Escolher o agente por instância na UI (hoje: padrão das Settings ou `spawn --agent`)
+- [ ] Aba Diff real (`git diff` do diretório do agente / worktree por instância)
+- [ ] Stream JSON (`--output-format stream-json`) para mostrar ferramentas usadas pelo agente
 
 ## Fase 2: persistência
 - [ ] Plugar `core/storage.py` no app: gravar mensagens ao enviar/terminar o stream

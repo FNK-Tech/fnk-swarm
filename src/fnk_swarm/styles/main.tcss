@@ -80,7 +80,7 @@ Sidebar.-hidden {
     background: $primary;
 }
 
-#chats-badge {
+#instances-badge {
     margin: 1 0 1 0;
 }
 
@@ -142,9 +142,11 @@ SessionItem.-active .session-title {
 
 SessionItem .status {
     width: auto;
+    max-width: 50%;
     padding-left: 1;
     color: $text-muted;
     text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 SessionItem .status-short {
@@ -220,7 +222,7 @@ FolderTabs > .folder-tabs--label {
     overflow: hidden hidden;
 }
 
-#chat-view {
+#terminal-view {
     width: 100%;
     height: 100%;
 }
@@ -234,151 +236,77 @@ Banner {
     overflow: hidden hidden;
 }
 
-/* ---------- Conversa ---------- */
+/* ---------- Terminal do agente ---------- */
 
-ChatPanel {
+AgentPanel {
     width: 100%;
     height: 100%;
 }
 
-ChatPanel .session-header {
+AgentPanel .session-header {
     width: 100%;
     height: 1;
     padding: 0 1 0 2;
     background: $surface;
 }
 
-ChatPanel #session-info {
+AgentPanel #session-info {
     width: 1fr;
     color: $text-muted;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
 
-ChatPanel #mode-badge {
+AgentPanel #mode-badge {
     width: auto;
     padding: 0 1;
     text-style: bold;
     text-wrap: nowrap;
 }
 
-ChatPanel #mode-badge.-insert {
+AgentPanel #mode-badge.-insert {
     background: $primary;
     color: $ink;
 }
 
-ChatPanel #mode-badge.-normal {
+AgentPanel #mode-badge.-normal {
     background: $white;
     color: $ink;
 }
 
-ChatPanel #transcript {
+AgentPanel #output {
+    width: 100%;
     height: 1fr;
-    padding: 1 1 0 1;
+    padding: 1 1 0 2;
     background: $background;
+    color: $text-soft;
     overflow-x: hidden;
     overflow-y: auto;
 }
 
-MessageView {
-    height: auto;
-    margin: 0 0 1 0;
-    padding: 0 1 0 2;
-    background: $background;
-    border-left: outer $text-muted 35%;
-}
-
-MessageView .role {
-    height: 1;
-    color: $text-muted;
-    text-style: bold;
-    text-wrap: nowrap;
-    text-overflow: ellipsis;
-}
-
-/* Markdown sem faixas de fundo: só os blocos de código (MarkdownFence) ganham superfície. */
-MessageView Markdown,
-MessageView MarkdownParagraph,
-MessageView MarkdownBulletList,
-MessageView MarkdownOrderedList,
-MessageView MarkdownListItem,
-MessageView MarkdownBlockQuote {
-    background: transparent;
-}
-
-MessageView Markdown {
-    margin: 0;
-    padding: 0;
-}
-
-MessageView MarkdownBlock > .code_inline {
-    background: transparent;
-    color: $primary;
-    text-style: bold;
-}
-
-MessageView MarkdownBlockQuote {
-    border-left: outer $secondary;
-}
-
-MessageView MarkdownFence {
-    background: $surface;
-    color: $text-soft;
-    border-left: outer $secondary;
-}
-
-MessageView.-user {
-    background: $surface;
-    border-left: outer $white;
-}
-
-MessageView.-user .role {
-    color: $white;
-}
-
-MessageView.-assistant {
-    border-left: outer $primary;
-}
-
-MessageView.-assistant .role {
-    color: $primary;
-}
-
-MessageView.-system Markdown {
-    color: $text-muted;
-}
-
-MessageView.-error {
-    border-left: outer $secondary;
-}
-
-MessageView.-error .role {
-    color: $secondary;
-}
-
-ChatPanel #prompt {
+AgentPanel #prompt {
     margin: 0 1;
     background: $surface;
     color: $white;
     border: tall $text-muted 35%;
 }
 
-ChatPanel #prompt:focus {
+AgentPanel #prompt:focus {
     border: tall $primary;
 }
 
-ChatPanel #prompt > .input--cursor {
+AgentPanel #prompt > .input--cursor {
     background: $primary;
     color: $ink;
 }
 
-ChatPanel #prompt > .input--placeholder {
+AgentPanel #prompt > .input--placeholder {
     color: $text-muted;
 }
 
-/* ---------- Diff / Terminal ---------- */
+/* ---------- Diff ---------- */
 
-SessionView {
+DiffView {
     width: 100%;
     height: 100%;
     padding: 1 2;
@@ -387,8 +315,139 @@ SessionView {
     overflow-y: auto;
 }
 
-SessionView Static {
+DiffView Static {
     width: 100%;
+}
+
+/* ---------- Settings ---------- */
+
+SettingsView {
+    width: 100%;
+    height: 100%;
+    padding: 1 2;
+    background: $background;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+SettingsView > * {
+    max-width: 72;
+}
+
+SettingsView > Label {
+    width: 100%;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+SettingsView .field-label {
+    width: 100%;
+    margin-top: 1;
+    color: $white;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+SettingsView Select {
+    width: 100%;
+}
+
+SettingsView Select > SelectCurrent {
+    background: $surface;
+    border: tall $text-muted 35%;
+}
+
+SettingsView Select:focus > SelectCurrent {
+    border: tall $primary;
+}
+
+SettingsView Select > SelectOverlay {
+    background: $surface;
+    border: tall $primary;
+}
+
+SettingsView Input {
+    width: 100%;
+    background: $surface;
+    color: $white;
+    border: tall $text-muted 35%;
+}
+
+SettingsView Input:focus {
+    border: tall $primary;
+}
+
+SettingsView .switch-row {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+}
+
+SettingsView Switch {
+    background: $surface;
+    border: tall $text-muted 35%;
+}
+
+SettingsView Switch:focus {
+    border: tall $primary;
+}
+
+SettingsView Switch > .switch--slider {
+    color: $text-muted 35%;
+    background: $background;
+}
+
+SettingsView Switch.-on > .switch--slider {
+    color: $primary;
+}
+
+SettingsView .switch-label {
+    width: 1fr;
+    height: 3;
+    padding: 1 0 0 1;
+    color: $text-soft;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+SettingsView TextArea {
+    width: 100%;
+    height: 8;
+    background: $surface;
+    color: $text-soft;
+    border: tall $text-muted 35%;
+}
+
+SettingsView TextArea:focus {
+    border: tall $primary;
+}
+
+SettingsView .settings-buttons {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+}
+
+SettingsView Button {
+    width: 1fr;
+    min-width: 0;
+    margin-right: 1;
+    background: $surface;
+    color: $white;
+    border: tall $text-muted 35%;
+    text-style: bold;
+}
+
+SettingsView Button:focus,
+SettingsView Button:hover {
+    border: tall $primary;
+}
+
+SettingsView Button.-primary {
+    background: $primary;
+    color: $ink;
+    border: tall $primary;
 }
 
 /* ---------- Footer de atalhos ---------- */

@@ -20,6 +20,7 @@ import platformdirs
 
 APP_NAME = "fnk-swarm"
 DB_NAME = "fnk-swarm.db"
+CONFIG_NAME = "config.json"
 
 # Raiz do checkout quando rodando do código-fonte (src/fnk_swarm/core/paths.py -> raiz).
 _SOURCE_ROOT = Path(__file__).resolve().parents[3]
@@ -57,6 +58,16 @@ def resolve_data_dir(override: str | None = None) -> Path:
 def resolve_config_dir(override: str | None = None) -> Path:
     """Resolve (sem criar) o diretório de configuração, recusando caminhos dentro do repo."""
     return _refuse_repo(Path(override) if override else default_config_dir(), "configuração")
+
+
+def config_file(config_dir: Path) -> Path:
+    """`user_config_dir("fnk-swarm") / "config.json"`."""
+    return config_dir / CONFIG_NAME
+
+
+def spawn_queue_dir(data_dir: Path) -> Path:
+    """Fila local do `fnk-swarm spawn` (um JSON por pedido)."""
+    return data_dir / "spawn-queue"
 
 
 def db_path(data_dir: Path) -> Path:

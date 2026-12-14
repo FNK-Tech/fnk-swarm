@@ -1,24 +1,71 @@
-"""Configuração vinda exclusivamente de variáveis de ambiente (.env opcional)."""
+"""Configuração do FNK Swarm.
+
+Duas fontes, separadas de propósito:
+- `Settings`: ambiente (`.env` opcional) -> diretórios de dados/config e chaves de API.
+  Chaves NUNCA vão para o config.json.
+- `AppConfig`: preferências do usuário em `user_config_dir("fnk-swarm")/config.json`
+  (UTF-8), editadas pela aba Settings.
+
+Sincronização do prompt do Orquestrador: ao trocar `language` ou `orchestrator_mode`,
+se o prompt atual ainda é o texto padrão do par (idioma, modo) anterior, ele passa para o
+padrão do novo par; um prompt escrito pelo usuário é preservado.
+"""
 
 from __future__ import annotations
 
+import json
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import Any, Literal, get_args
 
 from dotenv import find_dotenv, load_dotenv
 
-from fnk_swarm.core.paths import UnsafeDataDirError, resolve_config_dir, resolve_data_dir
+from fnk_swarm.core.i18n import (
+    DEFAULT_LANGUAGE,
+    LANGUAGES,
+    Language,
+    OrchestratorMode,
+    default_orchestrator_prompt,
+)
+from fnk_swarm.core.paths import (
+    UnsafeDataDirError,
+    config_file,
+    ensure_data_dir,
+    resolve_config_dir,
+    resolve_data_dir,
+)
+
+ThemePreset = Literal["fnk-orange", "terminal-green", "arctic-white", "custom"]
+THEME_PRESET_NAMES: tuple[ThemePreset, ...] = get_args(ThemePreset)
+ORCHESTRATOR_MODES: tuple[OrchestratorMode, ...] = get_args(OrchestratorMode)
+
+# Cor de acento de cada preset (o preset "custom" usa `custom_accent`).
+THEME_PRESETS: dict[str, str] = {
+    "fnk-orange": "#FF9900",
+    "terminal-green": "#00E58A",
+    "arctic-white": "#FFFFFF",
+}
+DEFAULT_ACCENT = THEME_PRESETS["fnk-orange"]
+DEFAULT_AGENT = "claude"
+
+_HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 class ConfigError(Exception):
     """Configuração inválida; a mensagem é segura para exibir (nunca contém segredos)."""
 
 
+def is_hex_color(value: object) -> bool:
+    return isinstance(value, str) and bool(_HEX.match(value))
+
+
+# ---------------------------------------------------------------- ambiente
+
+
 @dataclass(frozen=True)
 class Settings:
-    provider: str = "mock"
-    mock_delay: float = 0.03
     data_dir: Path | None = None
     config_dir: Path | None = None
 
@@ -28,27 +75,104 @@ class Settings:
         value = os.environ.get(env_name, "").strip()
         return value or None
 
+    @property
+    def config_path(self) -> Path | None:
+        return config_file(self.config_dir) if self.config_dir else None
+
 
 def load_settings() -> Settings:
-    # usecwd: procura o .env a partir do diretório atual, não do pacote instalado.
-    # encoding explícito: no Windows o padrão seria cp1252.
+    # usecwd: procura o .env a partir do diretório atual; encoding explícito (Windows = cp1252).
     load_dotenv(find_dotenv(usecwd=True), override=False, encoding="utf-8")
-
-    raw_delay = os.environ.get("FNK_SWARM_MOCK_DELAY", "0.03")
     try:
-        mock_delay = max(0.0, float(raw_delay))
-    except ValueError as exc:
-        raise ConfigError(f"FNK_SWARM_MOCK_DELAY inválido: {raw_delay!r}") from exc
-
-    try:
-        data_dir = resolve_data_dir(os.environ.get("FNK_SWARM_DATA_DIR") or None)
-        config_dir = resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None)
+        return Settings(
+            data_dir=resolve_data_dir(os.environ.get("FNK_SWARM_DATA_DIR") or None),
+            config_dir=resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None),
+        )
     except UnsafeDataDirError as exc:
         raise ConfigError(str(exc)) from exc
 
-    return Settings(
-        provider=os.environ.get("FNK_SWARM_PROVIDER", "mock").strip().lower() or "mock",
-        mock_delay=mock_delay,
-        data_dir=data_dir,
-        config_dir=config_dir,
-    )
+
+# --------------------------------------------------------------- config.json
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    language: Language = DEFAULT_LANGUAGE
+    theme_preset: ThemePreset = "fnk-orange"
+    custom_accent: str = DEFAULT_ACCENT
+    default_agent: str = DEFAULT_AGENT
+    auto_start_orchestrator: bool = True
+    orchestrator_mode: OrchestratorMode = "guided"
+    orchestrator_prompt: str = field(default="")
+
+    def __post_init__(self) -> None:
+        if not self.orchestrator_prompt.strip():
+            object.__setattr__(self, "orchestrator_prompt", self.default_prompt)
+
+    @property
+    def default_prompt(self) -> str:
+        return default_orchestrator_prompt(self.language, self.orchestrator_mode)
+
+    @property
+    def accent(self) -> str:
+        if self.theme_preset == "custom":
+            return self.custom_accent.upper()
+        return THEME_PRESETS[self.theme_preset]
+
+    def with_changes(self, **changes: Any) -> AppConfig:
+        """Cópia validada com `changes`, aplicando a sincronização do prompt."""
+        data = {**asdict(self), **changes}
+        lang_or_mode_changed = (
+            data["language"] != self.language or data["orchestrator_mode"] != self.orchestrator_mode
+        )
+        if lang_or_mode_changed and "orchestrator_prompt" not in changes:
+            if self.orchestrator_prompt.strip() == self.default_prompt.strip():
+                data["orchestrator_prompt"] = default_orchestrator_prompt(
+                    data["language"], data["orchestrator_mode"]
+                )
+        return AppConfig.from_dict(data)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, raw: object) -> AppConfig:
+        """Lê um dict vindo do JSON; campos inválidos ou ausentes voltam ao padrão."""
+        if not isinstance(raw, dict):
+            return cls()
+        d = cls()
+        language = raw.get("language")
+        preset = raw.get("theme_preset")
+        accent = raw.get("custom_accent")
+        agent = raw.get("default_agent")
+        auto = raw.get("auto_start_orchestrator")
+        mode = raw.get("orchestrator_mode")
+        prompt = raw.get("orchestrator_prompt")
+        return cls(
+            language=language if language in LANGUAGES else d.language,
+            theme_preset=preset if preset in THEME_PRESET_NAMES else d.theme_preset,
+            custom_accent=accent.upper() if is_hex_color(accent) else d.custom_accent,
+            default_agent=agent.strip() if isinstance(agent, str) and agent.strip() else d.default_agent,
+            auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
+            orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
+            orchestrator_prompt=prompt if isinstance(prompt, str) else "",
+        )
+
+
+def load_config(path: Path | None) -> AppConfig:
+    """Config salva em `path`; padrão se não existir ou estiver corrompida."""
+    if path is None or not path.is_file():
+        return AppConfig()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return AppConfig()
+    return AppConfig.from_dict(raw)
+
+
+def save_config(config: AppConfig, path: Path) -> None:
+    """Grava em UTF-8 de forma atômica (arquivo temporário + replace, vale no Windows)."""
+    ensure_data_dir(path.parent)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(config.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)

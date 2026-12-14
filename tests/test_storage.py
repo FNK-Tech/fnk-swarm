@@ -7,13 +7,13 @@ from fnk_swarm.core.storage import Storage
 
 def test_roundtrip_sessions_and_messages(tmp_path):
     path = db_path(tmp_path / "data")
-    chat = Session(title="Chat ✓ açaí", provider="mock", status=SessionStatus.READY)
-    agent = Session(title="agent-1", kind=SessionKind.AGENT, provider="mock", model="mock-slow")
+    chat = Session(title="Orquestrador ✓ açaí", kind=SessionKind.ORCHESTRATOR, status=SessionStatus.READY)
+    agent = Session(title="agent-1", agent="opencode")
     with Storage(path) as store:
         store.save_session(chat)
         store.save_session(agent)
         store.add_message(chat.id, Message(Role.USER, "olá ◆"))
-        store.add_message(chat.id, Message(Role.ASSISTANT, "**oi**"))
+        store.add_message(chat.id, Message(Role.AGENT, "**oi**"))
         chat.title = "Renomeado"
         store.save_session(chat)
     assert path.is_file()
@@ -22,8 +22,9 @@ def test_roundtrip_sessions_and_messages(tmp_path):
         loaded = store.load_sessions()
     assert [s.id for s in loaded] == [chat.id, agent.id]
     assert loaded[0].title == "Renomeado" and loaded[0].status is SessionStatus.IDLE
-    assert [(m.role, m.content) for m in loaded[0].messages] == [(Role.USER, "olá ◆"), (Role.ASSISTANT, "**oi**")]
-    assert loaded[1].kind is SessionKind.AGENT and loaded[1].model == "mock-slow"
+    assert [(m.role, m.content) for m in loaded[0].messages] == [(Role.USER, "olá ◆"), (Role.AGENT, "**oi**")]
+    assert loaded[0].kind is SessionKind.ORCHESTRATOR and loaded[0].agent_session == chat.agent_session
+    assert loaded[1].kind is SessionKind.INSTANCE and loaded[1].agent == "opencode"
 
 
 def test_delete_cascades_messages(tmp_path):

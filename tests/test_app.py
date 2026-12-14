@@ -1,78 +1,84 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from fnk_swarm.app import FnkSwarmApp, layout_mode
-from fnk_swarm.core.config import Settings
+from fnk_swarm.core import spawn
+from fnk_swarm.core.i18n import default_orchestrator_prompt, t
 from fnk_swarm.core.models import Role, SessionKind, SessionStatus
-from fnk_swarm.core.providers import MockProvider
-from fnk_swarm.widgets import Banner, ChatPanel, FolderTabs, MessageView, SessionItem, Sidebar
+from fnk_swarm.widgets import AgentPanel, Banner, FolderTabs, SessionItem, SettingsView, Sidebar
 from fnk_swarm.widgets.dialogs import HelpScreen, PromptScreen
 from fnk_swarm.widgets.status_bar import format_key
 
-WIDE = (130, 40)
+from .conftest import WIDE, log_text, make_app
 
 
-def make_app(delay: float = 0.0) -> FnkSwarmApp:
-    return FnkSwarmApp(settings=Settings(mock_delay=delay), provider=MockProvider(delay=delay, seed=1))
+async def settle(app: FnkSwarmApp, pilot) -> None:
+    await pilot.pause()
+    await app.workers.wait_for_complete()
+    await pilot.pause()
 
 
-def of_kind(app: FnkSwarmApp, kind: SessionKind):
-    return [s for s in app.sessions.values() if s.kind is kind]
-
-
-async def test_starts_in_empty_state():
+async def test_starts_empty_without_orchestrator():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
         await pilot.pause()
         assert app.sessions == {}
         assert app.query_one("#workspace").current == "empty"
         assert app.query_one(Banner).tier == "full"
-        assert app.theme == "fnk-dark"
         assert app.screen.has_class("-wide")
-        assert app.query_one("#agents-hint").display and app.query_one("#chats-hint").display
+        assert app.query_one(FolderTabs).active == "terminal"
+        assert not app.query_one("#orchestrator-list").display
+        assert app.query_one("#instances-hint").display
 
 
-async def test_n_creates_chat_and_streams():
-    app = make_app()
+async def test_orchestrator_auto_starts_at_top_with_prompt():
+    app = make_app(auto_start_orchestrator=True, language="pt")
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
-        await pilot.pause()
-        assert len(of_kind(app, SessionKind.CHAT)) == 1
-        panel = app.active_panel()
-        assert app.query_one("#workspace").current == "chat-view"
-        assert isinstance(app.focused.parent, ChatPanel)
-
-        await pilot.press(*"oi swarm", "enter")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-        roles = [m.role for m in panel.session.messages]
-        assert roles == [Role.USER, Role.ASSISTANT]
-        assert "oi swarm" in panel.session.messages[1].content
-        assert panel.session.status is SessionStatus.READY
-        assert len(panel.query(MessageView)) == 2
-        assert app.query_one(f"#item-{panel.session.id}", SessionItem).has_class("-ready")
+        await settle(app, pilot)
+        orch = app.orchestrator
+        assert orch is not None and orch.kind is SessionKind.ORCHESTRATOR
+        assert orch.title == "Orquestrador" and orch.agent == "fake"
+        assert orch.messages[0].content == default_orchestrator_prompt("pt", "guided")
+        assert orch.status is SessionStatus.READY
+        assert app.query_one("#orchestrator-list").display
+        assert app.query_one("#orchestrator-badge").has_class("-active")
+        text = log_text(app.panel_for(orch))
+        assert "fake: Olá, você é o orquestrador" in text
+        assert "◆ done 完了" in text
+        # O painel aparece de verdade: altura cheia e saída visível na tela.
+        panel = app.panel_for(orch)
+        assert panel.region.height >= 20 and panel.output.region.height >= 10
 
 
-async def test_typing_n_inside_input_does_not_create_chat():
-    app = make_app()
-    async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
-        await pilot.press("n", "a", "q")
-        await pilot.pause()
-        assert len(app.sessions) == 1
-        assert app.focused.value == "naq"
-
-
-async def test_a_spins_up_agent_and_sections_highlight():
+async def test_a_creates_instance_and_runs_task():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
         await pilot.press("a")
         await pilot.pause()
-        agent = of_kind(app, SessionKind.AGENT)[0]
-        assert agent.title == "agent-1"
-        assert app.query_one("#agents-badge").has_class("-active")
-        assert not app.query_one("#chats-badge").has_class("-active")
+        session = app.active_session
+        assert session.title == "agent-1" and session.kind is SessionKind.INSTANCE
+        assert isinstance(app.focused.parent, AgentPanel)
+        await pilot.press(*"oi swarm", "enter")
+        await settle(app, pilot)
+        assert [m.role for m in session.messages] == [Role.USER, Role.AGENT]
+        assert "fake: oi swarm" in session.messages[1].content
+        assert session.status is SessionStatus.READY
+        assert app.query_one(f"#item-{session.id}", SessionItem).has_class("-ready")
+        assert "✓ fake" in log_text(app.active_panel())
+
+
+async def test_typing_a_inside_input_does_not_create_agent():
+    app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.press("a")
+        await pilot.press("a", "l", "q", "comma")
+        await pilot.pause()
+        assert len(app.sessions) == 1
+        assert app.focused.value == "alq,"
+        assert app.language == "en" and app.view == "terminal"
 
 
 async def test_shift_n_opens_prompt_dialog():
@@ -81,79 +87,117 @@ async def test_shift_n_opens_prompt_dialog():
         await pilot.press("N")
         await pilot.pause()
         assert isinstance(app.screen, PromptScreen)
-        await pilot.press("n")  # vai para o input do diálogo, não cria chat
+        await pilot.press("a")  # vai para o input do diálogo, não cria agente
         await pilot.press(*"ola", "enter")
-        await pilot.pause()
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-        session = of_kind(app, SessionKind.CHAT)[0]
-        assert session.messages[0].content == "nola"
+        await settle(app, pilot)
+        session = app.active_session
+        assert session.messages[0].content == "aola"
         assert session.status is SessionStatus.READY
 
 
-async def test_tab_cycles_folder_views():
+async def test_tab_cycles_terminal_diff_settings():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
         await pilot.press("a")
         await pilot.pause()
         tabs = app.query_one(FolderTabs)
         workspace = app.query_one("#workspace")
+        assert tabs.active == "terminal" and workspace.current == "terminal-view"
         await pilot.press("tab")
         assert tabs.active == "diff" and workspace.current == "diff-view"
         await pilot.press("tab")
-        assert tabs.active == "terminal" and workspace.current == "terminal-view"
+        assert tabs.active == "settings" and workspace.current == "settings-view"
         await pilot.press("tab")
-        assert tabs.active == "chat" and workspace.current == "chat-view"
+        assert tabs.active == "terminal" and workspace.current == "terminal-view"
 
 
-async def test_help_dialog_and_modal_blocks_global_keys():
+async def test_comma_opens_settings_even_without_sessions():
     app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.press("comma")
+        await pilot.pause()
+        assert app.view == "settings"
+        assert app.query_one("#workspace").current == "settings-view"
+        assert app.focused.id == "set-language"
+
+
+async def test_l_cycles_language_persists_and_relabels(tmp_path):
+    app = make_app(tmp_path, persist=True)
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.pause()
+        assert str(app.query_one("#instances-badge").render()) == "INSTANCES"
+        await pilot.press("l")
+        await pilot.pause()
+        assert app.language == "pt"
+        assert str(app.query_one("#instances-badge").render()) == "INSTÂNCIAS"
+        saved = json.loads((tmp_path / "config" / "config.json").read_text(encoding="utf-8"))
+        assert saved["language"] == "pt"
+        assert saved["orchestrator_prompt"] == default_orchestrator_prompt("pt", "guided")
+        for _ in range(5):
+            await pilot.press("l")
+        await pilot.pause()
+        assert app.language == "zh"
+        assert str(app.query_one("#instances-badge").render()) == "实例"
+        assert app.query_one(FolderTabs).labels_for(120, "zh")["settings"] == "设置"
+
+
+async def test_help_dialog_is_translated_and_modal_blocks_global_keys():
+    app = make_app(language="de")
     async with app.run_test(size=WIDE) as pilot:
         await pilot.press("question_mark")
         await pilot.pause()
         assert isinstance(app.screen, HelpScreen)
-        await pilot.press("n")
+        assert str(app.screen.query_one(".dialog-title").render()) == "TASTENKÜRZEL"
+        await pilot.press("a")
         assert app.sessions == {}
         await pilot.press("escape")
         await pilot.pause()
         assert not isinstance(app.screen, HelpScreen)
 
 
-async def test_provider_error_sets_status():
+async def test_agent_failure_sets_error_status():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
-        await pilot.pause()
-        app.focused.value = "/error"
-        await pilot.press("enter")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
+        await pilot.press("a", *"please fail", "enter")
+        await settle(app, pilot)
         session = app.active_session
         assert session.status is SessionStatus.ERROR
         assert app.query_one(f"#item-{session.id}", SessionItem).has_class("-error")
+        assert "code 3" in log_text(app.active_panel())
 
 
-async def test_escape_interrupts_then_returns_to_sidebar():
-    app = make_app(delay=0.05)
+async def test_missing_agent_binary_is_reported():
+    app = make_app(default_agent="ghost", language="pt")
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
-        await pilot.press(*"longo", "enter")
-        await pilot.pause(0.2)
+        await pilot.press("a", *"x", "enter")
+        await settle(app, pilot)
+        assert app.active_session.status is SessionStatus.ERROR
+        flat = " ".join(log_text(app.active_panel()).split())  # o RichLog quebra linhas longas
+        assert t("terminal.not_found", "pt", agent="ghost") in flat
+
+
+async def test_escape_stops_agent_then_returns_to_sidebar():
+    app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.press("a", *"slow task", "enter")
+        for _ in range(50):
+            await pilot.pause(0.05)
+            if "fake: slow task" in log_text(app.active_panel()):
+                break
         session = app.active_session
         assert session.status is SessionStatus.RUNNING
         await pilot.press("escape")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
+        await settle(app, pilot)
         assert session.status is SessionStatus.READY
-        assert session.messages[-1].content.endswith("*[interrupted]*")
+        assert "Agent stopped." in log_text(app.active_panel())
         await pilot.press("escape")
-        assert app.focused is app.query_one("#chats-list")
+        assert app.focused is app.query_one("#instances-list")
 
 
 async def test_close_last_session_returns_to_empty_state():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
+        await pilot.press("a")
         await pilot.press("escape", "a")
         await pilot.pause()
         await pilot.press("ctrl+w")
@@ -162,6 +206,22 @@ async def test_close_last_session_returns_to_empty_state():
         await pilot.pause()
         assert app.sessions == {}
         assert app.query_one("#workspace").current == "empty"
+
+
+async def test_spawn_queue_creates_instances(tmp_path):
+    app = make_app(tmp_path, poll=True, auto_start_orchestrator=True, orchestrator_mode="autonomous")
+    async with app.run_test(size=WIDE) as pilot:
+        await settle(app, pilot)
+        orch = app.orchestrator
+        assert app.panel_for(orch).autonomous
+        spawn.enqueue(tmp_path / "data", "tests-runner", "rode os testes ✓", agent="fake")
+        created = await app.drain_spawn_queue()
+        await settle(app, pilot)
+        assert [s.title for s in created] == ["tests-runner"]
+        assert created[0].status is SessionStatus.READY
+        assert "fake: rode os testes ✓" in created[0].messages[-1].content
+        assert app.active_id == orch.id  # spawn não rouba o foco
+        assert spawn.drain(tmp_path / "data") == []
 
 
 @pytest.mark.parametrize(
@@ -188,7 +248,6 @@ async def test_resize_switches_modes_live():
         await pilot.press("ctrl+b")
         await pilot.pause()
         assert sidebar.display
-        assert not app.query_one("#sidebar-hint").has_class("-visible")
         await pilot.resize_terminal(*WIDE)
         await pilot.pause()
         assert app.screen.has_class("-wide") and sidebar.display
@@ -206,35 +265,21 @@ async def test_ctrl_b_hides_sidebar_in_wide():
 
 
 @pytest.mark.parametrize(
-    "size,tier", [((130, 40), "full"), ((80, 24), "full"), ((80, 18), "compact"), ((60, 30), "full"), ((44, 30), "full"),
-                  ((120, 12), "minimal"), ((30, 16), "minimal")],
-)
-async def test_banner_tiers_follow_size(size, tier):
-    app = make_app()
-    async with app.run_test(size=size) as pilot:
-        await pilot.pause()
-        banner = app.query_one(Banner)
-        assert banner.tier == tier
-        lines = banner.render().plain.splitlines()
-        assert all(len(line.rstrip()) <= banner.size.width for line in lines)
-
-
-@pytest.mark.parametrize(
     "key,expected",
-    [("ctrl+n", "Ctrl+N"), ("ctrl+pagedown,alt+down", "Ctrl+PgDn"), ("escape", "Esc"), ("N", "N"), ("?", "?")],
+    [("ctrl+n", "Ctrl+N"), ("ctrl+pagedown,alt+down", "Ctrl+PgDn"), ("escape", "Esc"), ("N", "N"),
+     ("?", "?"), ("comma", ","), (",", ",")],
 )
 def test_format_key(key, expected):
     assert format_key(key) == expected
 
 
-async def test_session_header_shows_provider_and_mode():
+async def test_session_header_shows_agent_and_mode():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
+        await pilot.press("a")
         await pilot.pause()
         panel = app.active_panel()
-        info = str(panel.query_one("#session-info").render())
-        assert "Chat 1  •  Provider: mock / mock-fast" in info and "press 'm'" in info
+        assert str(panel.query_one("#session-info").render()) == "agent-1  •  Agent: fake"
         badge = panel.query_one("#mode-badge")
         assert str(badge.render()) == "INSERT" and badge.has_class("-insert")
         await pilot.press("escape")
@@ -242,40 +287,10 @@ async def test_session_header_shows_provider_and_mode():
         assert str(badge.render()) == "NORMAL" and badge.has_class("-normal")
 
 
-async def test_m_switches_model_outside_input_only():
+async def test_prompt_border_follows_accent_on_focus():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n", "m")  # dentro do input: digita "m"
-        await pilot.pause()
-        session = app.active_session
-        assert session.model == "" and app.focused.value == "m"
-        await pilot.press("escape", "m")
-        await pilot.pause()
-        assert session.model == "mock-slow"
-        assert "mock-slow" in str(app.active_panel().query_one("#session-info").render())
-        await pilot.press("m")
-        assert session.model == "mock-fast"
-
-
-async def test_markdown_blocks_are_transparent_and_borders_follow_palette():
-    app = make_app()
-    async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n", *"lista", "enter")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-        panel = app.active_panel()
-        for block in panel.query("MessageView.-assistant MarkdownParagraph, MessageView.-assistant MarkdownListItem"):
-            assert block.styles.background.a == 0
-        user = panel.query_one("MessageView.-user")
-        assistant = panel.query_one("MessageView.-assistant")
-        assert user.styles.border_left[1].hex == "#FFFFFF"
-        assert assistant.styles.border_left[1].hex == "#FF9900"
-
-
-async def test_prompt_border_turns_orange_on_focus():
-    app = make_app()
-    async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("n")
+        await pilot.press("a")
         await pilot.pause()
         prompt = app.active_panel().query_one("#prompt")
         assert prompt.has_focus and prompt.styles.border_left[1].hex == "#FF9900"

@@ -1,4 +1,7 @@
-"""Footer de atalhos centralizado, com variantes por breakpoint (wide/medium/compact)."""
+"""Footer de atalhos centralizado, com variantes por breakpoint (wide/medium/compact).
+
+As descrições são chaves i18n (ex.: "footer.new_agent"), traduzidas em `relabel()`.
+"""
 
 from __future__ import annotations
 
@@ -9,26 +12,31 @@ from textual.containers import Horizontal
 from textual.content import Content
 from textual.widgets import Label, Static
 
-# Um grupo é uma sequência de (tecla exibida, descrição); grupos são separados por " | ".
+from fnk_swarm.core.i18n import t
+from fnk_swarm.widgets._tr import lang_of
+
+# Um grupo é uma sequência de (tecla exibida, chave i18n); grupos são separados por " | ".
 FooterSpec = Sequence[Sequence[tuple[str, str]]]
 
-_NAMES = {"escape": "Esc", "pagedown": "PgDn", "pageup": "PgUp", "question_mark": "?", "tab": "Tab"}
+_NAMES = {"escape": "Esc", "pagedown": "PgDn", "pageup": "PgUp", "question_mark": "?", "tab": "Tab",
+          "comma": ","}
 
 
 def format_key(key: str) -> str:
     """'ctrl+n,alt+n' -> 'Ctrl+N'; teclas simples ('n', 'N', '?') ficam como estão."""
-    first = key.split(",")[0].strip()
-    if len(first) == 1:
-        return first
+    first = key.split(",")[0].strip() if key != "," else ","
+    if len(first) == 1 or first in _NAMES:
+        return _NAMES.get(first, first)
     parts = [_NAMES.get(p, p.capitalize() if len(p) > 1 else p.upper()) for p in first.split("+")]
     return "+".join(parts)
 
 
-def render_footer(groups: FooterSpec) -> Content:
+def render_footer(groups: FooterSpec, lang: str = "en") -> Content:
     group_parts = []
     for group in groups:
         items = [
-            Content.from_markup("[b $primary]$k[/] [$text-muted]$d[/]", k=key, d=desc) for key, desc in group
+            Content.from_markup("[b $primary]$k[/] [$text-muted]$d[/]", k=key, d=t(desc, lang))
+            for key, desc in group
         ]
         group_parts.append(Content.from_markup("[$text-muted] • [/]").join(items))
     return Content.from_markup("[$text-muted]  |  [/]").join(group_parts)
@@ -41,8 +49,16 @@ class StatusBar(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield Label("☰ ^B", id="sidebar-hint")
+        for name in self._variants:
+            yield Static(id=f"footer-{name}", classes="footer-variant")
+
+    def on_mount(self) -> None:
+        self.relabel()
+
+    def relabel(self) -> None:
+        lang = lang_of(self)
         for name, groups in self._variants.items():
-            yield Static(render_footer(groups), id=f"footer-{name}", classes="footer-variant")
+            self.query_one(f"#footer-{name}", Static).update(render_footer(groups, lang))
 
     def set_sidebar_hint(self, visible: bool, hidden_sessions: int) -> None:
         hint = self.query_one("#sidebar-hint", Label)

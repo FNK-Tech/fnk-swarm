@@ -2,16 +2,18 @@
 
 Desenho (a aba ativa "abre" a borda superior do painel; o resto é um traço contínuo):
 
-      ╭────────────────╮ ╭──────╮ ╭──────────╮
-      │ Preview / Chat │ │ Diff │ │ Terminal │
-    ╭─╯                ╰─┴──────┴─┴──────────┴──────╮
+      ╭──────────╮ ╭──────╮ ╭──────────╮
+      │ Terminal │ │ Diff │ │ Settings │
+    ╭─╯          ╰─┴──────┴─┴──────────┴──────╮
 
 O painel logo abaixo usa `border: round` sem `border-top`, então os cantos se encaixam.
-Os rótulos encolhem (completo -> curto -> inicial) conforme a largura disponível.
+Rótulos traduzidos (i18n); encolhem (completo -> inicial) conforme a largura, medida com
+`cell_len` (CJK ocupa 2 colunas).
 """
 
 from __future__ import annotations
 
+from rich.cells import cell_len
 from rich.style import Style
 from rich.text import Text
 from textual import events
@@ -19,12 +21,15 @@ from textual.message import Message
 from textual.reactive import reactive
 from textual.widget import Widget
 
-VIEWS: tuple[str, ...] = ("chat", "diff", "terminal")
-LABELS: tuple[dict[str, str], ...] = (
-    {"chat": "Preview / Chat", "diff": "Diff", "terminal": "Terminal"},
-    {"chat": "Chat", "diff": "Diff", "terminal": "Term"},
-    {"chat": "C", "diff": "D", "terminal": "T"},
-)
+from fnk_swarm.core.i18n import t
+from fnk_swarm.widgets._tr import lang_of
+
+VIEWS: tuple[str, ...] = ("terminal", "diff", "settings")
+
+
+def label_sets(lang: str) -> tuple[dict[str, str], ...]:
+    full = {view: t(f"tab.{view}", lang) for view in VIEWS}
+    return full, {view: label[0] for view, label in full.items()}
 LEFT = 2  # coluna onde a primeira aba começa
 GAP = 1
 
@@ -38,7 +43,7 @@ class FolderTabs(Widget):
         "folder-tabs--label-active",
     }
 
-    active: reactive[str] = reactive("chat")
+    active: reactive[str] = reactive("terminal")
 
     class Changed(Message):
         def __init__(self, view: str) -> None:
@@ -67,12 +72,13 @@ class FolderTabs(Widget):
                 return
 
     @staticmethod
-    def labels_for(width: int) -> dict[str, str]:
-        for labels in LABELS:
-            needed = LEFT + sum(len(labels[v]) + 4 for v in VIEWS) + GAP * (len(VIEWS) - 1) + 2
+    def labels_for(width: int, lang: str = "en") -> dict[str, str]:
+        sets = label_sets(lang)
+        for labels in sets:
+            needed = LEFT + sum(cell_len(labels[v]) + 4 for v in VIEWS) + GAP * (len(VIEWS) - 1) + 2
             if needed <= width:
                 return labels
-        return LABELS[-1]
+        return sets[-1]
 
     def render(self) -> Text:
         width = self.size.width
@@ -90,11 +96,11 @@ class FolderTabs(Widget):
         base[-1] = ("╮", st["line"])
 
         self._ranges = []
-        labels = self.labels_for(width)
+        labels = self.labels_for(width, lang_of(self))
         x = LEFT
         for view in VIEWS:
             label = labels[view]
-            tab_w = len(label) + 4
+            tab_w = cell_len(label) + 4
             if x + tab_w > width - 1:
                 break
             active = view == self.active
@@ -106,8 +112,12 @@ class FolderTabs(Widget):
                 top[c] = ("─", edge)
             mid[x] = ("│", edge)
             mid[x + tab_w - 1] = ("│", edge)
-            for i, ch in enumerate(f" {label} "):
-                mid[x + 1 + i] = (ch, text_style)
+            col = x + 1
+            for ch in f" {label} ":
+                mid[col] = (ch, text_style)
+                for extra in range(1, cell_len(ch)):  # ideograma ocupa 2 colunas
+                    mid[col + extra] = ("", text_style)
+                col += cell_len(ch)
             if active:
                 base[x] = ("╯", edge)
                 base[x + tab_w - 1] = ("╰", edge)

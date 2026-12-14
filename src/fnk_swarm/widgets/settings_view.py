@@ -1,0 +1,198 @@
+"""Aba Settings: idioma, preset de cor, agente padrão, Orquestrador (início automático,
+modo e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
+
+Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
+e o acento na hora. Enquanto edita, trocar idioma/modo atualiza o texto do prompt só se ele
+ainda é o padrão do par anterior (mesma regra de `AppConfig.with_changes`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from textual import on
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, VerticalScroll
+from textual.message import Message
+from textual.widgets import Button, Input, Label, Select, Switch, TextArea
+
+from fnk_swarm.core.config import (
+    ORCHESTRATOR_MODES,
+    THEME_PRESET_NAMES,
+    AppConfig,
+    is_hex_color,
+)
+from fnk_swarm.core.i18n import LANGUAGE_LABELS, LANGUAGES, default_orchestrator_prompt
+from fnk_swarm.widgets._tr import tr
+
+FIELD_LABELS = {
+    "lbl-language": "settings.language",
+    "lbl-theme": "settings.theme",
+    "lbl-accent": "settings.custom_accent",
+    "lbl-agent": "settings.default_agent",
+    "lbl-autostart": "settings.auto_start",
+    "lbl-mode": "settings.mode",
+    "lbl-prompt": "settings.prompt",
+    "settings-hint": "settings.hint",
+}
+
+
+class SettingsView(VerticalScroll):
+    BINDINGS = [Binding("ctrl+s", "save", "Save", show=False)]
+
+    class Saved(Message):
+        def __init__(self, config: AppConfig) -> None:
+            super().__init__()
+            self.config = config
+
+    def __init__(
+        self,
+        config: AppConfig,
+        agents: Iterable[str],
+        available: Iterable[str] = (),
+        *,
+        id: str | None = None,
+    ) -> None:
+        super().__init__(id=id)
+        self.config = config
+        self.agents = list(dict.fromkeys(agents))
+        self.available = set(available)
+        # Par (idioma, modo) cujo padrão está/estava no TextArea, para a sincronização.
+        self._prompt_lang = config.language
+        self._prompt_mode = config.orchestrator_mode
+
+    def compose(self) -> ComposeResult:
+        c = self.config
+        yield Label(id="settings-title", classes="dialog-title")
+        yield Label(id="lbl-language", classes="field-label")
+        yield Select([(LANGUAGE_LABELS[code], code) for code in LANGUAGES], value=c.language,
+                     allow_blank=False, id="set-language")
+        yield Label(id="lbl-theme", classes="field-label")
+        yield Select(self._theme_options(), value=c.theme_preset, allow_blank=False, id="set-theme")
+        yield Label(id="lbl-accent", classes="field-label")
+        yield Input(c.custom_accent, id="set-accent", max_length=7)
+        yield Label(id="lbl-agent", classes="field-label")
+        yield Select(self._agent_options(c.default_agent), value=c.default_agent, allow_blank=False,
+                     id="set-agent")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.auto_start_orchestrator, id="set-autostart")
+            yield Label(id="lbl-autostart", classes="switch-label")
+        yield Label(id="lbl-mode", classes="field-label")
+        yield Select(self._mode_options(), value=c.orchestrator_mode, allow_blank=False, id="set-mode")
+        yield Label(id="lbl-prompt", classes="field-label")
+        yield TextArea(c.orchestrator_prompt, id="set-prompt", soft_wrap=True, tab_behavior="focus")
+        with Horizontal(classes="settings-buttons"):
+            yield Button(id="btn-restore")
+            yield Button(id="btn-save", variant="primary")
+        yield Label(id="settings-hint", classes="dialog-hint")
+
+    def on_mount(self) -> None:
+        self.relabel()
+
+    # ---------- opções traduzidas ----------
+
+    def _theme_options(self) -> list[tuple[str, str]]:
+        return [(tr(self, f"theme.{name}"), name) for name in THEME_PRESET_NAMES]
+
+    def _mode_options(self) -> list[tuple[str, str]]:
+        return [(tr(self, f"settings.mode_{mode}"), mode) for mode in ORCHESTRATOR_MODES]
+
+    def _agent_options(self, current: str) -> list[tuple[str, str]]:
+        names = list(dict.fromkeys([*self.agents, current]))
+        missing = tr(self, "settings.not_found")
+        return [(name if name in self.available else f"{name} ({missing})", name) for name in names]
+
+    def relabel(self) -> None:
+        self.query_one("#settings-title", Label).update(tr(self, "settings.title"))
+        for widget_id, key in FIELD_LABELS.items():
+            self.query_one(f"#{widget_id}", Label).update(tr(self, key))
+        self.query_one("#btn-restore", Button).label = tr(self, "settings.restore")
+        self.query_one("#btn-save", Button).label = tr(self, "settings.save")
+        for select_id, options in (
+            ("#set-theme", self._theme_options()),
+            ("#set-mode", self._mode_options()),
+            ("#set-agent", self._agent_options(str(self.query_one("#set-agent", Select).value))),
+        ):
+            select = self.query_one(select_id, Select)
+            value = select.value
+            with select.prevent(Select.Changed):
+                select.set_options(options)
+                select.value = value
+
+    # ---------- edição ----------
+
+    def load(self, config: AppConfig) -> None:
+        """Mostra `config` nos campos (ex.: depois de `l` trocar o idioma fora da aba)."""
+        self.config = config
+        self._prompt_lang = config.language
+        self._prompt_mode = config.orchestrator_mode
+        for select_id, value in (("#set-language", config.language), ("#set-theme", config.theme_preset),
+                                 ("#set-mode", config.orchestrator_mode)):
+            select = self.query_one(select_id, Select)
+            with select.prevent(Select.Changed):
+                select.value = value
+        agent = self.query_one("#set-agent", Select)
+        with agent.prevent(Select.Changed):
+            agent.set_options(self._agent_options(config.default_agent))
+            agent.value = config.default_agent
+        self.query_one("#set-accent", Input).value = config.custom_accent
+        self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
+        self.query_one("#set-prompt", TextArea).text = config.orchestrator_prompt
+        self.relabel()
+
+    @property
+    def prompt_area(self) -> TextArea:
+        return self.query_one("#set-prompt", TextArea)
+
+    @on(Select.Changed, "#set-language, #set-mode")
+    def _sync_prompt(self, event: Select.Changed) -> None:
+        lang = str(self.query_one("#set-language", Select).value)
+        mode = str(self.query_one("#set-mode", Select).value)
+        if (lang, mode) == (self._prompt_lang, self._prompt_mode):
+            return
+        old_default = default_orchestrator_prompt(self._prompt_lang, self._prompt_mode)
+        if self.prompt_area.text.strip() == old_default.strip():
+            self.prompt_area.text = default_orchestrator_prompt(lang, mode)
+        self._prompt_lang, self._prompt_mode = lang, mode
+
+    @on(Button.Pressed, "#btn-restore")
+    def _restore(self, event: Button.Pressed) -> None:
+        event.stop()
+        lang = str(self.query_one("#set-language", Select).value)
+        mode = str(self.query_one("#set-mode", Select).value)
+        self.prompt_area.text = default_orchestrator_prompt(lang, mode)
+        self._prompt_lang, self._prompt_mode = lang, mode
+
+    @on(Button.Pressed, "#btn-save")
+    def _save_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        self.action_save()
+
+    def collect(self) -> AppConfig | None:
+        """Config dos campos; None (com aviso) se o acento personalizado for inválido."""
+        accent = self.query_one("#set-accent", Input).value.strip()
+        preset = str(self.query_one("#set-theme", Select).value)
+        if not is_hex_color(accent):
+            if preset == "custom":
+                self.notify(tr(self, "notify.invalid_accent"), severity="error")
+                return None
+            accent = self.config.custom_accent
+        return AppConfig.from_dict({
+            "language": self.query_one("#set-language", Select).value,
+            "theme_preset": preset,
+            "custom_accent": accent,
+            "default_agent": self.query_one("#set-agent", Select).value,
+            "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
+            "orchestrator_mode": self.query_one("#set-mode", Select).value,
+            "orchestrator_prompt": self.prompt_area.text,
+        })
+
+    def action_save(self) -> None:
+        config = self.collect()
+        if config is not None:
+            self.config = config
+            self.post_message(self.Saved(config))
+
+    def focus_first(self) -> None:
+        self.query_one("#set-language", Select).focus()

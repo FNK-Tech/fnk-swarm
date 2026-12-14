@@ -1,4 +1,4 @@
-"""Visões Diff e Terminal da sessão ativa (mock até os agentes reais existirem)."""
+"""Aba Diff da sessão ativa (mock até a leitura real de `git diff` do workspace do agente)."""
 
 from __future__ import annotations
 
@@ -7,17 +7,18 @@ from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.widgets import Static
 
-from fnk_swarm.core.models import Role, Session, SessionKind
+from fnk_swarm.core.models import Role, Session
+from fnk_swarm.widgets._tr import tr
 
 MOCK_DIFF = """\
---- a/src/fnk_swarm/core/providers/mock.py
-+++ b/src/fnk_swarm/core/providers/mock.py
-@@ -12,7 +12,9 @@ class MockProvider:
-     def __init__(self, delay: float = 0.03) -> None:
--        self.delay = delay
-+        self.delay = max(0.0, delay)
-+        # mock: alterações reais dos agentes aparecem aqui
-+        self.ready = True
+--- a/src/app.py
++++ b/src/app.py
+@@ -12,7 +12,9 @@ def main() -> None:
+     settings = load_settings()
+-    run(settings)
++    # mock: as alterações reais dos agentes aparecem aqui
++    run(settings, agents=detect_agents())
++    report()
 """
 
 
@@ -25,25 +26,18 @@ def _line(markup: str, **vars: str) -> Content:
     return Content.from_markup(markup, **vars)
 
 
-class SessionView(VerticalScroll):
-    """Base: um Static rolável redesenhado para a sessão ativa."""
-
+class DiffView(VerticalScroll):
     def compose(self) -> ComposeResult:
         yield Static()
 
     def show(self, session: Session | None) -> None:
         self.query_one(Static).update(Content("\n").join(self.lines(session)))
 
-    def lines(self, session: Session | None) -> list[Content]:  # pragma: no cover
-        raise NotImplementedError
-
-
-class DiffView(SessionView):
     def lines(self, session: Session | None) -> list[Content]:
-        replies = [m for m in session.messages if m.role is Role.ASSISTANT] if session else []
-        if not session or session.kind is not SessionKind.AGENT or not replies:
-            name = session.title if session else "this session"
-            return [_line("[$text-muted]No code changes from $name yet.[/]", name=name)]
+        outputs = [m for m in session.messages if m.role is Role.AGENT and m.content] if session else []
+        if not session or not outputs:
+            name = session.title if session else "—"
+            return [_line("[$text-muted]$t[/]", t=tr(self, "diff.empty", name=name))]
         out = []
         for raw in MOCK_DIFF.splitlines():
             if raw.startswith(("+++", "---")):
@@ -56,24 +50,4 @@ class DiffView(SessionView):
                 out.append(_line("[$secondary]$t[/]", t=raw))
             else:
                 out.append(_line("[$text-soft]$t[/]", t=raw))
-        return out
-
-
-class TerminalView(SessionView):
-    def lines(self, session: Session | None) -> list[Content]:
-        if not session or session.kind is not SessionKind.AGENT:
-            return [
-                _line("[$text-muted]The terminal is attached to agents only.[/]"),
-                _line("[$text-muted]Press [b $primary]a[/] to spin one up.[/]"),
-            ]
-        out = [_line("[$text-muted]$ fnk-agent attach $name  # mock[/]", name=session.title)]
-        for msg in session.messages:
-            if msg.role is Role.USER:
-                out.append(_line("[b $primary]❯[/] [$white]$t[/]", t=msg.content))
-            elif msg.role is Role.ASSISTANT and msg.content:
-                first = msg.content.strip().splitlines()[0][:120]
-                out.append(_line("[$text-muted]  $t[/]", t=first))
-                out.append(_line("[$white]  ✓ done[/]"))
-        if len(out) == 1:
-            out.append(_line("[$white]$name ready.[/] [$text-muted]Send a task from Preview / Chat.[/]", name=session.title))
         return out

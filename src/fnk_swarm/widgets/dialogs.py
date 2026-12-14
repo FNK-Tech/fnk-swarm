@@ -1,9 +1,10 @@
-"""Diálogos modais: ajuda de atalhos e novo chat com prompt inicial."""
+"""Diálogos modais: ajuda de atalhos (?) e novo agente com prompt (N), traduzidos."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
+from rich.cells import cell_len
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
@@ -11,7 +12,10 @@ from textual.content import Content
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Static
 
+from fnk_swarm.widgets._tr import tr
 from fnk_swarm.widgets.status_bar import format_key
+
+KEY_COLUMN = 10
 
 
 class HelpScreen(ModalScreen[None]):
@@ -21,21 +25,22 @@ class HelpScreen(ModalScreen[None]):
 
     def __init__(self, bindings: Iterable[Binding]) -> None:
         super().__init__()
+        # A descrição da Binding é a chave i18n (ex.: "help.new_agent").
         self._shortcuts = [b for b in bindings if b.description]
 
     def compose(self) -> ComposeResult:
-        rows = [
-            Content.from_markup(
+        rows = []
+        for b in self._shortcuts:
+            key = format_key(b.key_display or b.key)
+            rows.append(Content.from_markup(
                 "[b $primary]$key[/]  [$text-soft]$desc[/]",
-                key=format_key(b.key_display or b.key).ljust(10),
-                desc=b.description,
-            )
-            for b in self._shortcuts
-        ]
+                key=key + " " * max(0, KEY_COLUMN - cell_len(key)),
+                desc=tr(self, b.description),
+            ))
         with Vertical(classes="dialog"):
-            yield Label("KEYBOARD SHORTCUTS", classes="dialog-title")
+            yield Label(tr(self, "help.title"), classes="dialog-title")
             yield Static(Content("\n").join(rows))
-            yield Label("Esc or ? to close", classes="dialog-hint")
+            yield Label(tr(self, "help.close"), classes="dialog-hint")
 
 
 class PromptScreen(ModalScreen[str | None]):
@@ -43,9 +48,9 @@ class PromptScreen(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Label("NEW CHAT WITH PROMPT", classes="dialog-title")
-            yield Input(placeholder="What should the AI do?", id="initial-prompt")
-            yield Label("Enter start · Esc cancel", classes="dialog-hint")
+            yield Label(tr(self, "prompt.title"), classes="dialog-title")
+            yield Input(placeholder=tr(self, "prompt.placeholder"), id="initial-prompt")
+            yield Label(tr(self, "prompt.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

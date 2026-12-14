@@ -3,8 +3,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from fnk_swarm.core.config import THEME_PRESET_NAMES, THEME_PRESETS, AppConfig, is_hex_color
 from fnk_swarm.styles import MAIN_CSS, TOKENS
-from fnk_swarm.styles.theme import PALETTE
+from fnk_swarm.styles.theme import PALETTE, make_theme, secondary_for
 
 THEME_PY = Path(__file__).resolve().parents[1] / "src" / "fnk_swarm" / "styles" / "theme.py"
 SRC = THEME_PY.parents[1]
@@ -18,7 +19,9 @@ SPEC = {
     "text-soft": "#E6EDF3",
     "text-muted": "#8B949E",
 }
-ALLOWED = set(SPEC.values())
+PRESETS = {"fnk-orange": "#FF9900", "terminal-green": "#00E58A", "arctic-white": "#FFFFFF"}
+# Únicos hex aceitos no código: a paleta + os acentos dos presets de config.py.
+ALLOWED = set(SPEC.values()) | set(PRESETS.values())
 
 _VAR = re.compile(r"^\$([\w-]+):\s*(#[0-9A-Fa-f]{6});", re.M)
 _HEX = re.compile(r"#[0-9A-Fa-f]{3,8}\b")
@@ -45,6 +48,22 @@ def test_no_hex_outside_variable_block():
     body = _VAR.sub("", read(MAIN_CSS))
     body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
     assert not _HEX.findall(body)
+
+
+def test_presets_are_the_spec():
+    assert THEME_PRESETS == PRESETS
+    assert THEME_PRESET_NAMES == ("fnk-orange", "terminal-green", "arctic-white", "custom")
+    assert THEME_PRESETS["fnk-orange"] == SPEC["primary"]
+    for hex_ in THEME_PRESETS.values():
+        assert is_hex_color(hex_)
+
+
+def test_theme_follows_preset_accent():
+    for name, hex_ in PRESETS.items():
+        theme = make_theme(AppConfig(theme_preset=name).accent, name=f"t-{name}")
+        assert theme.primary == hex_
+        assert theme.variables["secondary"] == secondary_for(hex_)
+    assert secondary_for("#FF9900") == SPEC["secondary"]  # o padrão continua exato
 
 
 def test_no_foreign_hex_in_css_or_python_theme():
