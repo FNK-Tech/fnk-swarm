@@ -129,11 +129,12 @@ La insignia del encabezado muestra el modo del teclado:
 
 | Tecla | Acción |
 |---|---|
-| `a` | Nueva instancia: pide el nombre, ya relleno con el siguiente `agent-N` |
+| `n` | Nueva instancia: pide el nombre, ya relleno con el siguiente `agent-N` |
 | `Ctrl+N` | Nueva instancia desde cualquier lugar, incluso mientras escribes |
-| `N` | Nueva instancia con prompt |
+| `N` | Nueva instancia con nombre (opcional) y prompt |
 | `i` / `Enter` | Empezar a escribir una tarea (INSERT) |
 | `r` | Renombrar la instancia activa (el agente conserva el contexto) |
+| `d` | Eliminar el agente seleccionado (pide confirmación; el Orquestador se queda) |
 | `y` | Copiar la última respuesta completa |
 | `1`–`9` | Copiar el `[ Prompt N ]` de la última respuesta |
 | `Tab` | Cambiar de pestaña: Terminal → Diff → Ajustes |

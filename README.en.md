@@ -128,11 +128,12 @@ The bottom badge shows the keyboard mode:
 
 | Key | Action |
 |---|---|
-| `a` | New instance: asks for a name, with the next `agent-N` pre-filled |
+| `n` | New instance: asks for a name, with the next `agent-N` pre-filled |
 | `Ctrl+N` | New instance from anywhere, even while typing |
-| `N` | New instance with a prompt |
+| `N` | New instance with a name (optional) and a prompt |
 | `i` / `Enter` | Start typing a task (INSERT) |
 | `r` | Rename the active instance (the agent keeps its context) |
+| `d` | Delete the selected agent (asks first; the Orchestrator stays) |
 | `y` | Copy the last full reply |
 | `1`–`9` | Copy `[ Prompt N ]` from the last reply |
 | `Tab` | Switch tabs: Terminal → Diff → Settings |

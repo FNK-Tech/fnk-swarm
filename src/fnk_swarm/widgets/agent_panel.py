@@ -32,6 +32,7 @@ from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks
 from fnk_swarm.styles.theme import TOKENS, secondary_for
 from fnk_swarm.widgets._tr import accent_of, tr
+from fnk_swarm.widgets.banner import SessionLogo
 
 MAX_COPY_KEYS = 9
 
@@ -176,7 +177,8 @@ class AgentPanel(Vertical):
 
     def compose(self) -> ComposeResult:
         yield SessionHeader(self.session)
-        yield OutputView(id="output")
+        with OutputView(id="output"):
+            yield SessionLogo()  # primeiro filho: antes do "pronto" e do prompt inicial
         yield Input(id="prompt")
 
     def on_mount(self) -> None:

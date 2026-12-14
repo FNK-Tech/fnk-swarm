@@ -131,11 +131,12 @@ Le badge de l'en-tête indique le mode du clavier :
 
 | Touche | Action |
 |---|---|
-| `a` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N` |
+| `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N` |
 | `Ctrl+N` | Nouvelle instance depuis n'importe où, même pendant la saisie |
-| `N` | Nouvelle instance avec un prompt |
+| `N` | Nouvelle instance avec nom (facultatif) et prompt |
 | `i` / `Enter` | Commencer à saisir une tâche (INSERT) |
 | `r` | Renommer l'instance active (l'agent garde son contexte) |
+| `d` | Supprimer l'agent sélectionné (avec confirmation ; l'Orchestrateur reste) |
 | `y` | Copier la dernière réponse complète |
 | `1`–`9` | Copier le `[ Prompt N ]` de la dernière réponse |
 | `Tab` | Changer d'onglet : Terminal → Diff → Paramètres |

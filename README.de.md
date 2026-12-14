@@ -132,11 +132,12 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 
 | Taste | Aktion |
 |---|---|
-| `a` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `agent-N` |
+| `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `agent-N` |
 | `Ctrl+N` | Neue Instanz von überall, auch während der Eingabe |
-| `N` | Neue Instanz mit Prompt |
+| `N` | Neue Instanz mit Name (optional) und Prompt |
 | `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT) |
 | `r` | Aktive Instanz umbenennen (der Agent behält seinen Kontext) |
+| `d` | Ausgewählten Agenten löschen (mit Rückfrage; der Orchestrator bleibt) |
 | `y` | Letzte vollständige Antwort kopieren |
 | `1`–`9` | `[ Prompt N ]` der letzten Antwort kopieren |
 | `Tab` | Tab wechseln: Terminal → Diff → Einstellungen |

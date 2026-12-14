@@ -67,10 +67,10 @@ def test_markup_uses_palette_and_current_accent():
 def test_message_highlights_a_and_comma_keys():
     chunks = message_chunks("en")
     text = "".join(c for c, _ in chunks)
-    assert text == "No agents running yet. Press 'a' to spin up an agent or ',' to open Settings."
-    assert [c for c, s in chunks if s == "key"] == ["'a'", "','"]
+    assert text == "No agents running yet. Press 'n' to spin up an agent or ',' to open Settings."
+    assert [c for c, s in chunks if s == "key"] == ["'n'", "','"]
     for lang in LANGUAGES:
-        assert [c for c, s in message_chunks(lang) if s == "key"] == ["'a'", "','"], lang
+        assert [c for c, s in message_chunks(lang) if s == "key"] == ["'n'", "','"], lang
 
 
 def test_wrap_measures_visual_width_for_cjk():
@@ -112,7 +112,7 @@ def test_banner_has_only_lockup_and_instruction():
         _, rows = Banner().choose(130, 40, lang)
         text = plain(rows)
         assert "EN • PT" not in text and "'l'" not in text and "[ " not in text
-        assert "'a'" in text and "','" in text
+        assert "'n'" in text and "','" in text
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

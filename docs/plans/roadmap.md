@@ -51,6 +51,12 @@
 - [x] CI: `uv build` + `uv tool install` do wheel + `fnk-swarm --version` fora do repo
 - [ ] Tornar o repositório público (os instaladores e o `uv tool install git+https` dependem disso)
 
+## Fase 0.9.1: logo nas sessões, deletar e criar com nome (concluída)
+- [x] `SessionLogo` no topo da saída de toda sessão (antes do "pronto" e do prompt inicial)
+- [x] `d` deleta o agente da sidebar com confirmação (encerra o processo; Orquestrador protegido)
+- [x] `a` → `n`; `N` pede nome (opcional, fallback agent-N) + prompt, `Tab` entre os campos
+- [ ] Quando o histórico SQLite/worktrees forem plugados, `remove_session` também limpa os dois
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [ ] Escolher o agente por instância na UI (hoje: padrão das Settings ou `spawn --agent`)

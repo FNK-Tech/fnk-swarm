@@ -7,7 +7,8 @@ from fnk_swarm.core import spawn
 from fnk_swarm.core.i18n import default_orchestrator_prompt, t
 from fnk_swarm.core.models import Role, SessionKind, SessionStatus
 from fnk_swarm.widgets import AgentPanel, Banner, FolderTabs, NameScreen, SessionItem, Sidebar
-from fnk_swarm.widgets.dialogs import HelpScreen, PromptScreen
+from fnk_swarm.widgets.banner import SessionLogo
+from fnk_swarm.widgets.dialogs import ConfirmScreen, HelpScreen, PromptScreen
 from fnk_swarm.widgets.status_bar import format_key
 
 from .conftest import WIDE, log_text, make_app, new_instance
@@ -75,8 +76,8 @@ async def test_escape_leaves_orchestrator_input_without_stopping_agent():
         assert not panel.prompt_input.has_focus and badge(panel) == "NORMAL"
         assert app.focused is panel.output
         assert app.orchestrator.status is SessionStatus.RUNNING
-        # Atalhos de uma tecla liberados: `a` abre o modal de nova instância.
-        await pilot.press("a")
+        # Atalhos de uma tecla liberados: `n` abre o modal de nova instância.
+        await pilot.press("n")
         await pilot.pause()
         assert isinstance(app.screen, NameScreen)
         await pilot.press("escape")  # cancela o modal
@@ -89,10 +90,10 @@ async def test_escape_leaves_orchestrator_input_without_stopping_agent():
         assert app.focused is app.query_one("#orchestrator-list")
 
 
-async def test_a_opens_name_modal_with_next_sequential_name():
+async def test_n_opens_name_modal_with_next_sequential_name():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("a")
+        await pilot.press("n")
         await pilot.pause()
         assert isinstance(app.screen, NameScreen)
         field = app.screen.query_one("#instance-name")
@@ -108,7 +109,7 @@ async def test_a_opens_name_modal_with_next_sequential_name():
         assert [s.title for s in app.sessions.values()] == ["agent-1", "agent-2"]
 
 
-async def test_a_with_custom_name():
+async def test_n_with_custom_name():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
         await new_instance(pilot, "auth-api")
@@ -121,7 +122,7 @@ async def test_a_with_custom_name():
 async def test_name_modal_escape_cancels():
     app = make_app()
     async with app.run_test(size=WIDE) as pilot:
-        await pilot.press("a")
+        await pilot.press("n")
         await pilot.pause()
         await pilot.press("escape")
         await pilot.pause()
@@ -257,13 +258,109 @@ async def test_shift_n_opens_prompt_dialog():
         await pilot.press("N")
         await pilot.pause()
         assert isinstance(app.screen, PromptScreen)
-        await pilot.press("a")  # vai para o input do diálogo, não cria agente
-        await pilot.press(*"ola", "enter")
+        assert app.screen.focused.id == "agent-name"
+        await pilot.press("enter")  # nome vazio: Enter só vai para o prompt
+        assert app.screen.focused.id == "initial-prompt"
+        await pilot.press("enter")  # prompt vazio não fecha
+        assert isinstance(app.screen, PromptScreen)
+        await pilot.press("n", *"ola", "enter")  # `n` é texto, não cria agente
         await settle(app, pilot)
         session = app.active_session
-        assert session.title == "agent-1"
-        assert session.messages[0].content == "aola"
+        assert session.title == "agent-1" and len(app.sessions) == 1
+        assert session.messages[0].content == "nola"
         assert session.status is SessionStatus.READY
+
+
+async def test_shift_n_with_custom_name_and_tab():
+    app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.press("N")
+        await pilot.pause()
+        await pilot.press(*"auth-api", "tab")
+        assert app.screen.focused.id == "initial-prompt"
+        await pilot.press(*"oi", "enter")
+        await settle(app, pilot)
+        session = app.active_session
+        assert session.title == "auth-api" and session.messages[0].content == "oi"
+        text = log_text(app.active_panel())
+        assert text.index("auth-api is ready") < text.index("❯ oi")
+
+
+async def test_a_no_longer_creates_agent():
+    app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await pilot.press("a")
+        await pilot.pause()
+        assert not isinstance(app.screen, NameScreen)
+        assert all(b.key != "a" for b in app.BINDINGS)
+
+
+async def test_logo_is_first_in_every_session_output():
+    app = make_app(auto_start_orchestrator=True)
+    async with app.run_test(size=WIDE) as pilot:
+        await settle(app, pilot)
+        for _ in range(2):  # Orquestrador (ativo) e depois uma instância nova
+            logo = app.active_panel().output.children[0]
+            assert isinstance(logo, SessionLogo) and logo.region.height == 7  # FNK + assinatura
+            await new_instance(pilot)
+        # Orquestrador: logo antes do "pronto" e do prompt inicial.
+        orch = app.panel_for(app.orchestrator).output.children
+        assert "is ready" in str(orch[1].render()) and str(orch[2].render()).startswith("❯ ")
+
+
+async def test_logo_shrinks_in_narrow_panel():
+    app = make_app()
+    async with app.run_test(size=(28, 16)) as pilot:
+        await new_instance(pilot)
+        logo = app.active_panel().output.children[0]
+        assert logo.region.height == 1 and "FNK SWARM" in str(logo.render())
+
+
+async def test_d_deletes_instance_after_confirmation():
+    app = make_app(auto_start_orchestrator=True)
+    async with app.run_test(size=WIDE) as pilot:
+        await settle(app, pilot)
+        await new_instance(pilot)
+        await pilot.press(*"slow", "enter", "escape")  # agente rodando
+        await pilot.pause()
+        doomed = app.active_session
+        await new_instance(pilot)
+        await pilot.press("escape", "alt+up")  # volta para agent-1 (RUNNING)
+        await pilot.pause()
+        assert app.active_session is doomed and doomed.is_busy
+        await pilot.press("d")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmScreen)
+        await pilot.press("n")  # cancela
+        await pilot.pause()
+        assert doomed.id in app.sessions
+        await pilot.press("d")
+        await pilot.pause()
+        await pilot.press("y")
+        await settle(app, pilot)
+        assert doomed.id not in app.sessions and not app.query(f"#item-{doomed.id}")
+        assert not doomed.is_busy  # processo encerrado
+        assert app.active_session.title == "agent-2"
+        await pilot.press("d", "enter")  # Enter também confirma
+        await pilot.pause()
+        assert app.active_session is app.orchestrator  # volta para o Orquestrador
+        await pilot.press("d")
+        await pilot.pause()
+        assert not isinstance(app.screen, ConfirmScreen) and app.orchestrator is not None
+
+
+async def test_d_uses_highlighted_sidebar_item():
+    app = make_app()
+    async with app.run_test(size=WIDE) as pilot:
+        await new_instance(pilot)
+        await pilot.press("escape")
+        await new_instance(pilot)
+        await pilot.press("escape", "escape")  # foco na sidebar, agent-2 destacado
+        assert app.sidebar.highlighted_session().title == "agent-2"
+        await pilot.press("up")  # destaca agent-1 sem abrir
+        await pilot.press("d", "y")
+        await pilot.pause()
+        assert [s.title for s in app.sessions.values()] == ["agent-2"]
 
 
 async def test_runs_task_and_shows_output():
@@ -376,7 +473,7 @@ async def test_help_dialog_is_translated_and_lists_new_shortcuts():
         for expected in ("Ctrl+N", "Instanz umbenennen", "Letzte Antwort kopieren", "1–9", "Esc"):
             assert expected in body
         assert "Sprache wechseln" not in body
-        await pilot.press("a")
+        await pilot.press("n")
         assert app.sessions == {}
         await pilot.press("escape")
         await pilot.pause()

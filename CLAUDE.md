@@ -77,7 +77,7 @@ src/fnk_swarm/
 │   ├── agent_panel.py # aba Terminal: cabeçalho INSERT/NORMAL, saída selecionável, Copy: [ Prompt N ], Input
 │   ├── views.py       # aba Diff (mock até ler `git diff` real)
 │   ├── settings_view.py # aba Settings: Select, Switch, Input, TextArea, Button
-│   ├── dialogs.py     # ajuda (?), novo agente com prompt (N), nome/renomear instância (a, r)
+│   ├── dialogs.py     # ajuda (?), novo agente com prompt (N), nome/renomear instância (n, r), confirmação (d)
 │   └── status_bar.py  # footer de atalhos centralizado, uma variante por breakpoint
 └── styles/
     ├── theme.py       # PALETTE/TOKENS + make_theme(accent) (fonte única das cores)
@@ -93,6 +93,8 @@ src/fnk_swarm/
   Binário desconhecido (ex.: `default_agent` customizado) também recebe pelo stdin.
 - Claude Code mantém o contexto por sessão: `--session-id <uuid>` na 1ª tarefa e
   `--resume <uuid>` nas seguintes (`Session.agent_session`). Validado com o CLI real.
+- Toda sessão (Orquestrador, `n`, `N`, `spawn`) abre com `SessionLogo` (`widgets/banner.py`) como
+  1º filho da saída, antes do "pronto" e do prompt inicial; vira `◆ FNK SWARM` em painel estreito.
 - Saída **selecionável com o mouse**: `OutputView(VerticalScroll)` com um `Static` por nota,
   tarefa e resposta (nada de `RichLog`/`Log`, que não deixam selecionar). A resposta é texto
   puro como no terminal (ANSI removido com `Text.from_ansi(...).plain`); `AgentPanel.transcript`
@@ -131,7 +133,7 @@ src/fnk_swarm/
 
 - **INSERT** (badge no acento) = o `Input` da sessão tem o foco: letras viram texto.
   **NORMAL** (badge branco) = foco na saída, na sidebar ou em nenhum lugar: atalhos de uma
-  tecla (`a`, `N`, `i`, `r`, `y`, `1`–`9`, `,`, `?`, `q`) funcionam.
+  tecla (`n`, `N`, `i`, `r`, `d`, `y`, `1`–`9`, `,`, `?`, `q`) funcionam.
 - O badge é recalculado do estado real (`AgentPanel.sync_mode`), porque blur/focus dos
   descendentes chegam em qualquer ordem.
 - `Esc` em camadas (`FnkSwarmApp.action_escape`): 1) dentro de um campo de texto, só sai
@@ -140,9 +142,9 @@ src/fnk_swarm/
 - Entrar no INSERT: `i` (de qualquer lugar), `Enter` na área de saída, ou clicar no Input.
 - Trocar de sessão (sidebar, `Alt+↑/↓`, autostart do Orquestrador) **não** entra no Input
   (`activate(..., focus_input=False)` é o padrão). Só a instância recém-criada pelo modal de
-  nome (`a`/`Ctrl+N`) já abre em INSERT, pronta para receber a tarefa.
+  nome (`n`/`Ctrl+N`) já abre em INSERT, pronta para receber a tarefa.
 - `Ctrl+N` tem `priority=True`: cria instância mesmo com o foco num campo de texto.
-- `a`/`Ctrl+N` abrem `NameScreen` com o próximo `agent-N` livre (`next_instance_name`, preenche
+- `n`/`Ctrl+N` abrem `NameScreen` com o próximo `agent-N` livre (`next_instance_name`, preenche
   buracos) já selecionado: `Enter` aceita, digitar substitui. `r` abre o mesmo modal para
   renomear a instância ativa (sidebar + cabeçalho + placeholder; `agent_session` e histórico
   ficam intactos, então a conversa do Claude continua). O Orquestrador não é renomeável.
@@ -229,7 +231,7 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 - Badges de seção: fundo acento, texto `$ink` negrito. Bordas `round` em `$primary`.
 - Empty state (`widgets/banner.py`), Rich markup com as cores de `TOKENS` e o acento atual:
   `█`, `◆` e letras em `$text` negrito; moldura/sombra (`╔ ╗ ╚ ╝ ═ ║ ◢ ◣ ◤ ◥ ╭ ╮ ╰ ╯ ─ ━`)
-  no acento. Proibido pontilhado (`░`/`▒`). Abaixo, só a instrução inicial (`'a'` e `','` no
+  no acento. Proibido pontilhado (`░`/`▒`). Abaixo, só a instrução inicial (`'n'` e `','` no
   acento); sem subtítulo e sem seletor de idioma.
 
 ```text
@@ -311,8 +313,9 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 
 ## Atalhos atuais
 
-Modo NORMAL (fora de campos de texto): `a` nova instância (modal de nome) · `N` nova instância
-com prompt · `i` entra no INSERT · `r` renomeia a instância ativa · `y` copia a última resposta ·
+Modo NORMAL (fora de campos de texto): `n` nova instância (modal de nome) · `N` nova instância
+com nome opcional + prompt (`Tab` alterna os campos) · `d` deleta o agente destacado na sidebar
+(ou o ativo) após `ConfirmScreen` (`Enter`/`y` × `Esc`/`n`; o Orquestrador não sai) · `i` entra no INSERT · `r` renomeia a instância ativa · `y` copia a última resposta ·
 `1`–`9` copia o `[ Prompt N ]` da última resposta (aba Terminal) · `,` abre Settings · `?` ajuda ·
 `q` sair. Na área de saída: `Enter` também entra no INSERT.
 

@@ -33,6 +33,7 @@ from fnk_swarm.styles.theme import make_theme, secondary_for
 from fnk_swarm.widgets import (
     AgentPanel,
     Banner,
+    ConfirmScreen,
     DiffView,
     FolderTabs,
     HelpScreen,
@@ -63,15 +64,16 @@ def layout_mode(width: int, height: int) -> str:
 # (tecla exibida, chave i18n da descrição)
 FOOTERS = {
     "wide": (
-        (("a", "footer.new_agent"), ("N", "footer.with_prompt"), ("r", "footer.rename"),
-         ("y", "footer.copy"), (",", "footer.settings")),
+        (("n", "footer.new_agent"), ("N", "footer.with_prompt"), ("r", "footer.rename"),
+         ("d", "footer.delete"), ("y", "footer.copy"), (",", "footer.settings")),
         (("Tab", "footer.switch_tab"), ("?", "footer.help"), ("q", "footer.quit")),
     ),
     "medium": (
-        (("a", "footer.agent"), ("r", "footer.rename"), ("y", "footer.copy"), (",", "footer.settings")),
+        (("n", "footer.agent"), ("r", "footer.rename"), ("d", "footer.delete"), ("y", "footer.copy"),
+         (",", "footer.settings")),
         (("Tab", "footer.tab"), ("?", "footer.help"), ("q", "footer.quit")),
     ),
-    "compact": ((("a", "footer.agent"), (",", "footer.settings"), ("^b", "footer.menu"),
+    "compact": ((("n", "footer.agent"), (",", "footer.settings"), ("^b", "footer.menu"),
                  ("q", "footer.quit")),),
 }
 
@@ -79,7 +81,7 @@ FOOTERS = {
 _GLOBAL_ACTIONS = frozenset(
     {"new_agent", "new_agent_prompt", "open_settings", "switch_view", "help", "quit",
      "toggle_sidebar", "close_session", "next_session", "prev_session", "escape", "rename",
-     "copy_reply", "copy_prompt", "insert"}
+     "copy_reply", "copy_prompt", "insert", "delete_agent"}
 )
 _ACCENT_LINES = re.compile(r"^\$(primary|secondary): #[0-9A-Fa-f]{6};", re.M)
 
@@ -95,11 +97,12 @@ class FnkSwarmApp(App[None]):
     # A descrição de cada Binding é a chave i18n mostrada na ajuda (?). Teclas de uma letra só
     # chegam aqui fora de campos de texto (modo NORMAL); Ctrl+N tem prioridade em qualquer lugar.
     BINDINGS = [
-        Binding("a", "new_agent", "help.new_agent"),
+        Binding("n", "new_agent", "help.new_agent"),
         Binding("ctrl+n", "new_agent", "help.new_agent_anywhere", priority=True),
         Binding("N", "new_agent_prompt", "help.new_agent_prompt", key_display="N"),
         Binding("i", "insert", "help.insert"),
         Binding("r", "rename", "help.rename"),
+        Binding("d", "delete_agent", "help.delete_agent"),
         Binding("y", "copy_reply", "help.copy_reply"),
         Binding("1", "copy_prompt(1)", "help.copy_prompt", key_display="1–9"),
         *(Binding(str(n), f"copy_prompt({n})", "", show=False) for n in range(2, 10)),
@@ -181,7 +184,7 @@ class FnkSwarmApp(App[None]):
         key = next((k for k in self.stylesheet.source if Path(k[0]) == MAIN_CSS), (str(MAIN_CSS), ""))
         self.stylesheet.add_source(css, read_from=key)
         self.refresh_css(animate=False)
-        for widget in self.query("Banner, FolderTabs"):
+        for widget in self.query("Banner, FolderTabs, SessionLogo"):
             widget.refresh()
 
     def relabel(self) -> None:
@@ -425,7 +428,7 @@ class FnkSwarmApp(App[None]):
     # ---------- ações ----------
 
     def action_new_agent(self) -> None:
-        """`a` / `Ctrl+N`: pede o nome (pré-preenchido com o próximo agent-N) e cria."""
+        """`n` / `Ctrl+N`: pede o nome (pré-preenchido com o próximo agent-N) e cria."""
         self.push_screen(NameScreen(self.next_instance_name()), self._create_named_instance)
 
     async def _create_named_instance(self, name: str | None) -> None:
@@ -478,14 +481,15 @@ class FnkSwarmApp(App[None]):
         panel.copy_block(index)
 
     def action_new_agent_prompt(self) -> None:
-        self.push_screen(PromptScreen(), self._start_agent_with_prompt)
+        self.push_screen(PromptScreen(self.next_instance_name()), self._start_agent_with_prompt)
 
-    async def _start_agent_with_prompt(self, prompt: str | None) -> None:
-        if not prompt:
+    async def _start_agent_with_prompt(self, result: tuple[str, str] | None) -> None:
+        if not result:
             return
+        name, prompt = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, prompt=prompt)
+        await self.add_session(SessionKind.INSTANCE, title=name, prompt=prompt)
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")
@@ -506,19 +510,39 @@ class FnkSwarmApp(App[None]):
         self._refresh_chrome()
 
     async def action_close_session(self) -> None:
-        session = self.active_session
-        if session is None:
-            return
+        if self.active_id:
+            await self.remove_session(self.active_id)
+
+    async def remove_session(self, session_id: str) -> None:
+        """Para o agente (se RUNNING), tira painel e item da sidebar e ativa a vizinha."""
         ids = list(self.sessions)
-        index = ids.index(session.id)
-        panel = self.active_panel()
-        if panel:
-            panel.cancel_run()
-            await panel.remove()
-        del self.sessions[session.id]
-        await self.sidebar.remove_session(session.id)
+        index = ids.index(session_id)
+        session = self.sessions.pop(session_id)
+        panel = self.panel_for(session)
+        panel.cancel_run()
+        await panel.remove()
+        await self.sidebar.remove_session(session_id)
+        if self.active_id != session_id:
+            self._refresh_chrome()
+            return
         remaining = list(self.sessions)
         self.activate(remaining[min(index, len(remaining) - 1)] if remaining else None)
+
+    def action_delete_agent(self) -> None:
+        """`d`: deleta a instância selecionada na sidebar (ou a ativa), após confirmação."""
+        session = self.sidebar.highlighted_session() or self.active_session
+        if session is None:
+            return
+        if session.kind is SessionKind.ORCHESTRATOR:
+            self.notify(t("notify.cannot_delete", self.language), severity="warning")
+            return
+
+        async def confirmed(ok: bool | None) -> None:
+            if ok and session.id in self.sessions:
+                await self.remove_session(session.id)
+                self.notify(t("notify.deleted", self.language, name=session.title))
+
+        self.push_screen(ConfirmScreen(t("delete.title", self.language, name=session.title)), confirmed)
 
     def _cycle_session(self, step: int) -> None:
         ids = list(self.sessions)

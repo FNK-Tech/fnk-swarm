@@ -3,7 +3,7 @@
 Blocos `█`, o losango `◆` e as letras em branco puro negrito; sombra e moldura
 (`╔ ╗ ╚ ╝ ═ ║ ◢ ◣ ◤ ◥ ╭ ╮ ╰ ╯ ─ ━`) na cor de acento atual (padrão laranja FNK).
 
-Abaixo, só a instrução inicial (teclas 'a' e ',' no acento). O idioma é escolhido na
+Abaixo, só a instrução inicial (teclas 'n' e ',' no acento). O idioma é escolhido na
 aba Settings (não há seletor nem atalho `l` no banner).
 
 Três níveis, escolhidos pelo tamanho do próprio widget (a arte nunca passa de width - 4):
@@ -46,8 +46,8 @@ WHITE_CHARS = frozenset("█◆")
 ORANGE_CHARS = frozenset("╔╗╚╝═║◢◣◤◥╭╮╰╯─━")
 
 # Teclas destacadas na instrução: placeholder do i18n -> texto exibido.
-KEY_TOKENS = {"a": "'a'", "settings": "','"}
-_PLACEHOLDER = re.compile(r"\{(a|settings)\}")
+KEY_TOKENS = {"new": "'n'", "settings": "','"}
+_PLACEHOLDER = re.compile(r"\{(new|settings)\}")
 
 # Uma célula: (caractere, classe de estilo; "" = sem estilo).
 Cell = tuple[str, str]
@@ -97,12 +97,17 @@ def build_lockup(with_badge: bool = True) -> Grid:
     return rows + art(FNK_BLOCK, width)
 
 
+# `◆ FNK SWARM`: a versão de uma linha para espaços estreitos.
+MINIMAL_HEAD: Row = [("◆", "white"), (" ", ""), *[(c, "orange") for c in "FNK"],
+                     (" ", ""), *[(c, "white") for c in "SWARM"]]
+
+
 def build_signature() -> Row:
     return art([SIGNATURE])[0]
 
 
 def message_chunks(lang: str, short: bool = False) -> list[Cell]:
-    """Instrução traduzida com as teclas ('a' e ',') como trechos destacados."""
+    """Instrução traduzida com as teclas ('n' e ',') como trechos destacados."""
     template = t("banner.short" if short else "banner.instructions", lang)
     chunks: list[Cell] = []
     pos = 0
@@ -198,8 +203,6 @@ class Banner(Widget):
         avail = max(10, width - 4)
         signature = build_signature()
         msg = wrap_cells(message_chunks(lang), min(avail, 72))
-        minimal_head: Row = [("◆", "white"), (" ", ""), *[(c, "orange") for c in "FNK"],
-                             (" ", ""), *[(c, "white") for c in "SWARM"]]
         short = wrap_cells(message_chunks(lang, short=True), avail)
         if no_agents:
             warning: list[Cell] = [("✕ " + t("banner.no_agents", lang), "orange")]
@@ -208,7 +211,7 @@ class Banner(Widget):
         return [
             ("full", [*build_lockup(True), blank, signature, blank, blank, *msg]),
             ("compact", [*build_lockup(False), blank, signature, blank, *msg]),
-            ("minimal", [minimal_head, blank, *short]),
+            ("minimal", [MINIMAL_HEAD, blank, *short]),
         ]
 
     def choose(
@@ -232,6 +235,29 @@ class Banner(Widget):
         # têm a mesma largura, então o bloco inteiro fica alinhado.
         lines = [" " * max(0, (width - row_width(row)) // 2) + to_markup(row, style_map) for row in visible]
         out = Text.from_markup("\n" * top + "\n".join(lines), end="")
+        out.no_wrap = True
+        out.overflow = "crop"
+        return out
+
+
+class SessionLogo(Widget):
+    """Logo no topo da saída de cada sessão: FNK em bloco + assinatura; `◆ FNK SWARM` se não couber."""
+
+    DEFAULT_CSS = "SessionLogo { height: auto; }"
+
+    @staticmethod
+    def rows(width: int) -> Grid:
+        full = [*build_lockup(False), build_signature()]
+        if grid_width(full) <= width:
+            return full
+        return [MINIMAL_HEAD]
+
+    def get_content_height(self, container, viewport, width: int) -> int:
+        return len(self.rows(width))
+
+    def render(self) -> Text:
+        style_map = styles(accent_of(self))
+        out = Text.from_markup("\n".join(to_markup(r, style_map) for r in self.rows(self.size.width)), end="")
         out.no_wrap = True
         out.overflow = "crop"
         return out

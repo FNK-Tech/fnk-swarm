@@ -117,6 +117,15 @@ class Sidebar(Vertical):
         for kind, name in _SECTION.items():
             self.query_one(f"#{name}-badge").set_class(kind is active_kind, "-active")
 
+    def highlighted_session(self) -> Session | None:
+        """Item destacado na lista com foco (navegação por setas), se o foco está na sidebar."""
+        focused = self.app.focused
+        if isinstance(focused, ListView) and focused in self.query(ListView):
+            item = focused.highlighted_child
+            if isinstance(item, SessionItem):
+                return item.session
+        return None
+
     def focus_session(self, session: Session | None) -> None:
         kind = session.kind if session else SessionKind.ORCHESTRATOR
         lst = self.list_for(kind)

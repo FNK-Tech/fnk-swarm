@@ -81,7 +81,7 @@ def test_t_formats_and_falls_back_to_english():
     assert t("tab.settings", None) == "Settings"
     assert t("no.such.key", "ja") == "no.such.key"
     assert t("session.info", "en", title="x") == "x  •  Agent: {agent}"  # kwarg faltando não quebra
-    assert "{a}" in t("banner.instructions", "ko")  # sem kwargs: texto cru
+    assert "{new}" in t("banner.instructions", "ko")  # sem kwargs: texto cru
 
 
 def test_cjk_labels_are_double_width():

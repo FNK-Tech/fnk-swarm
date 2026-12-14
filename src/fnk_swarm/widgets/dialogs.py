@@ -1,4 +1,4 @@
-"""Diálogos modais: ajuda de atalhos (?) e novo agente com prompt (N), traduzidos."""
+"""Diálogos modais traduzidos: ajuda (?), novo agente com prompt (N), nome (n, r), confirmação (d)."""
 
 from __future__ import annotations
 
@@ -43,28 +43,68 @@ class HelpScreen(ModalScreen[None]):
             yield Label(tr(self, "help.close"), classes="dialog-hint")
 
 
-class PromptScreen(ModalScreen[str | None]):
+class PromptScreen(ModalScreen[tuple[str, str] | None]):
+    """Novo agente com prompt (N): nome (opcional) e prompt inicial.
+
+    `Tab` alterna os campos; `Enter` no nome vai para o prompt, no prompt cria o agente.
+    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt) ou None.
+    """
+
     BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
+
+    def __init__(self, suggested: str) -> None:
+        super().__init__()
+        self.suggested = suggested
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
             yield Label(tr(self, "prompt.title"), classes="dialog-title")
+            yield Input(placeholder=tr(self, "prompt.name_placeholder", name=self.suggested),
+                        id="agent-name", max_length=64)
             yield Input(placeholder=tr(self, "prompt.placeholder"), id="initial-prompt")
             yield Label(tr(self, "prompt.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
-        self.query_one(Input).focus()
+        self.query_one("#agent-name", Input).focus()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        self.dismiss(event.value.strip() or None)
+        prompt = self.query_one("#initial-prompt", Input)
+        if event.input is not prompt:
+            prompt.focus()
+            return
+        if not prompt.value.strip():
+            return  # prompt obrigatório: Enter vazio não fecha
+        name = " ".join(self.query_one("#agent-name", Input).value.split()) or self.suggested
+        self.dismiss((name, prompt.value.strip()))
 
     def action_cancel(self) -> None:
         self.dismiss(None)
 
 
+class ConfirmScreen(ModalScreen[bool]):
+    """Confirmação simples: `Enter`/`y` confirmam, `Esc`/`n` cancelam."""
+
+    BINDINGS = [
+        Binding("enter,y", "answer(True)", "Yes", show=False),
+        Binding("escape,n", "answer(False)", "No", show=False),
+    ]
+
+    def __init__(self, title: str) -> None:
+        super().__init__()
+        self.title_text = title
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="dialog -compact"):
+            yield Label(self.title_text, classes="dialog-title")
+            yield Label(tr(self, "delete.hint"), classes="dialog-hint")
+
+    def action_answer(self, value: bool) -> None:
+        self.dismiss(value)
+
+
 class NameScreen(ModalScreen[str | None]):
-    """Modal compacto para nomear (a / Ctrl+N) ou renomear (r) uma instância.
+    """Modal compacto para nomear (n / Ctrl+N) ou renomear (r) uma instância.
 
     Vem pré-preenchido e com o texto todo selecionado: `Enter` aceita o nome sugerido,
     digitar substitui. Nome vazio volta ao sugerido; `Esc` cancela (devolve None).

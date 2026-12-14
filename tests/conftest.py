@@ -57,8 +57,8 @@ def log_text(panel) -> str:
 
 
 async def new_instance(pilot, name: str | None = None) -> None:
-    """`a` + modal de nome: Enter aceita o nome sugerido; `name` substitui (texto já selecionado)."""
-    await pilot.press("a")
+    """`n` + modal de nome: Enter aceita o nome sugerido; `name` substitui (texto já selecionado)."""
+    await pilot.press("n")
     await pilot.pause()
     if name:
         await pilot.press(*name)

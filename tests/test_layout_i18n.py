@@ -64,7 +64,7 @@ async def test_no_overflow_in_any_language(lang, size):
         panel = app.active_panel()
         assert panel is not None and panel.output.region.height >= 1, "painel do agente invisível"
 
-        await pilot.press("escape", "a", "enter")  # instância nova (modal de nome)
+        await pilot.press("escape", "n", "enter")  # instância nova (modal de nome)
         await pilot.pause()
         await pilot.press("i", *"blocks", "enter")  # resposta com [ Prompt 1 ] [ Prompt 2 ]
         await app.workers.wait_for_complete()
@@ -88,7 +88,7 @@ async def test_empty_state_and_dialogs_fit(lang, size):
         await pilot.pause()
         assert_render_fits(app.query_one(Banner), f"{lang} {size}")
         assert_inside_screen(app, f"{lang} {size} empty")
-        await pilot.press("a")  # modal de nome
+        await pilot.press("n")  # modal de nome
         await pilot.pause()
         assert_inside_screen(app, f"{lang} {size} name modal")
         await pilot.press("escape", "question_mark")
