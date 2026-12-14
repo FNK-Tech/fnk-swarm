@@ -1,0 +1,196 @@
+<div align="center">
+
+<a href="https://fnktech.com.br">
+  <img src="assets/logo.svg" alt="Logo de FNK Swarm : le sceau 2×2 de FNK Tech (F, N, K) avec un essaim d'agents dans le quadrant orange" width="160" height="160">
+</a>
+
+# FNK Swarm
+
+**Un orchestrateur. Plusieurs agents. Un terminal.**
+
+Une interface en terminal pour lancer et orchestrer des agents IA de programmation (Claude Code,
+OpenCode, Codex, Gemini, Aider) en parallèle, directement dans le dossier de votre projet.<br>
+Conçu par [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
+
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-0C0E12?logo=python&logoColor=FFD43B)
+![Linux | Windows | macOS](https://img.shields.io/badge/Linux_|_Windows_|_macOS-0C0E12?logo=gnometerminal&logoColor=FF9900)
+![9 langues](https://img.shields.io/badge/9_langues-PT_·_EN_·_ES_·_FR_·_DE_·_RU_·_中文_·_日本語_·_한국어-0C0E12)
+![Textual](https://img.shields.io/badge/Textual-TUI-0C0E12)
+![Source-Available](https://img.shields.io/badge/licence-Source--Available-C2410C)
+
+🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+</div>
+
+---
+
+## Pourquoi FNK Swarm
+
+- **Orchestrateur + instances.** Un Orchestrateur épinglé en haut de la barre latérale planifie le
+  travail. Les instances exécutent chaque tâche en parallèle, chacune avec son propre agent et sa
+  propre conversation.
+- **Deux modes d'Orchestrateur :**
+  - **Guidé (Guided) :** pour chaque tâche, il propose un nom d'instance et un prompt prêt à
+    copier. Chaque prompt devient un bouton `[ Prompt N ]` que vous copiez d'un clic ou d'une touche.
+  - **Autonome (Autonomous) :** il crée lui-même les instances avec `fnk-swarm spawn`, la seule
+    commande qu'il a le droit d'exécuter.
+- **Sans `tmux` ni PTY.** Chaque tâche lance le CLI de l'agent en mode non interactif, le prompt
+  étant envoyé par stdin. Cela fonctionne de la même façon dans Windows Terminal, iTerm2, kitty,
+  WezTerm ou n'importe quel terminal Linux. Claude Code garde le contexte entre les tâches
+  (`--session-id` / `--resume`).
+- **Interface Dark Tech adaptative.** Accent orange sur noir, avec trois points de rupture, de 44
+  colonnes jusqu'aux écrans ultra-larges. La sortie des agents se sélectionne à la souris, avec des
+  raccourcis pour copier les réponses et les prompts.
+- **9 langues.** Português, English, Español, Français, Deutsch, Русский, 中文, 日本語 et 한국어, avec
+  une mise en page correcte pour les caractères CJK à double largeur.
+- **Zéro configuration.** Au premier lancement, il détecte le CLI d'agent installé (`claude`,
+  `opencode`, `codex`) et l'utilise. Les clés d'API restent dans votre environnement ou dans le
+  `.env`, et FNK Swarm ne les écrit jamais sur le disque.
+
+## Prérequis
+
+- Au moins un CLI d'agent dans votre `PATH` :
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [OpenCode](https://opencode.ai)
+  - [Codex](https://github.com/openai/codex)
+  - Gemini CLI ou Aider
+- [uv](https://docs.astral.sh/uv/). Les installateurs ci-dessous s'en occupent, et il installe
+  Python 3.12+ automatiquement.
+- Sous Windows, utilisez [Windows Terminal](https://aka.ms/terminal). L'ancienne console affiche
+  mal les blocs et les caractères CJK.
+
+## Installation
+
+### Option 1 : Installation rapide (une seule commande)
+
+**Linux / macOS** (installe uv si besoin, puis FNK Swarm) :
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.sh | sh
+```
+
+**Windows (PowerShell)** :
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.ps1 | iex"
+```
+
+Vous avez déjà uv ou pipx ?
+
+```bash
+uv tool install git+https://github.com/FNK-Tech/fnk-swarm.git
+# ou
+pipx install git+https://github.com/FNK-Tech/fnk-swarm.git
+```
+
+Pour mettre à jour, relancez la même commande (`uv tool install --force ...` ou
+`pipx upgrade fnk-swarm`).
+
+### Option 2 : Cloner le dépôt
+
+```bash
+git clone https://github.com/FNK-Tech/fnk-swarm.git
+cd fnk-swarm
+uv tool install .              # commande globale `fnk-swarm` depuis ce clone
+# ou, pendant que vous modifiez le code :
+uv tool install --editable .   # les modifications s'appliquent sans réinstaller
+```
+
+Vérifiez l'installation depuis n'importe quel dossier :
+
+```bash
+fnk-swarm --version
+```
+
+> Si la commande est introuvable, ouvrez un nouveau terminal : l'installation de uv vient
+> peut-être de mettre à jour votre `PATH`. Vous pouvez aussi lancer `uv tool update-shell`.
+
+## Utilisation et raccourcis clavier
+
+Ouvrez un terminal **dans le projet sur lequel les agents doivent travailler** et lancez :
+
+```bash
+cd ~/projets/mon-app
+fnk-swarm
+```
+
+L'Orchestrateur et toutes les instances s'exécutent dans ce dossier. Les variables d'environnement
+sont chargées d'abord depuis `./.env`, puis depuis le `.env` global, dans le dossier de
+configuration de FNK Swarm. Ce qui est déjà exporté dans votre shell est toujours prioritaire.
+
+Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestrateur :
+
+```bash
+fnk-swarm spawn --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude]
+```
+
+Le badge de l'en-tête indique le mode du clavier :
+
+- **INSERT :** vous saisissez une tâche.
+- **NORMAL :** les raccourcis à une touche fonctionnent.
+
+| Touche | Action |
+|---|---|
+| `a` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N` |
+| `Ctrl+N` | Nouvelle instance depuis n'importe où, même pendant la saisie |
+| `N` | Nouvelle instance avec un prompt |
+| `i` / `Enter` | Commencer à saisir une tâche (INSERT) |
+| `r` | Renommer l'instance active (l'agent garde son contexte) |
+| `y` | Copier la dernière réponse complète |
+| `1`–`9` | Copier le `[ Prompt N ]` de la dernière réponse |
+| `Tab` | Changer d'onglet : Terminal → Diff → Paramètres |
+| `Esc` | Quitter le champ de texte → arrêter l'agent en cours → revenir à la barre latérale |
+| `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Session suivante / précédente |
+| `Ctrl+B` | Afficher ou masquer la barre latérale |
+| `Ctrl+W` | Fermer la session |
+| `,` | Paramètres : langue, couleur d'accent, agent par défaut, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
+| `?` | Aide |
+| `q` / `Ctrl+Q` | Quitter |
+
+La copie utilise le protocole de presse-papiers du terminal (OSC 52). Windows Terminal, iTerm2,
+kitty, WezTerm et la plupart des terminaux modernes le prennent en charge. Dans tmux, activez
+`set -g set-clipboard on`.
+
+## Où sont stockées vos données
+
+| Quoi | Linux | macOS | Windows |
+|---|---|---|---|
+| Paramètres (`config.json`, `.env` global) | `~/.config/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+| Données (file de spawn, historique) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+
+Vous pouvez changer les deux avec `FNK_SWARM_CONFIG_DIR` et `FNK_SWARM_DATA_DIR`.
+
+## Contribuer
+
+Les issues, forks et Pull Requests sont les bienvenus. Lisez [`CONTRIBUTING.md`](CONTRIBUTING.md)
+pour préparer le projet, lancer `uv run pytest` et ouvrir une PR.
+
+Les forks servent à contribuer en retour à `FNK-Tech/fnk-swarm`, pas à redistribuer. En envoyant
+une Pull Request, une issue ou un patch, vous acceptez les conditions de contribution de
+[`LICENSE`](LICENSE) (§3).
+
+## Documentation et support
+
+FNK Swarm est développé et maintenu par **[FNK Tech](https://fnktech.com.br)** : développement web,
+cloud AWS et infrastructure réseau.
+
+Un portail dédié à la documentation et au support officiel de FNK Swarm est **en construction**.
+En attendant :
+
+- utilisez les [Issues GitHub](https://github.com/FNK-Tech/fnk-swarm/issues) pour les bugs et les
+  idées ;
+- contactez FNK Tech sur [fnktech.com.br](https://fnktech.com.br).
+
+## Copyright et licence
+
+Copyright © 2026 **FNK Tech (Erick da Cruz Fanka)**. Tous droits réservés.
+
+FNK Swarm est **source-available** (code source disponible), pas open source :
+
+- **Vous pouvez** lire le code, le cloner, le forker sur GitHub, l'utiliser et le modifier pour
+  votre usage personnel ou interne.
+- **Vous pouvez** envoyer des Pull Requests au dépôt officiel.
+- **Vous ne pouvez pas** le redistribuer, le sous-licencier, le revendre, l'héberger comme service
+  commercial ni publier des versions renommées ou dérivées.
+
+Les conditions complètes sont dans [`LICENSE`](LICENSE) (en anglais).

@@ -43,8 +43,13 @@ Python >= 3.12. Plano e próximos passos ficam em `docs/plans/roadmap.md`: marqu
   e o banner mostra `banner.no_agents` (como instalar); nada é gravado, para detectar de novo.
 - CI: além do pytest, `uv build`, `uv tool install dist/*.whl` e `fnk-swarm --version` numa pasta
   vazia fora do repo, conferindo que o `main.tcss` foi no wheel (Ubuntu, Windows e macOS).
-- README em inglês (padrão FNK Tech: bloco centralizado, logo `assets/logo.svg`, badges em
-  `0C0E12`). A logo usa só `#FF9900`, `#FFFFFF` e o contorno `#080A0E`.
+- README em **português** no `README.md` (principal, também é o `readme` do pacote) e nos outros
+  8 idiomas da ferramenta em `README.<idioma>.md` (`en`, `es`, `fr`, `de`, `ru`, `zh`, `ja`, `ko`),
+  todos com a linha `🌐` de troca de idioma. Mudou um, mude os 9: o teste exige as mesmas seções,
+  blocos de código e linhas da tabela de atalhos. Padrão FNK Tech: bloco centralizado, logo
+  `assets/logo.svg`, badges em `0C0E12`. A logo é o selo FNK 2×2 (F, N, K; mesma geometria do `BrandSeal` do
+  `fnktech-site`) num cartão creme `#F5F2EB` com contorno `#080A0E`; no quadrante `#FF9900`, um
+  enxame (orquestrador + 6 nós) no lugar da nuvem. Letras desenhadas como formas, sem `<text>`.
 
 ## Arquitetura (agents-only)
 

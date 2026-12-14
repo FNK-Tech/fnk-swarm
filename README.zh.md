@@ -1,0 +1,183 @@
+<div align="center">
+
+<a href="https://fnktech.com.br">
+  <img src="assets/logo.svg" alt="FNK Swarm 标志：FNK Tech 的 2×2 印章（F、N、K），橙色格子里是一群智能体节点" width="160" height="160">
+</a>
+
+# FNK Swarm
+
+**一个编排器。多个智能体。一个终端。**
+
+在你的项目文件夹中，用一个终端界面并行运行和编排 AI 编程智能体（Claude Code、OpenCode、Codex、
+Gemini、Aider）。<br>
+由 [FNK Tech](https://fnktech.com.br) 打造 · *do on-premises até a nuvem.*
+
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-0C0E12?logo=python&logoColor=FFD43B)
+![Linux | Windows | macOS](https://img.shields.io/badge/Linux_|_Windows_|_macOS-0C0E12?logo=gnometerminal&logoColor=FF9900)
+![9 种语言](https://img.shields.io/badge/9_种语言-PT_·_EN_·_ES_·_FR_·_DE_·_RU_·_中文_·_日本語_·_한국어-0C0E12)
+![Textual](https://img.shields.io/badge/Textual-TUI-0C0E12)
+![Source-Available](https://img.shields.io/badge/许可证-Source--Available-C2410C)
+
+🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · **中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+</div>
+
+---
+
+## 为什么选择 FNK Swarm
+
+- **编排器 + 实例。** 固定在侧边栏顶部的编排器负责规划工作，各个实例并行执行任务，每个实例都有
+  自己的智能体和自己的对话。
+- **两种编排器模式：**
+  - **引导模式（Guided）：** 为每个任务建议实例名称和可直接复制的提示词。每个提示词都会变成一个
+    `[ Prompt N ]` 按钮，点一下或按一个键即可复制。
+  - **自主模式（Autonomous）：** 它通过 `fnk-swarm spawn` 自己创建实例，这也是它唯一被允许
+    运行的命令。
+- **不需要 `tmux`，也不需要 PTY。** 每个任务都以非交互模式运行智能体 CLI，提示词通过 stdin
+  传入。在 Windows Terminal、iTerm2、kitty、WezTerm 或任何 Linux 终端中表现一致。Claude Code
+  会在任务之间保留上下文（`--session-id` / `--resume`）。
+- **响应式 Dark Tech 界面。** 黑底橙色强调色，三个断点，从 44 列到超宽屏都能适配。智能体的输出
+  可以用鼠标选择，还有复制回复和提示词的快捷键。
+- **9 种语言。** Português、English、Español、Français、Deutsch、Русский、中文、日本語 和
+  한국어，CJK 双宽字符排版正确。
+- **零配置。** 首次运行时会检测已安装的智能体 CLI（`claude`、`opencode`、`codex`）并直接使用。
+  API 密钥保存在你的环境变量或 `.env` 中，FNK Swarm 从不把它们写入磁盘。
+
+## 环境要求
+
+- `PATH` 中至少有一个智能体 CLI：
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [OpenCode](https://opencode.ai)
+  - [Codex](https://github.com/openai/codex)
+  - Gemini CLI 或 Aider
+- [uv](https://docs.astral.sh/uv/)。下面的安装脚本会帮你装好，它也会自动安装 Python 3.12+。
+- 在 Windows 上请使用 [Windows Terminal](https://aka.ms/terminal)。旧版控制台无法正确显示方块
+  字符和 CJK 字符。
+
+## 安装
+
+### 方式一：快速安装（一行命令）
+
+**Linux / macOS**（需要时先安装 uv，再安装 FNK Swarm）：
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.sh | sh
+```
+
+**Windows（PowerShell）**：
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.ps1 | iex"
+```
+
+已经装好 uv 或 pipx？
+
+```bash
+uv tool install git+https://github.com/FNK-Tech/fnk-swarm.git
+# 或
+pipx install git+https://github.com/FNK-Tech/fnk-swarm.git
+```
+
+更新时运行同一条命令（`uv tool install --force ...` 或 `pipx upgrade fnk-swarm`）。
+
+### 方式二：克隆仓库
+
+```bash
+git clone https://github.com/FNK-Tech/fnk-swarm.git
+cd fnk-swarm
+uv tool install .              # 从这个克隆安装全局命令 `fnk-swarm`
+# 或者，在修改代码时：
+uv tool install --editable .   # 修改代码后无需重新安装
+```
+
+在任意文件夹中检查安装：
+
+```bash
+fnk-swarm --version
+```
+
+> 如果找不到命令，请打开一个新终端：安装 uv 时可能刚刚更新了你的 `PATH`。也可以运行
+> `uv tool update-shell`。
+
+## 使用方法与快捷键
+
+在**希望智能体工作的项目**中打开终端，然后运行：
+
+```bash
+cd ~/projects/my-app
+fnk-swarm
+```
+
+编排器和所有实例都在这个文件夹中运行。环境变量先从 `./.env` 加载，再从 FNK Swarm 配置文件夹中的
+全局 `.env` 加载。shell 中已经导出的变量始终优先。
+
+从脚本或编排器中排队创建一个实例：
+
+```bash
+fnk-swarm spawn --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude]
+```
+
+标题栏中的徽标显示键盘模式：
+
+- **INSERT：** 你正在输入任务。
+- **NORMAL：** 单键快捷键可用。
+
+| 按键 | 操作 |
+|---|---|
+| `a` | 新建实例：询问名称，并预填下一个 `agent-N` |
+| `Ctrl+N` | 在任何地方新建实例，输入时也可以 |
+| `N` | 带提示词新建实例 |
+| `i` / `Enter` | 开始输入任务（INSERT） |
+| `r` | 重命名当前实例（智能体保留上下文） |
+| `y` | 复制最后一条完整回复 |
+| `1`–`9` | 复制最后一条回复中的 `[ Prompt N ]` |
+| `Tab` | 切换标签页：Terminal → Diff → 设置 |
+| `Esc` | 离开文本框 → 停止正在运行的智能体 → 返回侧边栏 |
+| `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 下一个 / 上一个会话 |
+| `Ctrl+B` | 显示或隐藏侧边栏 |
+| `Ctrl+W` | 关闭会话 |
+| `,` | 设置：语言、强调色、默认智能体、编排器模式和提示词（`Ctrl+S` 保存） |
+| `?` | 帮助 |
+| `q` / `Ctrl+Q` | 退出 |
+
+复制功能使用终端剪贴板协议（OSC 52）。Windows Terminal、iTerm2、kitty、WezTerm 和大多数现代
+终端都支持。在 tmux 中请启用 `set -g set-clipboard on`。
+
+## 数据存放位置
+
+| 内容 | Linux | macOS | Windows |
+|---|---|---|---|
+| 设置（`config.json`、全局 `.env`） | `~/.config/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+| 数据（spawn 队列、历史记录） | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+
+两者都可以通过 `FNK_SWARM_CONFIG_DIR` 和 `FNK_SWARM_DATA_DIR` 修改。
+
+## 参与贡献
+
+欢迎提交 Issue、Fork 和 Pull Request。请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)，了解如何准备
+项目、运行 `uv run pytest` 并提交 PR。
+
+Fork 仅用于向 `FNK-Tech/fnk-swarm` 回馈贡献，不得用于再分发。提交 Pull Request、Issue 或补丁，
+即表示你同意 [`LICENSE`](LICENSE) 中的贡献条款（第 3 条）。
+
+## 文档与支持
+
+FNK Swarm 由 **[FNK Tech](https://fnktech.com.br)** 开发和维护，业务涵盖网站开发、AWS 云和网络
+基础设施。
+
+FNK Swarm 官方文档与支持门户**正在建设中**。在此之前：
+
+- 请通过 [GitHub Issues](https://github.com/FNK-Tech/fnk-swarm/issues) 报告问题和提出想法；
+- 通过 [fnktech.com.br](https://fnktech.com.br) 联系 FNK Tech。
+
+## 版权与许可
+
+Copyright © 2026 **FNK Tech (Erick da Cruz Fanka)**。保留所有权利。
+
+FNK Swarm 是 **source-available**（源码可见），不是开源软件：
+
+- **你可以** 阅读代码、克隆仓库、在 GitHub 上 Fork，并在个人或内部范围内使用和修改。
+- **你可以** 向官方仓库提交 Pull Request。
+- **你不可以** 再分发、再许可、转售、作为商业服务托管，或发布改名或衍生版本。
+
+完整条款见 [`LICENSE`](LICENSE)（英文）。

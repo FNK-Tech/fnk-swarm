@@ -1,0 +1,188 @@
+<div align="center">
+
+<a href="https://fnktech.com.br">
+  <img src="assets/logo.svg" alt="FNK Swarm 로고: FNK Tech의 2×2 인장(F, N, K)과 주황색 칸 안의 에이전트 무리" width="160" height="160">
+</a>
+
+# FNK Swarm
+
+**오케스트레이터는 하나. 에이전트는 여럿. 터미널은 하나.**
+
+AI 코딩 에이전트(Claude Code, OpenCode, Codex, Gemini, Aider)를 프로젝트 폴더에서 바로 병렬로
+실행하고 오케스트레이션하는 터미널 UI입니다.<br>
+제작: [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
+
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-0C0E12?logo=python&logoColor=FFD43B)
+![Linux | Windows | macOS](https://img.shields.io/badge/Linux_|_Windows_|_macOS-0C0E12?logo=gnometerminal&logoColor=FF9900)
+![9개 언어](https://img.shields.io/badge/9개_언어-PT_·_EN_·_ES_·_FR_·_DE_·_RU_·_中文_·_日本語_·_한국어-0C0E12)
+![Textual](https://img.shields.io/badge/Textual-TUI-0C0E12)
+![Source-Available](https://img.shields.io/badge/라이선스-Source--Available-C2410C)
+
+🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · **한국어**
+
+</div>
+
+---
+
+## FNK Swarm을 쓰는 이유
+
+- **오케스트레이터 + 인스턴스.** 사이드바 맨 위에 고정된 오케스트레이터가 작업을 계획하고,
+  인스턴스들이 각 작업을 병렬로 실행합니다. 인스턴스마다 에이전트와 대화가 따로 있습니다.
+- **두 가지 오케스트레이터 모드:**
+  - **가이드(Guided):** 작업마다 인스턴스 이름과 바로 쓸 수 있는 프롬프트를 제안합니다. 각
+    프롬프트는 `[ Prompt N ]` 버튼이 되어 클릭 한 번이나 키 하나로 복사할 수 있습니다.
+  - **자율(Autonomous):** `fnk-swarm spawn`으로 직접 인스턴스를 만듭니다. 실행이 허용된 명령은
+    이것 하나뿐입니다.
+- **`tmux`도 PTY도 필요 없음.** 각 작업은 에이전트 CLI를 비대화형 모드로 실행하고, 프롬프트는
+  stdin으로 전달합니다. Windows Terminal, iTerm2, kitty, WezTerm, 어떤 Linux 터미널에서도 똑같이
+  동작합니다. Claude Code는 작업 사이에 컨텍스트를 유지합니다(`--session-id` / `--resume`).
+- **반응형 Dark Tech UI.** 검은 바탕에 주황색 강조색, 44열부터 울트라와이드까지 세 단계
+  브레이크포인트를 지원합니다. 에이전트 출력은 마우스로 선택할 수 있고, 답변과 프롬프트를
+  복사하는 단축키도 있습니다.
+- **9개 언어.** Português, English, Español, Français, Deutsch, Русский, 中文, 日本語, 한국어를
+  지원하며, 전각 CJK 문자도 올바르게 배치합니다.
+- **설정 불필요.** 처음 실행하면 설치된 에이전트 CLI(`claude`, `opencode`, `codex`)를 감지해
+  사용합니다. API 키는 환경 변수나 `.env`에 그대로 두며, FNK Swarm은 이를 디스크에 쓰지 않습니다.
+
+## 요구 사항
+
+- `PATH`에 에이전트 CLI가 하나 이상:
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [OpenCode](https://opencode.ai)
+  - [Codex](https://github.com/openai/codex)
+  - Gemini CLI 또는 Aider
+- [uv](https://docs.astral.sh/uv/). 아래 설치 스크립트가 알아서 준비하며, Python 3.12+도 uv가
+  자동으로 설치합니다.
+- Windows에서는 [Windows Terminal](https://aka.ms/terminal)을 사용하세요. 기존 콘솔은 블록
+  문자와 CJK 문자를 제대로 표시하지 못합니다.
+
+## 설치
+
+### 방법 1: 빠른 설치(명령 한 줄)
+
+**Linux / macOS**(필요하면 uv를 설치한 뒤 FNK Swarm 설치):
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.sh | sh
+```
+
+**Windows(PowerShell)**:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.ps1 | iex"
+```
+
+이미 uv나 pipx가 있다면:
+
+```bash
+uv tool install git+https://github.com/FNK-Tech/fnk-swarm.git
+# 또는
+pipx install git+https://github.com/FNK-Tech/fnk-swarm.git
+```
+
+업데이트할 때도 같은 명령을 실행합니다(`uv tool install --force ...` 또는
+`pipx upgrade fnk-swarm`).
+
+### 방법 2: 저장소 복제
+
+```bash
+git clone https://github.com/FNK-Tech/fnk-swarm.git
+cd fnk-swarm
+uv tool install .              # 이 복제본에서 전역 명령 `fnk-swarm` 설치
+# 또는 코드를 수정하면서 쓸 때:
+uv tool install --editable .   # 다시 설치하지 않아도 변경 사항이 반영됨
+```
+
+아무 폴더에서나 설치를 확인하세요:
+
+```bash
+fnk-swarm --version
+```
+
+> 명령을 찾을 수 없다면 새 터미널을 여세요. uv를 설치하면서 `PATH`가 방금 바뀌었을 수 있습니다.
+> `uv tool update-shell`을 실행해도 됩니다.
+
+## 사용법과 키보드 단축키
+
+**에이전트가 작업할 프로젝트**에서 터미널을 열고 다음을 실행합니다:
+
+```bash
+cd ~/projects/my-app
+fnk-swarm
+```
+
+오케스트레이터와 모든 인스턴스는 이 폴더에서 실행됩니다. 환경 변수는 먼저 `./.env`에서, 그다음
+FNK Swarm 설정 폴더의 전역 `.env`에서 불러옵니다. 셸에 이미 export된 값이 항상 우선합니다.
+
+스크립트나 오케스트레이터에서 인스턴스를 대기열에 넣으려면:
+
+```bash
+fnk-swarm spawn --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude]
+```
+
+헤더의 배지가 키보드 모드를 보여 줍니다:
+
+- **INSERT:** 작업을 입력하는 중입니다.
+- **NORMAL:** 한 키 단축키가 동작합니다.
+
+| 키 | 동작 |
+|---|---|
+| `a` | 새 인스턴스: 다음 `agent-N`이 미리 채워진 이름 입력 창 |
+| `Ctrl+N` | 어디서든 새 인스턴스(입력 중에도 가능) |
+| `N` | 프롬프트와 함께 새 인스턴스 |
+| `i` / `Enter` | 작업 입력 시작(INSERT) |
+| `r` | 활성 인스턴스 이름 변경(에이전트는 컨텍스트 유지) |
+| `y` | 마지막 답변 전체 복사 |
+| `1`–`9` | 마지막 답변의 `[ Prompt N ]` 복사 |
+| `Tab` | 탭 전환: Terminal → Diff → 설정 |
+| `Esc` | 텍스트 입력란에서 나가기 → 실행 중인 에이전트 중지 → 사이드바로 돌아가기 |
+| `Ctrl+PgDn` / `Ctrl+PgUp`(`Alt+↓` / `Alt+↑`) | 다음 / 이전 세션 |
+| `Ctrl+B` | 사이드바 보이기·숨기기 |
+| `Ctrl+W` | 세션 닫기 |
+| `,` | 설정: 언어, 강조색, 기본 에이전트, 오케스트레이터 모드와 프롬프트(`Ctrl+S`로 저장) |
+| `?` | 도움말 |
+| `q` / `Ctrl+Q` | 종료 |
+
+복사는 터미널 클립보드 프로토콜(OSC 52)을 사용합니다. Windows Terminal, iTerm2, kitty, WezTerm 등
+대부분의 최신 터미널이 지원합니다. tmux에서는 `set -g set-clipboard on`을 켜세요.
+
+## 데이터 저장 위치
+
+| 항목 | Linux | macOS | Windows |
+|---|---|---|---|
+| 설정(`config.json`, 전역 `.env`) | `~/.config/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+| 데이터(spawn 대기열, 기록) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+
+둘 다 `FNK_SWARM_CONFIG_DIR`와 `FNK_SWARM_DATA_DIR`로 바꿀 수 있습니다.
+
+## 기여하기
+
+Issue, 포크, Pull Request를 환영합니다. 프로젝트 준비, `uv run pytest` 실행, PR 여는 방법은
+[`CONTRIBUTING.md`](CONTRIBUTING.md)를 참고하세요.
+
+포크는 `FNK-Tech/fnk-swarm`에 다시 기여하기 위한 것이며 재배포용이 아닙니다. Pull Request, Issue,
+패치를 보내면 [`LICENSE`](LICENSE)의 기여 조건(제3조)에 동의하는 것입니다.
+
+## 문서와 지원
+
+FNK Swarm은 **[FNK Tech](https://fnktech.com.br)**가 개발하고 유지합니다(웹 개발, AWS 클라우드,
+네트워크 인프라).
+
+FNK Swarm 전용 공식 문서·지원 포털은 **준비 중**입니다. 그전까지는:
+
+- 버그와 아이디어는 [GitHub Issues](https://github.com/FNK-Tech/fnk-swarm/issues)에 남겨 주세요;
+- FNK Tech에는 [fnktech.com.br](https://fnktech.com.br)에서 연락하세요.
+
+## 저작권과 라이선스
+
+Copyright © 2026 **FNK Tech (Erick da Cruz Fanka)**. All Rights Reserved.
+
+FNK Swarm은 **source-available**(소스 공개)이며 오픈 소스가 아닙니다:
+
+- 코드를 읽고, 복제하고, GitHub에서 포크하고, 개인 또는 내부 용도로 사용하고 수정할 **수
+  있습니다**.
+- 공식 저장소에 Pull Request를 보낼 **수 있습니다**.
+- 재배포, 재라이선스, 재판매, 상업 서비스로 호스팅, 이름을 바꾼 버전이나 파생 버전 공개는 **할 수
+  없습니다**.
+
+전체 조건은 [`LICENSE`](LICENSE)(영문)에 있습니다.

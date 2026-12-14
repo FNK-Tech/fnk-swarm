@@ -1,35 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title desc">
   <title id="title">FNK Swarm</title>
-  <desc id="desc">Orange hexagonal orchestrator node with a white diamond, linked to six white satellite nodes in a hexagonal ring.</desc>
-  <defs>
-    <polygon id="sat" points="0,-17 14.72,-8.5 14.72,8.5 0,17 -14.72,8.5 -14.72,-8.5"/>
-  </defs>
-  <g stroke-linecap="round" stroke-linejoin="round">
-    <!-- anel externo: contorno escuro + fio laranja (lê no tema claro e no escuro) -->
-    <polygon points="128,40 204.21,84 204.21,172 128,216 51.79,172 51.79,84" fill="none" stroke="#080A0E" stroke-width="9"/>
-    <polygon points="128,40 204.21,84 204.21,172 128,216 51.79,172 51.79,84" fill="none" stroke="#FF9900" stroke-width="3" stroke-dasharray="2 9"/>
-    <!-- raios: orquestrador -> instâncias -->
-    <g stroke="#080A0E" stroke-width="11">
-      <path d="M128 128L128 40M128 128L204.21 84M128 128L204.21 172M128 128L128 216M128 128L51.79 172M128 128L51.79 84"/>
-    </g>
-    <g stroke="#FF9900" stroke-width="5">
-      <path d="M128 128L128 40M128 128L204.21 84M128 128L204.21 172M128 128L128 216M128 128L51.79 172M128 128L51.79 84"/>
-    </g>
-    <!-- instâncias -->
-    <g fill="#FFFFFF" stroke="#080A0E" stroke-width="5">
-      <use xlink:href="#sat" href="#sat" x="128" y="40"/>
-      <use xlink:href="#sat" href="#sat" x="204.21" y="84"/>
-      <use xlink:href="#sat" href="#sat" x="204.21" y="172"/>
-      <use xlink:href="#sat" href="#sat" x="128" y="216"/>
-      <use xlink:href="#sat" href="#sat" x="51.79" y="172"/>
-      <use xlink:href="#sat" href="#sat" x="51.79" y="84"/>
-    </g>
-    <g fill="#FF9900">
-      <circle cx="128" cy="40" r="4"/><circle cx="204.21" cy="84" r="4"/><circle cx="204.21" cy="172" r="4"/>
-      <circle cx="128" cy="216" r="4"/><circle cx="51.79" cy="172" r="4"/><circle cx="51.79" cy="84" r="4"/>
-    </g>
-    <!-- orquestrador -->
-    <polygon points="128,90 160.91,109 160.91,147 128,166 95.09,147 95.09,109" fill="#FF9900" stroke="#080A0E" stroke-width="7"/>
-    <polygon points="128,108 148,128 128,148 108,128" fill="#FFFFFF" stroke="#080A0E" stroke-width="4"/>
+  <desc id="desc">The FNK Tech 2x2 seal (F, N, K) on a cream card; the orange quadrant holds a swarm: a central orchestrator node linked to six agent nodes.</desc>
+  <!-- cartão creme com contorno escuro: lê no tema claro e no escuro do GitHub -->
+  <rect x="6" y="6" width="244" height="244" rx="30" fill="#F5F2EB" stroke="#080A0E" stroke-width="5"/>
+  <!-- selo FNK 2x2 (geometria do BrandSeal: lado 80, vão 8, contorno 4) -->
+  <g fill="none" stroke="#080A0E" stroke-width="4">
+    <rect x="46" y="46" width="76" height="76"/>
+    <rect x="134" y="46" width="76" height="76"/>
+    <rect x="46" y="134" width="76" height="76"/>
   </g>
+  <g fill="#080A0E">
+    <!-- F -->
+    <rect x="70" y="64" width="8" height="40"/>
+    <rect x="70" y="64" width="28" height="8"/>
+    <rect x="70" y="80" width="23" height="8"/>
+    <!-- N -->
+    <rect x="158" y="64" width="8" height="40"/>
+    <rect x="180" y="64" width="8" height="40"/>
+    <polygon points="158,64 167,64 188,104 179,104"/>
+    <!-- K -->
+    <rect x="70" y="152" width="8" height="40"/>
+    <polygon points="76,170 89,152 99,152 81,177"/>
+    <polygon points="81,169 99,192 89,192 76,176"/>
+  </g>
+  <!-- quadrante laranja: o enxame (orquestrador + 6 agentes) no lugar da nuvem -->
+  <rect x="132" y="132" width="80" height="80" fill="#FF9900"/>
+  <g stroke="#080A0E" stroke-width="3.5" stroke-linecap="round">
+    <path d="M172 172L172 148M172 172L192.78 160M172 172L192.78 184M172 172L172 196M172 172L151.22 184M172 172L151.22 160"/>
+    <polygon points="172,148 192.78,160 192.78,184 172,196 151.22,184 151.22,160" fill="none" stroke-width="2.5" stroke-dasharray="1 5"/>
+  </g>
+  <g fill="#F5F2EB" stroke="#080A0E" stroke-width="3">
+    <circle cx="172" cy="148" r="5"/><circle cx="192.78" cy="160" r="5"/><circle cx="192.78" cy="184" r="5"/>
+    <circle cx="172" cy="196" r="5"/><circle cx="151.22" cy="184" r="5"/><circle cx="151.22" cy="160" r="5"/>
+  </g>
+  <polygon points="172,161 181.53,166.5 181.53,177.5 172,183 162.47,177.5 162.47,166.5" fill="#080A0E"/>
 </svg>

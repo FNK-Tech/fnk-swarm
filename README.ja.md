@@ -1,0 +1,193 @@
+<div align="center">
+
+<a href="https://fnktech.com.br">
+  <img src="assets/logo.svg" alt="FNK Swarm のロゴ：FNK Tech の 2×2 シール（F、N、K）と、オレンジの区画にあるエージェントの群れ" width="160" height="160">
+</a>
+
+# FNK Swarm
+
+**オーケストレーターはひとつ。エージェントはたくさん。ターミナルはひとつ。**
+
+AI コーディングエージェント（Claude Code、OpenCode、Codex、Gemini、Aider）を、プロジェクトの
+フォルダーでそのまま並列に実行・オーケストレーションするターミナル UI です。<br>
+開発：[FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
+
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-0C0E12?logo=python&logoColor=FFD43B)
+![Linux | Windows | macOS](https://img.shields.io/badge/Linux_|_Windows_|_macOS-0C0E12?logo=gnometerminal&logoColor=FF9900)
+![9 言語](https://img.shields.io/badge/9_言語-PT_·_EN_·_ES_·_FR_·_DE_·_RU_·_中文_·_日本語_·_한국어-0C0E12)
+![Textual](https://img.shields.io/badge/Textual-TUI-0C0E12)
+![Source-Available](https://img.shields.io/badge/ライセンス-Source--Available-C2410C)
+
+🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · **日本語** · [한국어](README.ko.md)
+
+</div>
+
+---
+
+## FNK Swarm の特長
+
+- **オーケストレーター + インスタンス。** サイドバーの一番上に固定されたオーケストレーターが作業を
+  計画し、各インスタンスがタスクを並列に実行します。インスタンスごとにエージェントと会話が独立
+  しています。
+- **2 つのオーケストレーターモード：**
+  - **ガイド（Guided）：** タスクごとにインスタンス名と、そのまま使えるプロンプトを提案します。
+    各プロンプトは `[ Prompt N ]` ボタンになり、クリックかキーひとつでコピーできます。
+  - **自律（Autonomous）：** `fnk-swarm spawn` で自らインスタンスを作成します。実行を許可されて
+    いるのはこのコマンドだけです。
+- **`tmux` も PTY も不要。** 各タスクはエージェント CLI を非対話モードで実行し、プロンプトは
+  stdin で渡します。Windows Terminal、iTerm2、kitty、WezTerm、どの Linux ターミナルでも同じように
+  動きます。Claude Code はタスク間でコンテキストを保持します（`--session-id` / `--resume`）。
+- **レスポンシブな Dark Tech UI。** 黒地にオレンジのアクセント。44 桁からウルトラワイドまで、
+  3 つのブレークポイントで切り替わります。エージェントの出力はマウスで選択でき、返信や
+  プロンプトをコピーするショートカットもあります。
+- **9 言語。** Português、English、Español、Français、Deutsch、Русский、中文、日本語、한국어 に
+  対応し、全角の CJK 文字も正しくレイアウトします。
+- **設定不要。** 初回起動時にインストール済みのエージェント CLI（`claude`、`opencode`、`codex`）を
+  検出して使います。API キーは環境変数か `.env` に置いたままで、FNK Swarm がディスクに書き込む
+  ことはありません。
+
+## 必要なもの
+
+- `PATH` 上にエージェント CLI が少なくとも 1 つ：
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [OpenCode](https://opencode.ai)
+  - [Codex](https://github.com/openai/codex)
+  - Gemini CLI または Aider
+- [uv](https://docs.astral.sh/uv/)。下のインストーラーが用意してくれます。Python 3.12+ も uv が
+  自動でインストールします。
+- Windows では [Windows Terminal](https://aka.ms/terminal) を使ってください。古いコンソールでは
+  ブロック文字や CJK 文字が正しく表示されません。
+
+## インストール
+
+### 方法 1：クイックインストール（コマンド 1 行）
+
+**Linux / macOS**（必要なら uv を入れてから FNK Swarm をインストール）：
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.sh | sh
+```
+
+**Windows（PowerShell）**：
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/FNK-Tech/fnk-swarm/main/scripts/install.ps1 | iex"
+```
+
+uv か pipx がすでにある場合：
+
+```bash
+uv tool install git+https://github.com/FNK-Tech/fnk-swarm.git
+# または
+pipx install git+https://github.com/FNK-Tech/fnk-swarm.git
+```
+
+更新するときも同じコマンドを実行します（`uv tool install --force ...` または
+`pipx upgrade fnk-swarm`）。
+
+### 方法 2：リポジトリをクローン
+
+```bash
+git clone https://github.com/FNK-Tech/fnk-swarm.git
+cd fnk-swarm
+uv tool install .              # このクローンからグローバルコマンド `fnk-swarm` をインストール
+# または、コードを編集しながら使うなら：
+uv tool install --editable .   # 再インストールなしで変更が反映される
+```
+
+どのフォルダーからでもインストールを確認できます：
+
+```bash
+fnk-swarm --version
+```
+
+> コマンドが見つからない場合は、新しいターミナルを開いてください。uv のインストールで `PATH` が
+> 更新されたばかりの可能性があります。`uv tool update-shell` を実行する方法もあります。
+
+## 使い方とキーボードショートカット
+
+**エージェントに作業させたいプロジェクト**でターミナルを開き、次を実行します：
+
+```bash
+cd ~/projects/my-app
+fnk-swarm
+```
+
+オーケストレーターとすべてのインスタンスはこのフォルダーで動きます。環境変数はまず `./.env` から、
+次に FNK Swarm の設定フォルダーにあるグローバルな `.env` から読み込みます。シェルですでに
+エクスポートされている値が常に優先されます。
+
+スクリプトやオーケストレーターからインスタンスをキューに入れるには：
+
+```bash
+fnk-swarm spawn --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude]
+```
+
+ヘッダーのバッジにキーボードモードが表示されます：
+
+- **INSERT：** タスクを入力中です。
+- **NORMAL：** 1 キーのショートカットが使えます。
+
+| キー | 動作 |
+|---|---|
+| `a` | 新しいインスタンス：次の `agent-N` が入力済みの名前入力を表示 |
+| `Ctrl+N` | どこからでも新しいインスタンス（入力中でも可） |
+| `N` | プロンプト付きで新しいインスタンス |
+| `i` / `Enter` | タスクの入力を始める（INSERT） |
+| `r` | アクティブなインスタンスの名前を変更（エージェントはコンテキストを保持） |
+| `y` | 最後の返信をまるごとコピー |
+| `1`–`9` | 最後の返信の `[ Prompt N ]` をコピー |
+| `Tab` | タブを切り替え：Terminal → Diff → 設定 |
+| `Esc` | テキスト欄から出る → 実行中のエージェントを停止 → サイドバーに戻る |
+| `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 次 / 前のセッション |
+| `Ctrl+B` | サイドバーの表示・非表示 |
+| `Ctrl+W` | セッションを閉じる |
+| `,` | 設定：言語、アクセントカラー、既定のエージェント、オーケストレーターのモードとプロンプト（`Ctrl+S` で保存） |
+| `?` | ヘルプ |
+| `q` / `Ctrl+Q` | 終了 |
+
+コピーにはターミナルのクリップボードプロトコル（OSC 52）を使います。Windows Terminal、iTerm2、
+kitty、WezTerm など、ほとんどのモダンなターミナルが対応しています。tmux では
+`set -g set-clipboard on` を有効にしてください。
+
+## データの保存場所
+
+| 内容 | Linux | macOS | Windows |
+|---|---|---|---|
+| 設定（`config.json`、グローバル `.env`） | `~/.config/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+| データ（spawn キュー、履歴） | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
+
+どちらも `FNK_SWARM_CONFIG_DIR` と `FNK_SWARM_DATA_DIR` で変更できます。
+
+## コントリビュート
+
+Issue、フォーク、Pull Request を歓迎します。プロジェクトの準備、`uv run pytest` の実行、PR の
+作り方は [`CONTRIBUTING.md`](CONTRIBUTING.md) を読んでください。
+
+フォークは `FNK-Tech/fnk-swarm` に貢献を戻すためのもので、再配布のためのものではありません。
+Pull Request、Issue、パッチを送ると、[`LICENSE`](LICENSE) の貢献条件（第 3 条）に同意したことに
+なります。
+
+## ドキュメントとサポート
+
+FNK Swarm は **[FNK Tech](https://fnktech.com.br)** が開発・保守しています（Web 開発、AWS
+クラウド、ネットワークインフラ）。
+
+FNK Swarm 専用の公式ドキュメント・サポートポータルは**準備中**です。それまでは：
+
+- バグやアイデアは [GitHub Issues](https://github.com/FNK-Tech/fnk-swarm/issues) へ；
+- FNK Tech への連絡は [fnktech.com.br](https://fnktech.com.br) から。
+
+## 著作権とライセンス
+
+Copyright © 2026 **FNK Tech (Erick da Cruz Fanka)**. All Rights Reserved.
+
+FNK Swarm は **source-available**（ソースコード公開）であり、オープンソースではありません：
+
+- コードを読む、クローンする、GitHub でフォークする、個人または社内の用途で使い改変することが
+  **できます**。
+- 公式リポジトリに Pull Request を送ることが**できます**。
+- 再配布、サブライセンス、再販売、商用サービスとしての提供、名前を変えた版や派生版の公開は
+  **できません**。
+
+全文は [`LICENSE`](LICENSE)（英語）にあります。

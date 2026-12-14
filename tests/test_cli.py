@@ -76,6 +76,27 @@ def test_package_metadata_matches_and_ships_css():
     assert "License :: Other/Proprietary License" in project["project"]["classifiers"]
     wheel = project["tool"]["hatch"]["build"]["targets"]["wheel"]
     assert "src/fnk_swarm/styles/*.tcss" in wheel["include"]
-    for name in ("LICENSE", "CONTRIBUTING.md", "README.md", "assets/logo.svg",
+    for name in ("LICENSE", "CONTRIBUTING.md", "assets/logo.svg",
                  "scripts/install.sh", "scripts/install.ps1"):
         assert (root / name).is_file(), name
+
+
+def test_readme_in_all_nine_languages_with_switcher():
+    """README.md (pt, principal) + README.<idioma>.md para os outros 8 idiomas da ferramenta."""
+    import re
+    from pathlib import Path
+
+    from fnk_swarm.core.i18n import LANGUAGES
+
+    root = Path(__file__).resolve().parents[1]
+    files = {lang: root / ("README.md" if lang == "pt" else f"README.{lang}.md") for lang in LANGUAGES}
+    shapes = set()
+    for lang, path in files.items():
+        text = path.read_text(encoding="utf-8")
+        switcher = next(line for line in text.splitlines() if line.startswith("🌐 "))
+        links = re.findall(r"\]\((README[^)]*\.md)\)", switcher)
+        assert sorted([*links, path.name]) == sorted(p.name for p in files.values()), lang
+        assert "assets/logo.svg" in text and "LICENSE" in text and "CONTRIBUTING.md" in text
+        # mesmas seções, blocos de código e linhas da tabela de atalhos em todas as traduções
+        shapes.add((text.count("\n## "), text.count("```"), text.count("\n| `")))
+    assert len(shapes) == 1, shapes

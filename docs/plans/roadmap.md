@@ -47,7 +47,7 @@
 - [x] `LICENSE` proprietário com cláusula de contribuição + `CONTRIBUTING.md`
 - [x] hatchling com `styles/*.tcss` no wheel; `--version`/`--help`; `.env` do cwd + global
 - [x] Zero-config (detecta claude/opencode/codex) e aviso no banner sem agentes
-- [x] `scripts/install.sh` e `scripts/install.ps1`; logo `assets/logo.svg`; README em inglês
+- [x] `scripts/install.sh` e `scripts/install.ps1`; logo `assets/logo.svg` (selo FNK); README em pt + 8 idiomas
 - [x] CI: `uv build` + `uv tool install` do wheel + `fnk-swarm --version` fora do repo
 - [ ] Tornar o repositório público (os instaladores e o `uv tool install git+https` dependem disso)
 
