@@ -16,8 +16,9 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher, Input, TextArea
+from textual.worker import Worker, WorkerState
 
-from fnk_swarm.core import spawn, update
+from fnk_swarm.core import spawn, update, worktree as git_worktree
 from fnk_swarm import __version__
 from fnk_swarm.core.agents import (
     KNOWN_AGENTS,
@@ -29,7 +30,7 @@ from fnk_swarm.core.agents import (
 )
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
 from fnk_swarm.core.i18n import t
-from fnk_swarm.core.models import Session, SessionKind
+from fnk_swarm.core.models import Session, SessionKind, SessionStatus
 from fnk_swarm.styles import MAIN_CSS
 from fnk_swarm.styles.theme import make_theme, secondary_for
 from fnk_swarm.widgets import (
@@ -333,10 +334,19 @@ class FnkSwarmApp(App[None]):
         prompt: str | None = None,
         activate: bool = True,
         focus_input: bool = False,
+        worktree: bool = True,
     ) -> Session:
+        """Cria a sessão e a mostra na hora.
+
+        `worktree` (só instâncias): trabalha num git worktree próprio, em vez da pasta atual. O git
+        roda em segundo plano; até terminar, a sessão fica ocupada e `prompt` espera.
+        """
         agent = agent or self.config.default_agent
         title = title or self.next_instance_name()
         session = Session(title=title, agent=agent, kind=kind)
+        prepare = self.cwd is not None and kind is SessionKind.INSTANCE
+        if prepare:
+            session.status = SessionStatus.RUNNING  # `send` recusa tarefas até a pasta existir
         self.sessions[session.id] = session
         orchestrator = kind is SessionKind.ORCHESTRATOR
         autonomous = orchestrator and self.config.orchestrator_mode == "autonomous"
@@ -348,9 +358,63 @@ class FnkSwarmApp(App[None]):
         await self.sidebar.add_session(session)
         if activate or self.active_id is None:
             self.activate(session.id, focus_input=focus_input)
-        if prompt:
+        if prepare:
+            self.run_worker(self._prepare_workspace(session, panel, worktree, prompt), group="worktree")
+        elif prompt:
             await panel.send(prompt)
         return session
+
+    async def _prepare_workspace(self, session: Session, panel: AgentPanel, worktree: bool,
+                                 prompt: str | None) -> None:
+        """Define a pasta da instância (worktree, ou a atual se não der), mostra-a e envia `prompt`."""
+        assert self.cwd is not None
+        failure = ""
+        tree = None
+        if worktree:
+            panel._note(t("worktree.preparing", self.language))
+            try:
+                tree = await asyncio.to_thread(
+                    git_worktree.create, self.cwd, self.settings.data_dir, session.title)
+            except (git_worktree.WorktreeError, OSError) as exc:
+                if isinstance(exc, git_worktree.WorktreeError):
+                    reason = exc.detail or t(f"worktree.{exc.reason}", self.language)
+                else:
+                    reason = str(exc)
+                failure = t("worktree.fallback", self.language, name=session.title, reason=reason)
+        branch = tree.branch if tree else await asyncio.to_thread(git_worktree.current_branch, self.cwd)
+        session.worktree = tree
+        if session.id not in self.sessions:  # fechada enquanto o git rodava
+            await self._discard_worktree(session, [])
+            return
+        if failure:
+            panel._error(failure)
+            self.notify(failure, severity="warning", markup=False)
+        if tree:
+            panel.cwd = tree.cwd
+        panel._note(t("worktree.folder", self.language, path=panel.cwd))
+        if branch:
+            panel._note(t("worktree.branch", self.language, branch=branch))
+        session.status = SessionStatus.IDLE
+        self.sidebar.update_session(session)
+        if prompt:
+            await panel.send(prompt)
+
+    async def _discard_worktree(self, session: Session, runs: Sequence[Worker]) -> None:
+        """Depois que o agente parou, apaga o worktree sem trabalho; o que ficar é avisado."""
+        tree = session.worktree
+        if tree is None:
+            return
+        while not all(run.is_finished for run in runs):  # o worker só termina com o processo morto
+            await asyncio.sleep(0.05)
+        if any(run.state is WorkerState.ERROR for run in runs):
+            result = git_worktree.Removal(False, False)  # sem garantia de que o processo parou
+        else:
+            result = await asyncio.to_thread(git_worktree.remove, tree)
+        if result.path_removed and result.branch_removed:
+            return
+        key = "worktree.branch_kept" if result.path_removed else "worktree.kept"
+        self.notify(t(key, self.language, name=session.title, path=tree.path, branch=tree.branch),
+                    timeout=15, markup=False)
 
     async def start_orchestrator(self) -> Session:
         """Cria (ou reaproveita) a sessão Orchestrator no topo, parada: nada roda até o usuário pedir."""
@@ -468,13 +532,14 @@ class FnkSwarmApp(App[None]):
             self._create_named_instance,
         )
 
-    async def _create_named_instance(self, result: tuple[str, str] | None) -> None:
+    async def _create_named_instance(self, result: tuple[str, str, bool] | None) -> None:
         if not result:
             return
-        name, agent = result
+        name, agent, worktree = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, focus_input=True)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, focus_input=True,
+                               worktree=worktree)
 
     def action_insert(self) -> None:
         """`i`: entra no modo INSERT no Input da sessão ativa."""
@@ -524,13 +589,14 @@ class FnkSwarmApp(App[None]):
             self._start_agent_with_prompt,
         )
 
-    async def _start_agent_with_prompt(self, result: tuple[str, str, str] | None) -> None:
+    async def _start_agent_with_prompt(self, result: tuple[str, str, str, bool] | None) -> None:
         if not result:
             return
-        name, prompt, agent = result
+        name, prompt, agent, worktree = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, prompt=prompt)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, prompt=prompt,
+                               worktree=worktree)
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")
@@ -555,12 +621,18 @@ class FnkSwarmApp(App[None]):
             await self.remove_session(self.active_id)
 
     async def remove_session(self, session_id: str) -> None:
-        """Para o agente (se RUNNING), tira painel e item da sidebar e ativa a vizinha."""
+        """Para o agente (se RUNNING), tira painel e item da sidebar e ativa a vizinha.
+
+        O worktree da instância é tratado em segundo plano (`_discard_worktree`).
+        """
         ids = list(self.sessions)
         index = ids.index(session_id)
         session = self.sessions.pop(session_id)
         panel = self.panel_for(session)
+        runs = [w for w in self.workers if w.node is panel and w.group == "run"]
         panel.cancel_run()
+        if session.worktree is not None:
+            self.run_worker(self._discard_worktree(session, runs), group="worktree")
         await panel.remove()
         await self.sidebar.remove_session(session_id)
         if self.active_id != session_id:

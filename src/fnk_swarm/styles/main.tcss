@@ -616,6 +616,12 @@ HelpScreen, PromptScreen, NameScreen {
     margin-top: 1;
 }
 
+/* Uma linha por opção, coladas; na altura mínima (44x16) o respiro some para tudo caber. */
+.dialog .agent-row.-next,
+.dialog.-short .agent-row {
+    margin-top: 0;
+}
+
 .dialog .agent-label {
     width: auto;
     max-width: 60%;

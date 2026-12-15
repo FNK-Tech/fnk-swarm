@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from uuid import uuid4
 
+from fnk_swarm.core.worktree import Worktree
+
 
 class SessionKind(StrEnum):
     ORCHESTRATOR = "orchestrator"  # fixado no topo da sidebar
@@ -45,6 +47,8 @@ class Session:
     # UUID da conversa no próprio agente (ex.: `claude --session-id`), para continuar o contexto.
     agent_session: str = field(default_factory=lambda: str(uuid4()))
     runs: int = 0  # quantas tarefas já foram enviadas ao agente
+    # Pasta e branch próprias da instância; None = trabalha na pasta atual do app.
+    worktree: Worktree | None = None
 
     @property
     def is_busy(self) -> bool:

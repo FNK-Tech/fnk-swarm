@@ -21,9 +21,10 @@ SHORT_HEIGHT = 20  # abaixo disso o diálogo perde o respiro vertical para caber
 
 
 class AgentDialog(ModalScreen):
-    """Base dos modais que criam instância: seletor de agente de uma linha, já no padrão.
+    """Base dos modais que criam instância: seletores de uma linha, já no padrão, para o agente e
+    para onde ele trabalha (worktree próprio ou pasta atual).
 
-    `agents` são pares (rótulo, nome do CLI). `Tab` chega ao seletor, `Enter`/setas abrem a
+    `agents` são pares (rótulo, nome do CLI). `Tab` chega aos seletores, `Enter`/setas abrem a
     lista e escolher devolve o foco ao campo `return_focus`, onde `Enter` confirma.
     """
 
@@ -34,11 +35,16 @@ class AgentDialog(ModalScreen):
         super().__init__()
         self.agents = list(agents)
         self.agent = agent
+        self.worktree = True
 
     def agent_row(self) -> ComposeResult:
         with Horizontal(classes="agent-row"):
             yield Label(tr(self, "dialog.agent"), classes="agent-label")
             yield Select(self.agents, value=self.agent, allow_blank=False, compact=True, id="agent-select")
+        with Horizontal(classes="agent-row -next"):
+            yield Label(tr(self, "dialog.workspace"), classes="agent-label")
+            yield Select([(tr(self, "dialog.worktree"), True), (tr(self, "dialog.current_folder"), False)],
+                         value=True, allow_blank=False, compact=True, id="workspace-select")
 
     def on_resize(self, event: events.Resize) -> None:
         self.query_one(".dialog").set_class(event.size.height < SHORT_HEIGHT, "-short")
@@ -49,6 +55,14 @@ class AgentDialog(ModalScreen):
         if event.value == self.agent:
             return  # aviso do valor inicial, na montagem
         self.agent = str(event.value)
+        self.query_one(self.return_focus, Input).focus()
+
+    @on(Select.Changed, "#workspace-select")
+    def _workspace_chosen(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.value == self.worktree:
+            return
+        self.worktree = bool(event.value)
         self.query_one(self.return_focus, Input).focus()
 
     def action_cancel(self) -> None:
@@ -84,7 +98,7 @@ class PromptScreen(AgentDialog):
     """Novo agente com prompt (N): nome (opcional), prompt inicial e agente.
 
     `Tab` alterna os campos; `Enter` no nome vai para o prompt, no prompt cria o agente.
-    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt, agente) ou None.
+    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt, agente, worktree) ou None.
     """
 
     return_focus = "#initial-prompt"
@@ -114,7 +128,7 @@ class PromptScreen(AgentDialog):
         if not prompt.value.strip():
             return  # prompt obrigatório: Enter vazio não fecha
         name = " ".join(self.query_one("#agent-name", Input).value.split()) or self.suggested
-        self.dismiss((name, prompt.value.strip(), self.agent))
+        self.dismiss((name, prompt.value.strip(), self.agent, self.worktree))
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -142,8 +156,8 @@ class NameScreen(AgentDialog):
     """Modal compacto para nomear (n / Ctrl+N) ou renomear (r) uma instância.
 
     Vem pré-preenchido e com o texto todo selecionado: `Enter` aceita o nome sugerido,
-    digitar substitui. Nome vazio volta ao sugerido. Devolve (nome, agente) ou None (`Esc`).
-    Sem `agents` é o modo renomear: não mostra o seletor.
+    digitar substitui. Nome vazio volta ao sugerido. Devolve (nome, agente, worktree) ou None
+    (`Esc`). Sem `agents` é o modo renomear: não mostra os seletores.
     """
 
     return_focus = "#instance-name"
@@ -167,4 +181,4 @@ class NameScreen(AgentDialog):
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        self.dismiss((" ".join(event.value.split()) or self.value, self.agent))
+        self.dismiss((" ".join(event.value.split()) or self.value, self.agent, self.worktree))

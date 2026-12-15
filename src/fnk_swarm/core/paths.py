@@ -70,6 +70,11 @@ def spawn_queue_dir(data_dir: Path) -> Path:
     return data_dir / "spawn-queue"
 
 
+def worktrees_dir(data_dir: Path) -> Path:
+    """Git worktrees das instâncias (`<repo>-<hash>/<slug>`)."""
+    return data_dir / "worktrees"
+
+
 def db_path(data_dir: Path) -> Path:
     return data_dir / DB_NAME
 
