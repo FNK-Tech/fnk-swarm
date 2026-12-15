@@ -1,5 +1,5 @@
 """Aba Settings: idioma, preset de cor, agente padrão, economia de tokens por agente, Orquestrador (início automático,
-modo e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
+modo, envio automático e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
 
 Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
 e o acento na hora. Enquanto edita, trocar idioma/modo atualiza o texto do prompt só se ele
@@ -39,6 +39,7 @@ FIELD_LABELS = {
     "lbl-updates": "settings.check_updates",
     "lbl-saver": "settings.token_saver",
     "lbl-mode": "settings.mode",
+    "lbl-autosend": "settings.guided_auto_send",
     "lbl-prompt": "settings.prompt",
     "settings-hint": "settings.hint",
 }
@@ -98,6 +99,9 @@ class SettingsView(VerticalScroll):
                 yield self._saver_labels[name]
         yield Label(id="lbl-mode", classes="field-label")
         yield Select(self._mode_options(), value=c.orchestrator_mode, allow_blank=False, id="set-mode")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.guided_auto_send, id="set-autosend")
+            yield Label(id="lbl-autosend", classes="switch-label")
         yield Label(id="lbl-prompt", classes="field-label")
         yield TextArea(c.orchestrator_prompt, id="set-prompt", soft_wrap=True, tab_behavior="focus")
         with Horizontal(classes="settings-buttons"):
@@ -162,6 +166,7 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-updates", Switch).value = config.check_updates
         for name, switch in self.saver_switches.items():
             switch.value = name in config.token_saver_agents
+        self.query_one("#set-autosend", Switch).value = config.guided_auto_send
         self.query_one("#set-prompt", TextArea).text = config.orchestrator_prompt
         self.relabel()
 
@@ -209,6 +214,7 @@ class SettingsView(VerticalScroll):
             "check_updates": self.query_one("#set-updates", Switch).value,
             "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
+            "guided_auto_send": self.query_one("#set-autosend", Switch).value,
             "orchestrator_prompt": self.prompt_area.text,
         })
 
