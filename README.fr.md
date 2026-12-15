@@ -146,7 +146,7 @@ Le badge de l'en-tête indique le mode du clavier :
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Session suivante / précédente |
 | `Ctrl+B` | Afficher ou masquer la barre latérale |
 | `Ctrl+W` | Fermer la session |
-| `,` | Paramètres : langue, couleur d'accent, agent par défaut, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
+| `,` | Paramètres : langue, couleur d'accent, agent par défaut, économie de tokens par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
 | `?` | Aide |
 | `q` / `Ctrl+Q` | Quitter |
 

@@ -167,6 +167,7 @@ class AgentPanel(Vertical):
         env: dict[str, str] | None = None,
         autonomous: bool = False,
         rule: Callable[[], str] | None = None,
+        saver: Callable[[str], str] | None = None,
     ) -> None:
         super().__init__(id=f"panel-{session.id}")
         self.session = session
@@ -175,7 +176,9 @@ class AgentPanel(Vertical):
         self.env = env
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
         self.rule = rule  # só o Orquestrador: devolve a regra da config atual
-        self._rule_sent: tuple[str, str] | None = None  # (conversa, regra) que o agente já recebeu
+        self.saver = saver  # agente -> regra de economia da config atual ("" = desligada)
+        # (conversa, regra) que o agente já recebeu, uma entrada por tipo de regra.
+        self._rules_sent: dict[str, tuple[str, str]] = {}
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
         self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
         self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
@@ -317,21 +320,24 @@ class AgentPanel(Vertical):
         self.workers.cancel_group(self, "run")
         return True
 
-    def _pending_rule(self) -> str | None:
-        """Regra a enviar nesta tarefa; None se não há ou se a conversa atual já a recebeu."""
-        if self.rule is None:
-            return None
-        rule = self.rule()
+    def _pending_rules(self) -> dict[str, str]:
+        """Regras a enviar nesta tarefa: sem as vazias e as que a conversa atual já recebeu."""
+        rules = {
+            "rule": self.rule() if self.rule else "",
+            "saver": self.saver(self.spec.name) if self.saver else "",
+        }
         keeps_context = bool(self.spec.next_run_args)
-        return None if keeps_context and self._rule_sent == (self.session.agent_session, rule) else rule
+        conversation = self.session.agent_session
+        return {kind: text for kind, text in rules.items()
+                if text and not (keeps_context and self._rules_sent.get(kind) == (conversation, text))}
 
     @work(exclusive=True, group="run")
     async def _run(self, prompt: str) -> None:
         session = self.session
         first_run = session.runs == 0
         session.runs += 1
-        rule = self._pending_rule()
-        message = with_rule(rule, prompt) if rule else prompt
+        rules = self._pending_rules()
+        message = with_rule(rules.get("rule", ""), prompt, rules.get("saver", ""))
         self._set_status(SessionStatus.RUNNING)
         reply = Message(Role.AGENT, "")
         session.messages.append(reply)
@@ -365,8 +371,8 @@ class AgentPanel(Vertical):
                 self.transcript[slot] = body.plain
             code = await proc.wait()
             if code == 0:
-                if rule:  # com falha ou cancelamento, a próxima tarefa leva a regra de novo
-                    self._rule_sent = (session.agent_session, rule)
+                # Com falha ou cancelamento, a próxima tarefa leva as regras de novo.
+                self._rules_sent.update({kind: (session.agent_session, text) for kind, text in rules.items()})
                 self._note(tr(self, "terminal.exit_ok", agent=session.agent), TOKENS["text"])
             else:
                 final = SessionStatus.ERROR

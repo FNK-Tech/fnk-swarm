@@ -64,6 +64,10 @@
 - [x] Stdin sempre fechado (Aider não trava pedindo confirmação)
 - [ ] Impedir de fato o Orquestrador de editar arquivos (hoje é só a regra em texto)
 
+## Fase 0.9.3: economia de tokens (concluída)
+- [x] Regra curta de economia enviada com o prompt, por agente (Settings, `token_saver_agents`), nos 9 idiomas
+- [ ] Medir se a regra reduz tokens em cada CLI (nada foi medido)
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [x] Escolher o agente por instância na UI (seletor nos modais `n`/`N`; o padrão das Settings também troca o do Orquestrador)

@@ -320,6 +320,10 @@ class FnkSwarmApp(App[None]):
             env["FNK_SWARM_DATA_DIR"] = str(self.settings.data_dir)
         return env
 
+    def token_saver_rule(self, agent: str) -> str:
+        """Regra de economia, no idioma atual, se `agent` está marcado nas Settings; senão, vazio."""
+        return t("token_saver.rule", self.language) if agent in self.config.token_saver_agents else ""
+
     async def add_session(
         self,
         kind: SessionKind = SessionKind.INSTANCE,
@@ -338,7 +342,8 @@ class FnkSwarmApp(App[None]):
         autonomous = orchestrator and self.config.orchestrator_mode == "autonomous"
         panel = AgentPanel(session, spec_for(agent, self.agent_specs), cwd=self.cwd, env=self.agent_env(),
                            autonomous=autonomous,
-                           rule=(lambda: self.config.orchestrator_prompt) if orchestrator else None)
+                           rule=(lambda: self.config.orchestrator_prompt) if orchestrator else None,
+                           saver=self.token_saver_rule)
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
         await self.sidebar.add_session(session)
         if activate or self.active_id is None:

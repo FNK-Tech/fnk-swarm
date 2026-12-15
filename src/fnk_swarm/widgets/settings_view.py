@@ -1,4 +1,4 @@
-"""Aba Settings: idioma, preset de cor, agente padrão, Orquestrador (início automático,
+"""Aba Settings: idioma, preset de cor, agente padrão, economia de tokens por agente, Orquestrador (início automático,
 modo e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
 
 Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import replace
 
+from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -36,6 +37,7 @@ FIELD_LABELS = {
     "lbl-agent": "settings.default_agent",
     "lbl-autostart": "settings.auto_start",
     "lbl-updates": "settings.check_updates",
+    "lbl-saver": "settings.token_saver",
     "lbl-mode": "settings.mode",
     "lbl-prompt": "settings.prompt",
     "settings-hint": "settings.hint",
@@ -62,6 +64,10 @@ class SettingsView(VerticalScroll):
         self.config = config
         self.agents = list(dict.fromkeys(agents))
         self.available = set(available)
+        # Um Switch por agente. Inclui binários só da config; sem id: o nome pode ser um caminho.
+        names = dict.fromkeys([*self.agents, config.default_agent, *config.token_saver_agents])
+        self.saver_switches = {n: Switch(n in config.token_saver_agents) for n in names}
+        self._saver_labels = {n: Label(classes="switch-label") for n in names}
         # Par (idioma, modo) cujo padrão está/estava no TextArea, para a sincronização.
         self._prompt_lang = config.language
         self._prompt_mode = config.orchestrator_mode
@@ -85,6 +91,11 @@ class SettingsView(VerticalScroll):
         with Horizontal(classes="switch-row"):
             yield Switch(c.check_updates, id="set-updates")
             yield Label(id="lbl-updates", classes="switch-label")
+        yield Label(id="lbl-saver", classes="field-label")
+        for name, switch in self.saver_switches.items():
+            with Horizontal(classes="switch-row -saver"):
+                yield switch
+                yield self._saver_labels[name]
         yield Label(id="lbl-mode", classes="field-label")
         yield Select(self._mode_options(), value=c.orchestrator_mode, allow_blank=False, id="set-mode")
         yield Label(id="lbl-prompt", classes="field-label")
@@ -107,13 +118,17 @@ class SettingsView(VerticalScroll):
 
     def _agent_options(self, current: str) -> list[tuple[str, str]]:
         names = list(dict.fromkeys([*self.agents, current]))
-        missing = tr(self, "settings.not_found")
-        return [(name if name in self.available else f"{name} ({missing})", name) for name in names]
+        return [(self._agent_label(name), name) for name in names]
+
+    def _agent_label(self, name: str) -> str:
+        return name if name in self.available else f"{name} ({tr(self, 'settings.not_found')})"
 
     def relabel(self) -> None:
         self.query_one("#settings-title", Label).update(tr(self, "settings.title"))
         for widget_id, key in FIELD_LABELS.items():
             self.query_one(f"#{widget_id}", Label).update(tr(self, key))
+        for name, label in self._saver_labels.items():
+            label.update(Text(self._agent_label(name)))
         self.query_one("#btn-restore", Button).label = tr(self, "settings.restore")
         self.query_one("#btn-save", Button).label = tr(self, "settings.save")
         for select_id, options in (
@@ -145,6 +160,8 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-accent", Input).value = config.custom_accent
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
         self.query_one("#set-updates", Switch).value = config.check_updates
+        for name, switch in self.saver_switches.items():
+            switch.value = name in config.token_saver_agents
         self.query_one("#set-prompt", TextArea).text = config.orchestrator_prompt
         self.relabel()
 
@@ -190,6 +207,7 @@ class SettingsView(VerticalScroll):
             "default_agent": self.query_one("#set-agent", Select).value,
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
             "check_updates": self.query_one("#set-updates", Switch).value,
+            "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
             "orchestrator_prompt": self.prompt_area.text,
         })

@@ -68,7 +68,7 @@ src/fnk_swarm/
 ├── core/              # SEM imports de Textual: testável e reaproveitável
 │   ├── i18n.py        # 9 idiomas, t(key, lang, **kw), prompts padrão do Orquestrador
 │   ├── legacy_prompts.py # padrões antigos do prompt do Orquestrador (só para migrar config.json)
-│   ├── prompts.py     # with_rule (regra + pedido); extract_code_blocks: blocos ```...``` -> [ Prompt N ]
+│   ├── prompts.py     # with_rule (regras + pedido); extract_code_blocks: blocos ```...``` -> [ Prompt N ]
 │   ├── config.py      # Settings (ambiente/.env) + AppConfig (config.json) + presets de cor
 │   ├── paths.py       # platformdirs: dados/config/config.json/db/logs/spawn-queue + trava do repo
 │   ├── models.py      # Session (ORCHESTRATOR|INSTANCE, agente, agent_session), Message, status
@@ -130,6 +130,14 @@ src/fnk_swarm/
   vez por conversa, de novo se a regra ou o agente mudar ou se a tarefa que a levou falhou/foi parada;
   os demais, em toda tarefa. `session.messages`, o transcript e a linha `$ comando` mostram só o texto
   do usuário. Instâncias nunca a recebem. É só texto: nenhuma flag impede o agente de editar arquivos.
+- **Economia de tokens** (`token_saver_agents`, vazio = desligada): a regra `token_saver.rule` do i18n, no
+  idioma da UI, vai em `<token_saving_rules>` para o Orquestrador e as instâncias cujo agente está
+  marcado (`FnkSwarmApp.token_saver_rule`, lida no envio). Segue a mesma entrega da regra do
+  Orquestrador, e cada uma é controlada à parte (`AgentPanel._pending_rules`); nada é gravado nas pastas
+  dos CLIs. Sem regra a enviar, a mensagem é o texto do usuário, sem tags. Limites: desligar no meio de
+  uma conversa do Claude não apaga a regra já enviada (vale em sessão nova); com a regra junto, a mensagem
+  não começa pelo texto do usuário, então um `/comando` do CLI pode não ser reconhecido. É só um pedido
+  em texto, e a economia não foi medida: não prometa números.
 - No modo `guided` a regra padrão pede, para cada tarefa, o nome recomendado da instância e o prompt
   exato sozinho num bloco ```text (vira `[ Prompt N ]`). No modo `autonomous` o Claude recebe `--allowedTools "Bash(fnk-swarm spawn:*)"` (só esse comando liberado).
 - `fnk-swarm spawn --name X --prompt Y [--agent Z]` grava um JSON em
@@ -212,6 +220,7 @@ src/fnk_swarm/
 | `default_agent` | nome do CLI (`claude`, `opencode`, … ou outro binário no PATH) | `"claude"` |
 | `auto_start_orchestrator` | bool (abre a sessão do Orquestrador, parada, ao iniciar) | `true` |
 | `check_updates` | bool (aviso `↑` no rodapé quando o repo tem commit novo) | `true` |
+| `token_saver_agents` | lista de nomes de agentes que recebem a regra de economia; inválida → `[]` | `[]` (desligado) |
 | `orchestrator_mode` | `guided` \| `autonomous` | `"guided"` |
 | `orchestrator_prompt` | regra enviada junto com o pedido do usuário; texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
 

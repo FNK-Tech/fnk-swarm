@@ -144,7 +144,7 @@ O badge no cabeçalho mostra o modo do teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Próxima / sessão anterior |
 | `Ctrl+B` | Mostrar ou esconder a sidebar |
 | `Ctrl+W` | Fechar a sessão |
-| `,` | Configurações: idioma, cor de acento, agente padrão, modo e prompt do Orquestrador (`Ctrl+S` salva) |
+| `,` | Configurações: idioma, cor de acento, agente padrão, economia de tokens por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
 | `?` | Ajuda |
 | `q` / `Ctrl+Q` | Sair |
 

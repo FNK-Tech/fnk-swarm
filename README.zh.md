@@ -139,7 +139,7 @@ fnk-swarm spawn --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 下一个 / 上一个会话 |
 | `Ctrl+B` | 显示或隐藏侧边栏 |
 | `Ctrl+W` | 关闭会话 |
-| `,` | 设置：语言、强调色、默认智能体、编排器模式和提示词（`Ctrl+S` 保存） |
+| `,` | 设置：语言、强调色、默认智能体、按智能体节省 token、编排器模式和提示词（`Ctrl+S` 保存） |
 | `?` | 帮助 |
 | `q` / `Ctrl+Q` | 退出 |
 

@@ -127,6 +127,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "not found",
         "settings.auto_start": "Open the Orchestrator session on startup (idle)",
         "settings.check_updates": "Check for updates at startup",
+        "settings.token_saver": "Token saving: agents that receive the rule",
         "footer.update": "update",
         "notify.update_available": "Update available: quit and run fnk-swarm update.",
         "settings.mode": "Orchestrator mode",
@@ -150,6 +151,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "deliver the ready-made prompts so they can create each instance."
         ),
         "orchestrator.guided_format": "For every task, write a line with the recommended instance name (for example: Instance: auth-api) and then put the exact prompt alone inside its own ```text code block, with no explanations or comments inside the block.",
+        "token_saver.rule": "Save tokens: answer directly, with no introduction or repetition; read only the files you need and do not paste whole files. Never sacrifice correctness, and never omit errors, risks or anything left unverified. If the request asks for detail, give it.",
         "orchestrator.autonomous": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -251,6 +253,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "não encontrado",
         "settings.auto_start": "Abrir a sessão do Orquestrador ao iniciar (parada)",
         "settings.check_updates": "Verificar atualizações ao abrir",
+        "settings.token_saver": "Economia de tokens: IAs que recebem a regra",
         "footer.update": "atualizar",
         "notify.update_available": "Atualização disponível: saia e rode fnk-swarm update.",
         "settings.mode": "Modo do Orquestrador",
@@ -274,6 +277,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "entregue os prompts prontos para ele criar cada instância."
         ),
         "orchestrator.guided_format": "Para cada tarefa, escreva uma linha com o nome recomendado da instância (por exemplo: Instância: auth-api) e coloque o prompt exato, sozinho, dentro de um bloco de código ```text próprio, sem explicações ou comentários dentro do bloco.",
+        "token_saver.rule": "Economize tokens: responda direto, sem introdução nem repetição; leia só os arquivos necessários e não cole arquivos inteiros. Nunca sacrifique a correção nem omita erros, riscos ou o que ficou sem verificar. Se o pedido exigir detalhes, dê os detalhes.",
         "orchestrator.autonomous": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -375,6 +379,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "no encontrado",
         "settings.auto_start": "Abrir la sesión del Orquestador al iniciar (en espera)",
         "settings.check_updates": "Buscar actualizaciones al abrir",
+        "settings.token_saver": "Ahorro de tokens: IA que reciben la regla",
         "footer.update": "actualizar",
         "notify.update_available": "Actualización disponible: sal y ejecuta fnk-swarm update.",
         "settings.mode": "Modo del Orquestador",
@@ -398,6 +403,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "entrega los prompts listos para que él cree cada instancia."
         ),
         "orchestrator.guided_format": "Para cada tarea, escribe una línea con el nombre recomendado de la instancia (por ejemplo: Instancia: auth-api) y luego coloca el prompt exacto, solo, dentro de su propio bloque de código ```text, sin explicaciones ni comentarios dentro del bloque.",
+        "token_saver.rule": "Ahorra tokens: responde directamente, sin introducción ni repeticiones; lee solo los archivos necesarios y no pegues archivos enteros. Nunca sacrifiques la corrección ni omitas errores, riesgos o lo que quedó sin verificar. Si la petición exige detalles, dalos.",
         "orchestrator.autonomous": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -499,6 +505,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "introuvable",
         "settings.auto_start": "Ouvrir la session de l'Orchestrateur au démarrage (en attente)",
         "settings.check_updates": "Vérifier les mises à jour au démarrage",
+        "settings.token_saver": "Économie de tokens : IA qui reçoivent la règle",
         "footer.update": "mise à jour",
         "notify.update_available": "Mise à jour disponible : quittez et lancez fnk-swarm update.",
         "settings.mode": "Mode de l'Orchestrateur",
@@ -522,6 +529,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "fournis les prompts prêts à l'emploi pour qu'il crée chaque instance."
         ),
         "orchestrator.guided_format": "Pour chaque tâche, écris une ligne avec le nom d'instance recommandé (par exemple : Instance : auth-api), puis place le prompt exact, seul, dans son propre bloc de code ```text, sans explication ni commentaire à l'intérieur du bloc.",
+        "token_saver.rule": "Économise les tokens : réponds directement, sans introduction ni répétition ; lis uniquement les fichiers nécessaires et ne colle pas de fichiers entiers. Ne sacrifie jamais l'exactitude et n'omets jamais les erreurs, les risques ou ce qui n'a pas été vérifié. Si la demande exige des détails, donne-les.",
         "orchestrator.autonomous": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -623,6 +631,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "nicht gefunden",
         "settings.auto_start": "Orchestrator-Sitzung beim Start öffnen (wartend)",
         "settings.check_updates": "Beim Start nach Updates suchen",
+        "settings.token_saver": "Token sparen: KIs, die die Regel erhalten",
         "footer.update": "Update",
         "notify.update_available": "Update verfügbar: beenden und fnk-swarm update ausführen.",
         "settings.mode": "Orchestrator-Modus",
@@ -646,6 +655,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "liefere die fertigen Prompts, damit er jede Instanz erstellen kann."
         ),
         "orchestrator.guided_format": "Schreibe für jede Aufgabe eine Zeile mit dem empfohlenen Instanznamen (zum Beispiel: Instanz: auth-api) und setze danach den exakten Prompt allein in einen eigenen ```text-Codeblock, ohne Erklärungen oder Kommentare innerhalb des Blocks.",
+        "token_saver.rule": "Spare Tokens: Antworte direkt, ohne Einleitung und ohne Wiederholungen; lies nur die nötigen Dateien und füge keine ganzen Dateien ein. Opfere nie die Korrektheit und verschweige nie Fehler, Risiken oder Ungeprüftes. Wenn die Anfrage Details verlangt, liefere sie.",
         "orchestrator.autonomous": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -747,6 +757,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "не найден",
         "settings.auto_start": "Открывать сессию оркестратора при запуске (в ожидании)",
         "settings.check_updates": "Проверять обновления при запуске",
+        "settings.token_saver": "Экономия токенов: ИИ, получающие правило",
         "footer.update": "обновить",
         "notify.update_available": "Доступно обновление: выйдите и выполните fnk-swarm update.",
         "settings.mode": "Режим оркестратора",
@@ -770,6 +781,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "выдай готовые промпты, чтобы он создал каждый экземпляр."
         ),
         "orchestrator.guided_format": "Для каждой задачи напиши строку с рекомендуемым именем экземпляра (например: Экземпляр: auth-api), а затем помести точный промпт отдельно в собственный блок кода ```text, без пояснений и комментариев внутри блока.",
+        "token_saver.rule": "Экономь токены: отвечай сразу по делу, без вступлений и повторов; читай только нужные файлы и не вставляй файлы целиком. Никогда не жертвуй правильностью и не умалчивай об ошибках, рисках и о том, что осталось непроверенным. Если запрос требует подробностей, дай их.",
         "orchestrator.autonomous": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -871,6 +883,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "未找到",
         "settings.auto_start": "启动时打开编排器会话（待命）",
         "settings.check_updates": "启动时检查更新",
+        "settings.token_saver": "节省 token：接收规则的 AI",
         "footer.update": "可更新",
         "notify.update_available": "有可用更新：请退出并运行 fnk-swarm update。",
         "settings.mode": "编排器模式",
@@ -892,6 +905,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "当用户说明需求后，只阅读必要的内容，把工作拆分为任务，并提供现成的提示词，供用户创建各个实例。"
         ),
         "orchestrator.guided_format": "对于每个任务，先写一行推荐的实例名称（例如：实例：auth-api），然后把确切的提示词单独放进一个独立的 ```text 代码块中，代码块内不要包含任何解释或注释。",
+        "token_saver.rule": "节省 token：直接回答，不要开场白，也不要重复；只读取必要的文件，不要粘贴整个文件。绝不牺牲正确性，也绝不隐瞒错误、风险或未经验证的内容。如果请求需要细节，就提供细节。",
         "orchestrator.autonomous": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -991,6 +1005,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "見つかりません",
         "settings.auto_start": "起動時にオーケストレーターのセッションを開く（待機）",
         "settings.check_updates": "起動時に更新を確認",
+        "settings.token_saver": "トークン節約：ルールを受け取る AI",
         "footer.update": "更新あり",
         "notify.update_available": "更新があります：終了して fnk-swarm update を実行してください。",
         "settings.mode": "オーケストレーターのモード",
@@ -1014,6 +1029,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "ユーザーが各インスタンスを作成できるように、すぐ使えるプロンプトを提示してください。"
         ),
         "orchestrator.guided_format": "各タスクについて、推奨インスタンス名を 1 行で書き（例：インスタンス：auth-api）、その後に正確なプロンプトだけを独立した ```text コードブロックに入れてください。ブロック内には説明やコメントを含めないでください。",
+        "token_saver.rule": "トークンを節約してください。前置きや繰り返しなしで直接答え、必要なファイルだけを読み、ファイル全体を貼り付けないでください。正確さを決して犠牲にせず、エラー、リスク、未検証の点を決して省かないでください。依頼が詳細を求める場合は、詳細に答えてください。",
         "orchestrator.autonomous": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1115,6 +1131,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "찾을 수 없음",
         "settings.auto_start": "시작할 때 오케스트레이터 세션 열기(대기)",
         "settings.check_updates": "시작할 때 업데이트 확인",
+        "settings.token_saver": "토큰 절약: 규칙을 받는 AI",
         "footer.update": "업데이트",
         "notify.update_available": "업데이트가 있습니다: 종료 후 fnk-swarm update를 실행하세요.",
         "settings.mode": "오케스트레이터 모드",
@@ -1138,6 +1155,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "사용자가 각 인스턴스를 만들 수 있도록 바로 쓸 수 있는 프롬프트를 전달하세요."
         ),
         "orchestrator.guided_format": "각 작업마다 추천 인스턴스 이름을 한 줄로 쓰고(예: 인스턴스: auth-api), 그다음 정확한 프롬프트만 별도의 ```text 코드 블록에 넣으세요. 블록 안에는 설명이나 주석을 넣지 마세요.",
+        "token_saver.rule": "토큰을 절약하세요. 서론이나 반복 없이 바로 답하고, 필요한 파일만 읽고, 파일 전체를 붙여넣지 마세요. 정확성을 절대 희생하지 말고 오류, 위험, 검증하지 않은 내용을 절대 빠뜨리지 마세요. 요청에 자세한 설명이 필요하면 자세히 답하세요.",
         "orchestrator.autonomous": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "

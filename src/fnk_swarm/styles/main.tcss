@@ -428,6 +428,10 @@ SettingsView .switch-row {
     margin-top: 1;
 }
 
+SettingsView .switch-row.-saver {
+    margin-top: 0;
+}
+
 SettingsView Switch {
     background: $surface;
     border: tall $text-muted 35%;

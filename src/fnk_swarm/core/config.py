@@ -62,6 +62,13 @@ def is_hex_color(value: object) -> bool:
     return isinstance(value, str) and bool(_HEX.match(value))
 
 
+def _agent_names(value: object) -> tuple[str, ...]:
+    """Nomes sem repetição, na ordem; qualquer valor inválido -> () (padrão do campo)."""
+    if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) and v.strip() for v in value):
+        return ()
+    return tuple(dict.fromkeys(v.strip() for v in value))
+
+
 # ---------------------------------------------------------------- ambiente
 
 
@@ -108,6 +115,7 @@ class AppConfig:
     default_agent: str = DEFAULT_AGENT
     auto_start_orchestrator: bool = True
     check_updates: bool = True
+    token_saver_agents: tuple[str, ...] = ()  # agentes que recebem a regra de economia; vazio = desligado
     orchestrator_mode: OrchestratorMode = "guided"
     orchestrator_prompt: str = field(default="")
 
@@ -144,7 +152,7 @@ class AppConfig:
         return AppConfig.from_dict(data)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {**asdict(self), "token_saver_agents": list(self.token_saver_agents)}  # como no JSON
 
     @classmethod
     def from_dict(cls, raw: object) -> AppConfig:
@@ -167,6 +175,7 @@ class AppConfig:
             default_agent=agent.strip() if isinstance(agent, str) and agent.strip() else d.default_agent,
             auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
             check_updates=updates if isinstance(updates, bool) else d.check_updates,
+            token_saver_agents=_agent_names(raw.get("token_saver_agents")),
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
             orchestrator_prompt=prompt if isinstance(prompt, str) else "",
         )

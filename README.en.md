@@ -143,7 +143,7 @@ The bottom badge shows the keyboard mode:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Next / previous session |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+W` | Close the session |
-| `,` | Settings: language, accent color, default agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
+| `,` | Settings: language, accent color, default agent, token saving per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
 | `?` | Help |
 | `q` / `Ctrl+Q` | Quit |
 

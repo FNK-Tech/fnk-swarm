@@ -147,7 +147,7 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Nächste / vorherige Sitzung |
 | `Ctrl+B` | Seitenleiste ein- oder ausblenden |
 | `Ctrl+W` | Sitzung schließen |
-| `,` | Einstellungen: Sprache, Akzentfarbe, Standardagent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
+| `,` | Einstellungen: Sprache, Akzentfarbe, Standardagent, Token-Sparen je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
 | `?` | Hilfe |
 | `q` / `Ctrl+Q` | Beenden |
 

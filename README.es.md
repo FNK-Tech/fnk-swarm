@@ -144,7 +144,7 @@ La insignia del encabezado muestra el modo del teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Sesión siguiente / anterior |
 | `Ctrl+B` | Mostrar u ocultar la barra lateral |
 | `Ctrl+W` | Cerrar la sesión |
-| `,` | Ajustes: idioma, color de acento, agente por defecto, modo y prompt del Orquestador (`Ctrl+S` guarda) |
+| `,` | Ajustes: idioma, color de acento, agente por defecto, ahorro de tokens por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
 | `?` | Ayuda |
 | `q` / `Ctrl+Q` | Salir |
 
