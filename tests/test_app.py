@@ -157,7 +157,7 @@ async def test_ctrl_n_creates_instance_even_inside_input():
         await pilot.press(*"second", "enter")
         await pilot.pause()
         assert [s.title for s in app.sessions.values()] == ["first", "second"]
-        assert panel.prompt_input.value == "half typed"  # o texto do outro Input não se perde
+        assert panel.prompt_input.text == "half typed"  # o texto do outro Input não se perde
 
 
 async def test_r_renames_instance_keeping_agent_session():
@@ -180,7 +180,7 @@ async def test_r_renames_instance_keeping_agent_session():
         assert str(app.query_one(f"#item-{session.id} .session-title").render()) == "1 · auth-api"
         panel = app.active_panel()
         assert str(panel.query_one("#session-info").render()) == "auth-api  •  Agent: fake"
-        assert "auth-api" in panel.prompt_input.placeholder
+        assert "auth-api" in str(panel.prompt_input.placeholder)
         # A conversa continua: a próxima tarefa usa --resume com o mesmo agent_session.
         assert session.runs == 1
 
@@ -240,7 +240,7 @@ async def test_typing_shortcut_letters_inside_input_types_them():
         await pilot.press("a", "r", "y", "q", "comma", "1", "i", "l")
         await pilot.pause()
         assert len(app.sessions) == 1
-        assert app.focused.value == "aryq,1il"
+        assert app.focused.text == "aryq,1il"
         assert app.view == "terminal" and not isinstance(app.screen, NameScreen)
 
 

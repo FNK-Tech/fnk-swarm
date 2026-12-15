@@ -350,8 +350,13 @@ AgentPanel #activity {
     background: $background;
 }
 
+/* Campo de várias linhas: cresce com o texto até um terço da tela e depois rola por dentro. */
 AgentPanel #prompt {
+    height: auto;
+    max-height: 35vh;
     margin: 0 1;
+    padding: 0 1;
+    scrollbar-size-vertical: 1;
     background: $surface;
     color: $white;
     border: tall $text-muted 35%;
@@ -361,12 +366,13 @@ AgentPanel #prompt:focus {
     border: tall $primary;
 }
 
-AgentPanel #prompt > .input--cursor {
+AgentPanel #prompt > .text-area--cursor,
+AgentPanel #prompt > .text-area--selection {
     background: $primary;
     color: $ink;
 }
 
-AgentPanel #prompt > .input--placeholder {
+AgentPanel #prompt > .text-area--placeholder {
     color: $text-muted;
 }
 
@@ -622,6 +628,26 @@ HelpScreen, PromptScreen, NameScreen {
     color: $ink;
 }
 
+/* O teto de altura vem de PromptScreen.on_resize, que conta as outras linhas do diálogo. */
+.dialog PromptArea {
+    height: auto;
+    padding: 0 1;
+    scrollbar-size-vertical: 1;
+    background: $background;
+    border: tall $primary;
+    color: $white;
+}
+
+.dialog PromptArea > .text-area--cursor,
+.dialog PromptArea > .text-area--selection {
+    background: $primary;
+    color: $ink;
+}
+
+.dialog PromptArea > .text-area--placeholder {
+    color: $text-muted;
+}
+
 .dialog > Label {
     max-width: 100%;
     text-wrap: nowrap;
@@ -630,6 +656,14 @@ HelpScreen, PromptScreen, NameScreen {
 
 .dialog.-short {
     padding: 0 2;
+}
+
+PromptScreen .dialog.-short > .dialog-title {
+    margin-bottom: 0;
+}
+
+PromptScreen .dialog.-short > .dialog-hint {
+    margin-top: 0;
 }
 
 .dialog .agent-row {

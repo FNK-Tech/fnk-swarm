@@ -4,8 +4,8 @@
   nota/tarefa/resposta. A resposta é texto puro como no terminal (ANSI removido).
 - Blocos ```...``` de cada resposta viram a barra `Copy:  [ Prompt 1 ]  [ Prompt 2 ]`;
   clicar (ou `1`..`9` no modo NORMAL) copia o texto limpo do bloco.
-- Foco: Input focado = INSERT; saída/sidebar focadas = NORMAL. `i`/`Enter` na saída entram no
-  INSERT; `Esc` no Input volta para a saída (NORMAL) sem parar o agente.
+- Foco: campo focado = INSERT; saída/sidebar focadas = NORMAL. `i`/`Enter` na saída entram no
+  INSERT; `Esc` no campo volta para a saída (NORMAL) sem parar o agente.
 
 Cada tarefa roda o CLI em modo não interativo (`AgentSpec.argv`); o prompt vai pelo stdin
 quando o CLI aceita. Com `AgentSpec.live_args` (Claude Code) um só processo atende todas as
@@ -28,7 +28,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message as TextualMessage
 from textual.widget import Widget
-from textual.widgets import Input, Label, Static
+from textual.widgets import Label, Static
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
 from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
@@ -45,9 +45,12 @@ from fnk_swarm.core.stream import (
 from fnk_swarm.styles.theme import TOKENS, secondary_for
 from fnk_swarm.widgets._tr import accent_of, tr
 from fnk_swarm.widgets.banner import SessionLogo
+from fnk_swarm.widgets.prompt_area import PromptArea
 from fnk_swarm.widgets.steps import ActivityLine, StepLine
 
 MAX_COPY_KEYS = 9
+MAX_ERROR = 300
+TASK_CHUNK = 200  # linhas por `Static`
 
 
 def display_command(argv: Sequence[str], limit: int = 120) -> str:
@@ -265,7 +268,7 @@ class AgentPanel(Vertical):
         with OutputView(id="output"):
             yield SessionLogo()  # primeiro filho: antes do "pronto" e do prompt inicial
         yield ActivityLine()
-        yield Input(id="prompt")
+        yield PromptArea(id="prompt")
 
     def on_mount(self) -> None:
         self._ticker = self.set_interval(1, self._tick, pause=True)
@@ -281,7 +284,7 @@ class AgentPanel(Vertical):
 
     def relabel(self) -> None:
         self.header.relabel()
-        self.query_one("#prompt", Input).placeholder = tr(self, "terminal.placeholder", name=self.session.title)
+        self.prompt_input.set_placeholder(tr(self, "terminal.placeholder", name=self.session.title))
         for bar in self.query(CopyBar):
             bar.relabel()
         self.activity.refresh()
@@ -299,8 +302,8 @@ class AgentPanel(Vertical):
         return self.query_one("#output", OutputView)
 
     @property
-    def prompt_input(self) -> Input:
-        return self.query_one("#prompt", Input)
+    def prompt_input(self) -> PromptArea:
+        return self.query_one("#prompt", PromptArea)
 
     def plain_text(self) -> str:
         return "\n".join(self.transcript)
@@ -340,6 +343,18 @@ class AgentPanel(Vertical):
 
     def _note(self, text: str, style: str = TOKENS["text-muted"]) -> None:
         self._mount(Static(Text(text, style=style), classes="note"), text)
+
+    def _show_task(self, text: str) -> None:
+        """A tarefa inteira, em pedaços: o Textual só desenha os que estão à vista."""
+        self.transcript.append(f"❯ {text}")
+        lines = text.split("\n")
+        for start in range(0, len(lines), TASK_CHUNK):
+            body = ("\n".join(lines[start:start + TASK_CHUNK]), f"bold {TOKENS['text']}")
+            prefix = [("❯ ", f"bold {accent_of(self)}")] if start == 0 else []
+            part = Static(Text.assemble(*prefix, body), classes="task")
+            if start:
+                part.styles.margin = 0
+            self._show(part)
 
     def _error(self, text: str) -> None:
         self._note(text, secondary_for(accent_of(self)))
@@ -458,24 +473,22 @@ class AgentPanel(Vertical):
         self.post_message(self.StatusChanged(self.session))
 
     async def send(self, text: str) -> bool:
-        """Envia `text` como tarefa ao agente e transmite a saída."""
-        text = text.strip()
-        if not text:
+        """Envia `text`, sem mudar nada nele, como tarefa ao agente e transmite a saída."""
+        if not text.strip():
             return False
         if self.session.is_busy:
             self.notify(tr(self, "notify.busy"))
             return False
         self.session.messages.append(Message(Role.USER, text))
-        line = Text.assemble(("❯ ", f"bold {accent_of(self)}"), (text, f"bold {TOKENS['text']}"))
-        self._mount(Static(line, classes="task"), f"❯ {text}")
+        self._show_task(text)
         self._run(text)
         return True
 
-    @on(Input.Submitted, "#prompt")
-    async def _on_submit(self, event: Input.Submitted) -> None:
+    @on(PromptArea.Submitted, "#prompt")
+    async def _on_submit(self, event: PromptArea.Submitted) -> None:
         event.stop()
         if await self.send(event.value):
-            event.input.clear()
+            event.area.set_text("")
 
     def cancel_run(self) -> bool:
         if not self.session.is_busy:
@@ -511,7 +524,13 @@ class AgentPanel(Vertical):
         except AgentNotFound:
             self._error(tr(self, "terminal.not_found", agent=session.agent))
         except AgentError as exc:
-            self._error(f"✕ {exc}")
+            # A mensagem pode citar o prompt inteiro (argumento recusado num `.cmd`).
+            reason = str(exc)
+            self._error(f"✕ {reason if len(reason) <= MAX_ERROR else reason[:MAX_ERROR] + '…'}")
+            # O agente não subiu (ex.: texto maior que a linha de comando aceita): o pedido volta ao campo.
+            for field in self.query(PromptArea):
+                if not field.text:
+                    field.set_text(prompt)
         except asyncio.CancelledError:
             final = SessionStatus.READY
             self._error(tr(self, "terminal.stopped"))
