@@ -58,6 +58,12 @@
 - [ ] Quando o histórico SQLite/worktrees forem plugados, `remove_session` também limpa os dois
 - [x] Aviso de atualização (`↑` no rodapé, commit instalado × `git ls-remote`) + `fnk-swarm update`
 
+## Fase 0.9.2: Orquestrador à espera do usuário (concluída)
+- [x] Nenhum agente roda ao abrir; `orchestrator_prompt` vira regra enviada junto com o pedido
+- [x] Novos padrões guided/autonomous nos 9 idiomas + migração dos antigos (`core/legacy_prompts.py`)
+- [x] Stdin sempre fechado (Aider não trava pedindo confirmação)
+- [ ] Impedir de fato o Orquestrador de editar arquivos (hoje é só a regra em texto)
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [x] Escolher o agente por instância na UI (seletor nos modais `n`/`N`; o padrão das Settings também troca o do Orquestrador)

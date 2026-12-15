@@ -107,6 +107,8 @@ async def test_default_agent_change_switches_idle_orchestrator_only():
     async with app.run_test(size=WIDE) as pilot:
         await settle(app, pilot)
         orchestrator = app.orchestrator
+        await app.panel_for(orchestrator).send("oi")
+        await settle(app, pilot)
         await new_instance(pilot)
         await pilot.press("escape")
         uuid = orchestrator.agent_session
@@ -127,11 +129,13 @@ async def test_default_agent_change_switches_idle_orchestrator_only():
 
 
 async def test_default_agent_change_waits_for_running_orchestrator():
-    app = make_multi(auto_start_orchestrator=True, orchestrator_prompt="slow")
+    app = make_multi(auto_start_orchestrator=True)
     async with app.run_test(size=WIDE) as pilot:
         await pilot.pause()
         orchestrator = app.orchestrator
         panel = app.panel_for(orchestrator)
+        await panel.send("slow")
+        await pilot.pause()
         uuid = orchestrator.agent_session
         await save_default_agent(app, pilot, "other")
         assert orchestrator.status is SessionStatus.RUNNING
@@ -150,9 +154,11 @@ async def test_default_agent_change_waits_for_running_orchestrator():
 
 
 async def test_closing_orchestrator_with_pending_switch_is_safe():
-    app = make_multi(auto_start_orchestrator=True, orchestrator_prompt="slow")
+    app = make_multi(auto_start_orchestrator=True)
     async with app.run_test(size=WIDE) as pilot:
+        await app.panel_for(app.orchestrator).send("slow")
         await pilot.pause()
+        assert app.orchestrator.is_busy
         app.update_config(app.config.with_changes(default_agent="other"))
         await app.remove_session(app.orchestrator.id)
         await pilot.pause(0.3)

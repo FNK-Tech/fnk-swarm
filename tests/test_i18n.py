@@ -15,6 +15,7 @@ from fnk_swarm.core.i18n import (
     is_default_prompt,
     t,
 )
+from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
 
 _FIELDS = string.Formatter()
 
@@ -49,15 +50,22 @@ def test_required_ui_areas_are_covered():
     assert {"tab.terminal", "tab.diff", "tab.settings", "orchestrator.guided", "orchestrator.autonomous"} <= KEYS
 
 
+PT_RULE = (
+    "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: não edite, crie nem apague "
+    "arquivos e não execute a tarefa você mesmo. Não analise o projeto nem comece nada por conta própria: aja "
+    "apenas sobre o que o usuário pedir e, se o pedido não estiver claro, pergunte antes. "
+)
+
+
 def test_portuguese_orchestrator_prompts_match_spec():
     assert default_orchestrator_prompt("pt", "guided").startswith(
-        "Olá, você é o orquestrador desta sessão no FNK Swarm. Analise o contexto do projeto, divida as "
-        "tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar cada instância manualmente. "
+        PT_RULE + "Quando o usuário disser o que quer, leia só o necessário, divida o trabalho em tarefas e "
+        "entregue os prompts prontos para ele criar cada instância. "
         "Para cada tarefa, escreva uma linha com o nome recomendado da instância"
     )
     assert default_orchestrator_prompt("pt", "autonomous") == (
-        "Olá, você é o orquestrador desta sessão no FNK Swarm. Divida as tarefas e crie as instâncias "
-        "necessárias usando o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
+        PT_RULE + "Quando o usuário disser o que quer, divida o trabalho em tarefas e crie as instâncias "
+        "necessárias com o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
     )
 
 
@@ -97,12 +105,15 @@ def test_guided_prompt_asks_for_isolated_text_blocks(lang):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_old_guided_default_is_still_recognized(lang):
-    old = t("orchestrator.guided", lang)  # padrão das versões anteriores (sem a regra de blocos)
-    assert is_default_prompt(old, lang, "guided")
-    assert is_default_prompt(default_orchestrator_prompt(lang, "guided"), lang, "guided")
-    assert not is_default_prompt("meu prompt", lang, "guided")
-    assert not is_default_prompt(old, lang, "autonomous")
+@pytest.mark.parametrize("mode,other,count", [("guided", "autonomous", 2), ("autonomous", "guided", 1)])
+def test_old_defaults_are_still_recognized(lang, mode, other, count):
+    current = default_orchestrator_prompt(lang, mode)
+    assert is_default_prompt(current, lang, mode)
+    assert not is_default_prompt("meu prompt", lang, mode)
+    old = LEGACY_PROMPTS[lang][mode]
+    assert len(set(old)) == count and current not in old
+    for text in old:
+        assert is_default_prompt(text, lang, mode) and not is_default_prompt(text, lang, other)
 
 
 def test_removed_language_shortcut_keys():

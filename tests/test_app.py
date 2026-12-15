@@ -4,7 +4,7 @@ import pytest
 
 from fnk_swarm.app import FnkSwarmApp, layout_mode
 from fnk_swarm.core import spawn
-from fnk_swarm.core.i18n import default_orchestrator_prompt, t
+from fnk_swarm.core.i18n import t
 from fnk_swarm.core.models import Role, SessionKind, SessionStatus
 from fnk_swarm.widgets import AgentPanel, Banner, FolderTabs, NameScreen, SessionItem, Sidebar
 from fnk_swarm.widgets.banner import SessionLogo
@@ -37,20 +37,21 @@ async def test_starts_empty_without_orchestrator():
         assert app.query_one("#instances-hint").display
 
 
-async def test_orchestrator_auto_starts_at_top_in_normal_mode():
-    app = make_app(auto_start_orchestrator=True, language="pt")
+@pytest.mark.parametrize("mode", ["guided", "autonomous"])
+async def test_orchestrator_opens_idle_at_top_in_normal_mode(mode):
+    app = make_app(auto_start_orchestrator=True, language="pt", orchestrator_mode=mode)
     async with app.run_test(size=WIDE) as pilot:
         await settle(app, pilot)
         orch = app.orchestrator
         assert orch is not None and orch.kind is SessionKind.ORCHESTRATOR
         assert orch.title == "Orquestrador" and orch.agent == "fake"
-        assert orch.messages[0].content == default_orchestrator_prompt("pt", "guided")
-        assert orch.status is SessionStatus.READY
+        # Nada roda ao abrir: sem mensagens, sem tarefa, sem linha de comando.
+        assert orch.messages == [] and orch.runs == 0 and orch.status is SessionStatus.IDLE
         assert app.query_one("#orchestrator-list").display
         assert app.query_one("#orchestrator-badge").has_class("-active")
         panel = app.panel_for(orch)
-        text = log_text(panel)
-        assert "fake: Olá, você é o orquestrador" in text and "◆ done 完了" in text
+        assert panel.transcript == [t("terminal.waiting", "pt", name="Orquestrador")]
+        assert app.active_session is orch
         # Não entra sozinho no Input: atalhos de uma tecla funcionam logo de cara.
         assert not panel.prompt_input.has_focus and badge(panel) == "NORMAL"
         # O painel aparece de verdade: altura cheia e saída visível na tela.
@@ -299,11 +300,13 @@ async def test_logo_is_first_in_every_session_output():
     app = make_app(auto_start_orchestrator=True)
     async with app.run_test(size=WIDE) as pilot:
         await settle(app, pilot)
+        await app.active_panel().send("oi")
+        await settle(app, pilot)
         for _ in range(2):  # Orquestrador (ativo) e depois uma instância nova
             logo = app.active_panel().output.children[0]
             assert isinstance(logo, SessionLogo) and logo.region.height == 7  # FNK + assinatura
             await new_instance(pilot)
-        # Orquestrador: logo antes do "pronto" e do prompt inicial.
+        # Orquestrador: logo antes do "pronto" e da primeira tarefa.
         orch = app.panel_for(app.orchestrator).output.children
         assert "is ready" in str(orch[1].render()) and str(orch[2].render()).startswith("❯ ")
 

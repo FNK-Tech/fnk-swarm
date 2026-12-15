@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import Literal, get_args
 
+from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
+
 Language = Literal["en", "pt", "es", "fr", "de", "ru", "zh", "ja", "ko"]
 OrchestratorMode = Literal["guided", "autonomous"]
 
@@ -123,7 +125,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Custom accent (#RRGGBB)",
         "settings.default_agent": "Default agent",
         "settings.not_found": "not found",
-        "settings.auto_start": "Start the Orchestrator automatically",
+        "settings.auto_start": "Open the Orchestrator session on startup (idle)",
         "settings.check_updates": "Check for updates at startup",
         "footer.update": "update",
         "notify.update_available": "Update available: quit and run fnk-swarm update.",
@@ -140,14 +142,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Custom",
         "orchestrator.title": "Orchestrator",
         "orchestrator.guided": (
-            "Hello, you are the orchestrator of this FNK Swarm session. Analyze the project context, "
-            "break down the tasks, and give me the instructions and ready-to-use prompts so I can "
-            "create and run each instance manually."
+            "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
+            "do not edit, create or delete files, and do not carry out the task yourself. "
+            "Do not analyze the project or start anything on your own: act only on what the user asks for and, "
+            "if the request is unclear, ask first. "
+            "When the user says what they want, read only what is needed, split the work into tasks and "
+            "deliver the ready-made prompts so they can create each instance."
         ),
         "orchestrator.guided_format": "For every task, write a line with the recommended instance name (for example: Instance: auth-api) and then put the exact prompt alone inside its own ```text code block, with no explanations or comments inside the block.",
         "orchestrator.autonomous": (
-            "Hello, you are the orchestrator of this FNK Swarm session. Break down the tasks and create "
-            "the necessary instances using the command 'fnk-swarm spawn --name <name> --prompt <instruction>'."
+            "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
+            "do not edit, create or delete files, and do not carry out the task yourself. "
+            "Do not analyze the project or start anything on your own: act only on what the user asks for and, "
+            "if the request is unclear, ask first. "
+            "When the user says what they want, split the work into tasks and create the necessary instances "
+            "with the command 'fnk-swarm spawn --name <name> --prompt <instruction>'."
         ),
     },
     # --------------------------------------------------------------- Português
@@ -240,7 +249,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Acento personalizado (#RRGGBB)",
         "settings.default_agent": "Agente padrão",
         "settings.not_found": "não encontrado",
-        "settings.auto_start": "Iniciar o Orquestrador automaticamente",
+        "settings.auto_start": "Abrir a sessão do Orquestrador ao iniciar (parada)",
         "settings.check_updates": "Verificar atualizações ao abrir",
         "footer.update": "atualizar",
         "notify.update_available": "Atualização disponível: saia e rode fnk-swarm update.",
@@ -257,14 +266,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Personalizado",
         "orchestrator.title": "Orquestrador",
         "orchestrator.guided": (
-            "Olá, você é o orquestrador desta sessão no FNK Swarm. Analise o contexto do projeto, "
-            "divida as tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar "
-            "cada instância manualmente."
+            "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
+            "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
+            "Não analise o projeto nem comece nada por conta própria: aja apenas sobre o que o usuário pedir e, "
+            "se o pedido não estiver claro, pergunte antes. "
+            "Quando o usuário disser o que quer, leia só o necessário, divida o trabalho em tarefas e "
+            "entregue os prompts prontos para ele criar cada instância."
         ),
         "orchestrator.guided_format": "Para cada tarefa, escreva uma linha com o nome recomendado da instância (por exemplo: Instância: auth-api) e coloque o prompt exato, sozinho, dentro de um bloco de código ```text próprio, sem explicações ou comentários dentro do bloco.",
         "orchestrator.autonomous": (
-            "Olá, você é o orquestrador desta sessão no FNK Swarm. Divida as tarefas e crie as "
-            "instâncias necessárias usando o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
+            "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
+            "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
+            "Não analise o projeto nem comece nada por conta própria: aja apenas sobre o que o usuário pedir e, "
+            "se o pedido não estiver claro, pergunte antes. "
+            "Quando o usuário disser o que quer, divida o trabalho em tarefas e crie as instâncias necessárias "
+            "com o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
         ),
     },
     # ----------------------------------------------------------------- Español
@@ -357,7 +373,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Acento personalizado (#RRGGBB)",
         "settings.default_agent": "Agente predeterminado",
         "settings.not_found": "no encontrado",
-        "settings.auto_start": "Iniciar el Orquestador automáticamente",
+        "settings.auto_start": "Abrir la sesión del Orquestador al iniciar (en espera)",
         "settings.check_updates": "Buscar actualizaciones al abrir",
         "footer.update": "actualizar",
         "notify.update_available": "Actualización disponible: sal y ejecuta fnk-swarm update.",
@@ -374,14 +390,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Personalizado",
         "orchestrator.title": "Orquestador",
         "orchestrator.guided": (
-            "Hola, eres el orquestador de esta sesión en FNK Swarm. Analiza el contexto del proyecto, "
-            "divide las tareas y entrégame las instrucciones y los prompts listos para que yo cree y "
-            "ejecute cada instancia manualmente."
+            "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
+            "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
+            "No analices el proyecto ni empieces nada por tu cuenta: actúa solo sobre lo que pida el usuario y, "
+            "si la petición no está clara, pregunta antes. "
+            "Cuando el usuario diga lo que quiere, lee solo lo necesario, divide el trabajo en tareas y "
+            "entrega los prompts listos para que él cree cada instancia."
         ),
         "orchestrator.guided_format": "Para cada tarea, escribe una línea con el nombre recomendado de la instancia (por ejemplo: Instancia: auth-api) y luego coloca el prompt exacto, solo, dentro de su propio bloque de código ```text, sin explicaciones ni comentarios dentro del bloque.",
         "orchestrator.autonomous": (
-            "Hola, eres el orquestador de esta sesión en FNK Swarm. Divide las tareas y crea las "
-            "instancias necesarias usando el comando 'fnk-swarm spawn --name <nombre> --prompt <instruccion>'."
+            "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
+            "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
+            "No analices el proyecto ni empieces nada por tu cuenta: actúa solo sobre lo que pida el usuario y, "
+            "si la petición no está clara, pregunta antes. "
+            "Cuando el usuario diga lo que quiere, divide el trabajo en tareas y crea las instancias necesarias "
+            "con el comando 'fnk-swarm spawn --name <nombre> --prompt <instruccion>'."
         ),
     },
     # ---------------------------------------------------------------- Français
@@ -474,7 +497,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Accent personnalisé (#RRGGBB)",
         "settings.default_agent": "Agent par défaut",
         "settings.not_found": "introuvable",
-        "settings.auto_start": "Démarrer l'Orchestrateur automatiquement",
+        "settings.auto_start": "Ouvrir la session de l'Orchestrateur au démarrage (en attente)",
         "settings.check_updates": "Vérifier les mises à jour au démarrage",
         "footer.update": "mise à jour",
         "notify.update_available": "Mise à jour disponible : quittez et lancez fnk-swarm update.",
@@ -491,14 +514,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Personnalisé",
         "orchestrator.title": "Orchestrateur",
         "orchestrator.guided": (
-            "Bonjour, tu es l'orchestrateur de cette session FNK Swarm. Analyse le contexte du projet, "
-            "découpe les tâches et fournis-moi les instructions et les prompts prêts à l'emploi pour que "
-            "je crée et lance chaque instance manuellement."
+            "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
+            "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
+            "N'analyse pas le projet et ne commence rien de ta propre initiative : agis uniquement sur ce que "
+            "l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la question. "
+            "Quand l'utilisateur dit ce qu'il veut, lis seulement le nécessaire, divise le travail en tâches et "
+            "fournis les prompts prêts à l'emploi pour qu'il crée chaque instance."
         ),
         "orchestrator.guided_format": "Pour chaque tâche, écris une ligne avec le nom d'instance recommandé (par exemple : Instance : auth-api), puis place le prompt exact, seul, dans son propre bloc de code ```text, sans explication ni commentaire à l'intérieur du bloc.",
         "orchestrator.autonomous": (
-            "Bonjour, tu es l'orchestrateur de cette session FNK Swarm. Découpe les tâches et crée les "
-            "instances nécessaires avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction>'."
+            "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
+            "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
+            "N'analyse pas le projet et ne commence rien de ta propre initiative : agis uniquement sur ce que "
+            "l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la question. "
+            "Quand l'utilisateur dit ce qu'il veut, divise le travail en tâches et crée les instances nécessaires "
+            "avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction>'."
         ),
     },
     # ----------------------------------------------------------------- Deutsch
@@ -591,7 +621,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Eigene Akzentfarbe (#RRGGBB)",
         "settings.default_agent": "Standard-Agent",
         "settings.not_found": "nicht gefunden",
-        "settings.auto_start": "Orchestrator automatisch starten",
+        "settings.auto_start": "Orchestrator-Sitzung beim Start öffnen (wartend)",
         "settings.check_updates": "Beim Start nach Updates suchen",
         "footer.update": "Update",
         "notify.update_available": "Update verfügbar: beenden und fnk-swarm update ausführen.",
@@ -608,14 +638,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Benutzerdefiniert",
         "orchestrator.title": "Orchestrator",
         "orchestrator.guided": (
-            "Hallo, du bist der Orchestrator dieser FNK-Swarm-Sitzung. Analysiere den Projektkontext, "
-            "teile die Aufgaben auf und gib mir die Anweisungen und fertigen Prompts, damit ich jede "
-            "Instanz manuell erstellen und ausführen kann."
+            "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
+            "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
+            "Analysiere das Projekt nicht und beginne nichts von dir aus: Handle nur nach dem, was der Benutzer "
+            "verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. "
+            "Wenn der Benutzer sagt, was er möchte, lies nur das Nötige, teile die Arbeit in Aufgaben auf und "
+            "liefere die fertigen Prompts, damit er jede Instanz erstellen kann."
         ),
         "orchestrator.guided_format": "Schreibe für jede Aufgabe eine Zeile mit dem empfohlenen Instanznamen (zum Beispiel: Instanz: auth-api) und setze danach den exakten Prompt allein in einen eigenen ```text-Codeblock, ohne Erklärungen oder Kommentare innerhalb des Blocks.",
         "orchestrator.autonomous": (
-            "Hallo, du bist der Orchestrator dieser FNK-Swarm-Sitzung. Teile die Aufgaben auf und "
-            "erstelle die nötigen Instanzen mit dem Befehl 'fnk-swarm spawn --name <name> --prompt <anweisung>'."
+            "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
+            "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
+            "Analysiere das Projekt nicht und beginne nichts von dir aus: Handle nur nach dem, was der Benutzer "
+            "verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. "
+            "Wenn der Benutzer sagt, was er möchte, teile die Arbeit in Aufgaben auf und erstelle die nötigen "
+            "Instanzen mit dem Befehl 'fnk-swarm spawn --name <name> --prompt <anweisung>'."
         ),
     },
     # ----------------------------------------------------------------- Русский
@@ -708,7 +745,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "Свой акцент (#RRGGBB)",
         "settings.default_agent": "Агент по умолчанию",
         "settings.not_found": "не найден",
-        "settings.auto_start": "Запускать оркестратор автоматически",
+        "settings.auto_start": "Открывать сессию оркестратора при запуске (в ожидании)",
         "settings.check_updates": "Проверять обновления при запуске",
         "footer.update": "обновить",
         "notify.update_available": "Доступно обновление: выйдите и выполните fnk-swarm update.",
@@ -725,14 +762,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "Свой",
         "orchestrator.title": "Оркестратор",
         "orchestrator.guided": (
-            "Привет! Ты — оркестратор этой сессии FNK Swarm. Проанализируй контекст проекта, раздели "
-            "задачи и дай мне инструкции и готовые промпты, чтобы я вручную создал и запустил каждый "
-            "экземпляр."
+            "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
+            "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
+            "Не анализируй проект и ничего не начинай по собственной инициативе: действуй только по запросу "
+            "пользователя, а если запрос неясен, сначала уточни. "
+            "Когда пользователь скажет, чего он хочет, прочитай только необходимое, раздели работу на задачи и "
+            "выдай готовые промпты, чтобы он создал каждый экземпляр."
         ),
         "orchestrator.guided_format": "Для каждой задачи напиши строку с рекомендуемым именем экземпляра (например: Экземпляр: auth-api), а затем помести точный промпт отдельно в собственный блок кода ```text, без пояснений и комментариев внутри блока.",
         "orchestrator.autonomous": (
-            "Привет! Ты — оркестратор этой сессии FNK Swarm. Раздели задачи и создай нужные экземпляры "
-            "с помощью команды 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
+            "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
+            "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
+            "Не анализируй проект и ничего не начинай по собственной инициативе: действуй только по запросу "
+            "пользователя, а если запрос неясен, сначала уточни. "
+            "Когда пользователь скажет, чего он хочет, раздели работу на задачи и создай нужные экземпляры "
+            "командой 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
         ),
     },
     # -------------------------------------------------------- 中文（简体）
@@ -825,7 +869,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "自定义强调色（#RRGGBB）",
         "settings.default_agent": "默认智能体",
         "settings.not_found": "未找到",
-        "settings.auto_start": "自动启动编排器",
+        "settings.auto_start": "启动时打开编排器会话（待命）",
         "settings.check_updates": "启动时检查更新",
         "footer.update": "可更新",
         "notify.update_available": "有可用更新：请退出并运行 fnk-swarm update。",
@@ -842,13 +886,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "自定义",
         "orchestrator.title": "编排器",
         "orchestrator.guided": (
-            "你好，你是本次 FNK Swarm 会话的编排者。请分析项目上下文，拆分任务，并给我说明和可直接使用的"
-            "提示词，以便我手动创建并运行每个实例。"
+            "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
+            "不要编辑、创建或删除文件，也不要亲自执行任务。"
+            "不要自行分析项目或开始任何工作：只处理用户提出的要求；如果要求不清楚，请先提问。"
+            "当用户说明需求后，只阅读必要的内容，把工作拆分为任务，并提供现成的提示词，供用户创建各个实例。"
         ),
         "orchestrator.guided_format": "对于每个任务，先写一行推荐的实例名称（例如：实例：auth-api），然后把确切的提示词单独放进一个独立的 ```text 代码块中，代码块内不要包含任何解释或注释。",
         "orchestrator.autonomous": (
-            "你好，你是本次 FNK Swarm 会话的编排者。请拆分任务，并使用命令 "
-            "'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
+            "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
+            "不要编辑、创建或删除文件，也不要亲自执行任务。"
+            "不要自行分析项目或开始任何工作：只处理用户提出的要求；如果要求不清楚，请先提问。"
+            "当用户说明需求后，把工作拆分为任务，并使用命令 'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
         ),
     },
     # ------------------------------------------------------------------ 日本語
@@ -941,7 +989,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "カスタムアクセント（#RRGGBB）",
         "settings.default_agent": "デフォルトのエージェント",
         "settings.not_found": "見つかりません",
-        "settings.auto_start": "オーケストレーターを自動起動",
+        "settings.auto_start": "起動時にオーケストレーターのセッションを開く（待機）",
         "settings.check_updates": "起動時に更新を確認",
         "footer.update": "更新あり",
         "notify.update_available": "更新があります：終了して fnk-swarm update を実行してください。",
@@ -958,15 +1006,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "カスタム",
         "orchestrator.title": "オーケストレーター",
         "orchestrator.guided": (
-            "こんにちは。あなたはこの FNK Swarm セッションのオーケストレーターです。プロジェクトの"
-            "コンテキストを分析してタスクを分割し、各インスタンスを私が手動で作成・実行できるよう、"
-            "手順とすぐに使えるプロンプトを提示してください。"
+            "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
+            "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
+            "自分の判断でプロジェクトを分析したり作業を始めたりせず、ユーザーが依頼したことだけに対応し、"
+            "依頼が不明確な場合は先に質問してください。"
+            "ユーザーが要望を伝えたら、必要なものだけを読み、作業をタスクに分割し、"
+            "ユーザーが各インスタンスを作成できるように、すぐ使えるプロンプトを提示してください。"
         ),
         "orchestrator.guided_format": "各タスクについて、推奨インスタンス名を 1 行で書き（例：インスタンス：auth-api）、その後に正確なプロンプトだけを独立した ```text コードブロックに入れてください。ブロック内には説明やコメントを含めないでください。",
         "orchestrator.autonomous": (
-            "こんにちは。あなたはこの FNK Swarm セッションのオーケストレーターです。タスクを分割し、"
-            "コマンド 'fnk-swarm spawn --name <名前> --prompt <指示>' を使って必要なインスタンスを"
-            "作成してください。"
+            "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
+            "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
+            "自分の判断でプロジェクトを分析したり作業を始めたりせず、ユーザーが依頼したことだけに対応し、"
+            "依頼が不明確な場合は先に質問してください。"
+            "ユーザーが要望を伝えたら、作業をタスクに分割し、"
+            "コマンド 'fnk-swarm spawn --name <名前> --prompt <指示>' で必要なインスタンスを作成してください。"
         ),
     },
     # ------------------------------------------------------------------ 한국어
@@ -1059,7 +1113,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.custom_accent": "사용자 강조 색상 (#RRGGBB)",
         "settings.default_agent": "기본 에이전트",
         "settings.not_found": "찾을 수 없음",
-        "settings.auto_start": "오케스트레이터 자동 시작",
+        "settings.auto_start": "시작할 때 오케스트레이터 세션 열기(대기)",
         "settings.check_updates": "시작할 때 업데이트 확인",
         "footer.update": "업데이트",
         "notify.update_available": "업데이트가 있습니다: 종료 후 fnk-swarm update를 실행하세요.",
@@ -1076,14 +1130,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.custom": "사용자 지정",
         "orchestrator.title": "오케스트레이터",
         "orchestrator.guided": (
-            "안녕하세요, 당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 프로젝트 컨텍스트를 분석하고 "
-            "작업을 나눈 뒤, 제가 각 인스턴스를 직접 생성하고 실행할 수 있도록 지침과 바로 쓸 수 있는 "
-            "프롬프트를 제공해 주세요."
+            "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
+            "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
+            "스스로 프로젝트를 분석하거나 어떤 일도 시작하지 마세요. 사용자가 요청한 것만 처리하고, "
+            "요청이 명확하지 않으면 먼저 질문하세요. "
+            "사용자가 원하는 것을 말하면 필요한 것만 읽고, 작업을 나눈 뒤, "
+            "사용자가 각 인스턴스를 만들 수 있도록 바로 쓸 수 있는 프롬프트를 전달하세요."
         ),
         "orchestrator.guided_format": "각 작업마다 추천 인스턴스 이름을 한 줄로 쓰고(예: 인스턴스: auth-api), 그다음 정확한 프롬프트만 별도의 ```text 코드 블록에 넣으세요. 블록 안에는 설명이나 주석을 넣지 마세요.",
         "orchestrator.autonomous": (
-            "안녕하세요, 당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 작업을 나누고 "
-            "'fnk-swarm spawn --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 생성하세요."
+            "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
+            "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
+            "스스로 프로젝트를 분석하거나 어떤 일도 시작하지 마세요. 사용자가 요청한 것만 처리하고, "
+            "요청이 명확하지 않으면 먼저 질문하세요. "
+            "사용자가 원하는 것을 말하면 작업을 나누고 "
+            "'fnk-swarm spawn --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 만드세요."
         ),
     },
 }
@@ -1118,12 +1179,7 @@ def default_orchestrator_prompt(lang: str, mode: str) -> str:
     return f"{t('orchestrator.guided', lang)} {t('orchestrator.guided_format', lang)}"
 
 
-def _legacy_defaults(lang: str, mode: str) -> set[str]:
-    """Padrões de versões anteriores (o `guided` antes da regra de formatação)."""
-    return {t("orchestrator.guided", lang).strip()} if mode != "autonomous" else set()
-
-
 def is_default_prompt(text: str, lang: str, mode: str) -> bool:
     """`text` é o padrão (atual ou de uma versão anterior) para (idioma, modo)?"""
     clean = text.strip()
-    return clean == default_orchestrator_prompt(lang, mode).strip() or clean in _legacy_defaults(lang, mode)
+    return clean == default_orchestrator_prompt(lang, mode) or clean in LEGACY_PROMPTS.get(lang, {}).get(mode, ())

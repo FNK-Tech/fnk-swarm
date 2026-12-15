@@ -67,7 +67,8 @@ src/fnk_swarm/
 │                      # breakpoints, idioma (relabel), acento ao vivo, fila de spawn
 ├── core/              # SEM imports de Textual: testável e reaproveitável
 │   ├── i18n.py        # 9 idiomas, t(key, lang, **kw), prompts padrão do Orquestrador
-│   ├── prompts.py     # extract_code_blocks: blocos ```...``` -> [ Prompt N ]
+│   ├── legacy_prompts.py # padrões antigos do prompt do Orquestrador (só para migrar config.json)
+│   ├── prompts.py     # with_rule (regra + pedido); extract_code_blocks: blocos ```...``` -> [ Prompt N ]
 │   ├── config.py      # Settings (ambiente/.env) + AppConfig (config.json) + presets de cor
 │   ├── paths.py       # platformdirs: dados/config/config.json/db/logs/spawn-queue + trava do repo
 │   ├── models.py      # Session (ORCHESTRATOR|INSTANCE, agente, agent_session), Message, status
@@ -98,6 +99,7 @@ src/fnk_swarm/
 - O prompt vai pelo **stdin** (`prompt_via="stdin"`) sempre que o CLI aceita: evita o limite
   de linha de comando do Windows e o cmd.exe reinterpretando `< > " %` em agentes `.cmd`.
   Binário desconhecido (ex.: `default_agent` customizado) também recebe pelo stdin.
+  O stdin é sempre fechado em seguida, inclusive com `prompt_via="arg"` (o Aider travaria numa confirmação).
 - Claude Code mantém o contexto por sessão: `--session-id <uuid>` na 1ª tarefa e
   `--resume <uuid>` nas seguintes (`Session.agent_session`). Validado com o CLI real.
 - **Agente por instância**: `n`/`Ctrl+N` e `N` têm um `Select` de agente (`AgentDialog` em
@@ -106,7 +108,7 @@ src/fnk_swarm/
   o CLI do Orquestrador aberto (`AgentPanel.set_agent`) a partir da próxima tarefa, com
   `agent_session` novo e `runs = 0`; tarefa em curso termina no agente antigo. Instâncias não mudam.
 - Toda sessão (Orquestrador, `n`, `N`, `spawn`) abre com `SessionLogo` (`widgets/banner.py`) como
-  1º filho da saída, antes do "pronto" e do prompt inicial; vira `◆ FNK SWARM` em painel estreito.
+  1º filho da saída, antes do "pronto" e da primeira tarefa; vira `◆ FNK SWARM` em painel estreito.
 - Saída **selecionável com o mouse**: `OutputView(VerticalScroll)` com um `Static` por nota,
   tarefa e resposta (nada de `RichLog`/`Log`, que não deixam selecionar). A resposta é texto
   puro como no terminal (ANSI removido com `Text.from_ansi(...).plain`); `AgentPanel.transcript`
@@ -120,11 +122,16 @@ src/fnk_swarm/
 - Status: RUNNING → READY (código 0) ou ERROR (código != 0 / binário ausente). Parar o agente
   cancela o worker do grupo `run`, que encerra o processo (`terminate()`/`kill()`).
 - Orquestrador: com `auto_start_orchestrator=True`, `on_mount` cria a sessão `Orchestrator`
-  (título traduzido, não pode ser renomeado) com `default_agent` e envia `orchestrator_prompt`,
-  sem tirar o app do modo NORMAL. No modo `guided` o prompt padrão pede, para cada tarefa, o nome
-  recomendado da instância e o prompt exato sozinho num bloco ```text (vira `[ Prompt N ]`).
-  No modo `autonomous`
-  o Claude recebe `--allowedTools "Bash(fnk-swarm spawn:*)"` (só esse comando liberado).
+  (título traduzido, não pode ser renomeado) com `default_agent`, parada (IDLE) e em modo NORMAL.
+  **Nenhum agente roda ao abrir o app**: a primeira tarefa é a primeira mensagem do usuário.
+- `orchestrator_prompt` é uma **regra** (só ler e orquestrar, agir só sobre o pedido), não uma tarefa.
+  `AgentPanel._run` a junta à mensagem com `core/prompts.py::with_rule` (tags `<orchestrator_rules>` e
+  `<user_request>`), lendo a config no momento do envio. CLI com `next_run_args` (Claude) a recebe uma
+  vez por conversa, de novo se a regra ou o agente mudar ou se a tarefa que a levou falhou/foi parada;
+  os demais, em toda tarefa. `session.messages`, o transcript e a linha `$ comando` mostram só o texto
+  do usuário. Instâncias nunca a recebem. É só texto: nenhuma flag impede o agente de editar arquivos.
+- No modo `guided` a regra padrão pede, para cada tarefa, o nome recomendado da instância e o prompt
+  exato sozinho num bloco ```text (vira `[ Prompt N ]`). No modo `autonomous` o Claude recebe `--allowedTools "Bash(fnk-swarm spawn:*)"` (só esse comando liberado).
 - `fnk-swarm spawn --name X --prompt Y [--agent Z]` grava um JSON em
   `user_data_dir/spawn-queue/` (tmp + `Path.replace`, atômico em todo SO). O TUI aberto
   consome a fila a cada 1 s (`drain_spawn_queue`) e cria a instância sem roubar o foco.
@@ -138,7 +145,7 @@ src/fnk_swarm/
 - Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo,
   `prompt_via`, e opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`).
 - Execução em `@work(exclusive=True, group="run")` por painel; `Esc` cancela o grupo.
-- O app abre no empty state (ou com o Orquestrador, se habilitado), sempre em modo NORMAL.
+- O app abre no empty state (ou com o Orquestrador parado, se habilitado), sempre em modo NORMAL.
   Ações globais ficam bloqueadas com diálogo modal aberto (`FnkSwarmApp.check_action`).
 
 ### Foco: INSERT × NORMAL
@@ -152,7 +159,7 @@ src/fnk_swarm/
   dele (Input da sessão → foco na saída; **não** para o agente); 2) em NORMAL com agente
   rodando, para o agente; 3) senão, foco na sidebar.
 - Entrar no INSERT: `i` (de qualquer lugar), `Enter` na área de saída, ou clicar no Input.
-- Trocar de sessão (sidebar, `Alt+↑/↓`, autostart do Orquestrador) **não** entra no Input
+- Trocar de sessão (sidebar, `Alt+↑/↓`, abertura do Orquestrador) **não** entra no Input
   (`activate(..., focus_input=False)` é o padrão). Só a instância recém-criada pelo modal de
   nome (`n`/`Ctrl+N`) já abre em INSERT, pronta para receber a tarefa.
 - `Ctrl+N` tem `priority=True`: cria instância mesmo com o foco num campo de texto.
@@ -177,8 +184,9 @@ src/fnk_swarm/
   notificações e os prompts padrão do Orquestrador. O `guided` é
   `orchestrator.guided` + `orchestrator.guided_format` (regra dos blocos ```text); use sempre
   `default_orchestrator_prompt(lang, mode)`.
-- `is_default_prompt` reconhece também o padrão de versões anteriores (o `guided` sem a regra
-  de blocos): um config.json antigo com o padrão velho migra sozinho para o novo.
+- `is_default_prompt` reconhece também os padrões de versões anteriores, congelados em
+  `core/legacy_prompts.py`: um config.json antigo com o padrão velho migra sozinho para o novo.
+  Mudou o texto de um padrão (inclusive `guided_format`)? Copie o antigo para lá, nos 9 idiomas.
 - `tests/test_i18n.py` exige as mesmas chaves e os mesmos `{placeholders}` nos 9 idiomas e
   nenhuma string vazia. Chave nova = adicionar nas 9 tabelas.
 - O idioma muda **só** pelo `Select` da aba Settings (o atalho `l` e o seletor do banner foram
@@ -202,15 +210,16 @@ src/fnk_swarm/
 | `theme_preset` | `fnk-orange` (`#FF9900`), `terminal-green` (`#00E58A`), `arctic-white` (`#FFFFFF`), `custom` | `"fnk-orange"` |
 | `custom_accent` | hex `#RRGGBB` validado (usado com `custom`) | `"#FF9900"` |
 | `default_agent` | nome do CLI (`claude`, `opencode`, … ou outro binário no PATH) | `"claude"` |
-| `auto_start_orchestrator` | bool | `true` |
+| `auto_start_orchestrator` | bool (abre a sessão do Orquestrador, parada, ao iniciar) | `true` |
 | `check_updates` | bool (aviso `↑` no rodapé quando o repo tem commit novo) | `true` |
 | `orchestrator_mode` | `guided` \| `autonomous` | `"guided"` |
-| `orchestrator_prompt` | texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
+| `orchestrator_prompt` | regra enviada junto com o pedido do usuário; texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
 
 - **Sincronização do prompt** (`AppConfig.with_changes` e a aba Settings): ao trocar
   `language` ou `orchestrator_mode`, se o prompt atual ainda é igual ao padrão do par
   anterior, ele vira o padrão do novo par; prompt escrito pelo usuário é preservado.
-  "Restaurar padrão" põe o padrão do idioma/modo selecionados.
+  "Restaurar padrão" preenche todos os campos com os padrões de AppConfig() (agente padrão:
+  first_available_agent(), como no zero-config); só vale ao Salvar.
 - Settings só aplica ao **Salvar** (botão ou `Ctrl+S`): grava o JSON, troca idioma e acento na
   hora. Acento personalizado inválido mostra aviso e nada é salvo.
 - Testes nunca tocam o config real: `FnkSwarmApp(persist=False)` por padrão; com `persist=True`

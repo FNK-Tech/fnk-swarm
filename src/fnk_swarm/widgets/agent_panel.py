@@ -15,7 +15,7 @@ quando o CLI aceita. O Claude Code continua a conversa entre tarefas
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
@@ -30,7 +30,7 @@ from textual.widgets import Input, Label, Static
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
-from fnk_swarm.core.prompts import extract_code_blocks
+from fnk_swarm.core.prompts import extract_code_blocks, with_rule
 from fnk_swarm.styles.theme import TOKENS, secondary_for
 from fnk_swarm.widgets._tr import accent_of, tr
 from fnk_swarm.widgets.banner import SessionLogo
@@ -166,6 +166,7 @@ class AgentPanel(Vertical):
         cwd: Path | None = None,
         env: dict[str, str] | None = None,
         autonomous: bool = False,
+        rule: Callable[[], str] | None = None,
     ) -> None:
         super().__init__(id=f"panel-{session.id}")
         self.session = session
@@ -173,6 +174,8 @@ class AgentPanel(Vertical):
         self.cwd = cwd
         self.env = env
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
+        self.rule = rule  # só o Orquestrador: devolve a regra da config atual
+        self._rule_sent: tuple[str, str] | None = None  # (conversa, regra) que o agente já recebeu
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
         self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
         self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
@@ -314,11 +317,21 @@ class AgentPanel(Vertical):
         self.workers.cancel_group(self, "run")
         return True
 
+    def _pending_rule(self) -> str | None:
+        """Regra a enviar nesta tarefa; None se não há ou se a conversa atual já a recebeu."""
+        if self.rule is None:
+            return None
+        rule = self.rule()
+        keeps_context = bool(self.spec.next_run_args)
+        return None if keeps_context and self._rule_sent == (self.session.agent_session, rule) else rule
+
     @work(exclusive=True, group="run")
     async def _run(self, prompt: str) -> None:
         session = self.session
         first_run = session.runs == 0
         session.runs += 1
+        rule = self._pending_rule()
+        message = with_rule(rule, prompt) if rule else prompt
         self._set_status(SessionStatus.RUNNING)
         reply = Message(Role.AGENT, "")
         session.messages.append(reply)
@@ -328,15 +341,16 @@ class AgentPanel(Vertical):
         slot = -1
         body = Text(style=TOKENS["text-soft"])
         try:
-            argv = self.spec.argv(prompt, session=session.agent_session, first_run=first_run,
-                                  autonomous=self.autonomous)
+            run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous}
+            argv = self.spec.argv(message, **run)
             self._note(tr(self, "terminal.starting", agent=session.agent))
-            self._note(f"$ {display_command(argv)}")
+            # Com `prompt_via == "arg"` a linha de comando leva a mensagem: a tela mostra só o pedido.
+            self._note(f"$ {display_command(self.spec.argv(prompt, **run))}")
             proc = AgentProcess(argv, cwd=self.cwd, env=self.env)
             await proc.start()
             if self.spec.prompt_via == "stdin":
-                await proc.send(prompt)
-                await proc.close_stdin()
+                await proc.send(message)
+            await proc.close_stdin()  # sempre: com o stdin aberto, um CLI que pede confirmação trava
             async for raw in proc.lines():
                 line = Text.from_ansi(raw).plain
                 reply.content += line + "\n"
@@ -351,6 +365,8 @@ class AgentPanel(Vertical):
                 self.transcript[slot] = body.plain
             code = await proc.wait()
             if code == 0:
+                if rule:  # com falha ou cancelamento, a próxima tarefa leva a regra de novo
+                    self._rule_sent = (session.agent_session, rule)
                 self._note(tr(self, "terminal.exit_ok", agent=session.agent), TOKENS["text"])
             else:
                 final = SessionStatus.ERROR

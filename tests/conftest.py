@@ -9,12 +9,13 @@ from fnk_swarm.app import FnkSwarmApp
 from fnk_swarm.core.agents import AgentSpec
 from fnk_swarm.core.config import AppConfig, Settings
 
-# Agente falso multiplataforma: lê o prompt do stdin (como `claude -p`) e responde.
+# Agente falso multiplataforma: lê o prompt do stdin (como `claude -p`) e responde ao pedido
+# do usuário (a regra do Orquestrador, se vier junto, é ignorada).
 # "slow" -> demora (para testar Esc); "fail" -> sai com código 3;
 # "blocks" -> responde como o Orquestrador guiado (nome + prompt em bloco ```text).
 FAKE_SCRIPT = """\
 import sys, time
-prompt = sys.stdin.read().strip()
+prompt = sys.stdin.read().split("<user_request>")[-1].replace("</user_request>", "").strip()
 print("fake: " + prompt[:60], flush=True)
 if "slow" in prompt:
     time.sleep(10)

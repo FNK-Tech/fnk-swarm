@@ -16,7 +16,8 @@ from fnk_swarm.core.config import (
     load_settings,
     save_config,
 )
-from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt, t
+from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt
+from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
 
 
 def test_default_dirs_come_from_platformdirs(monkeypatch):
@@ -137,17 +138,28 @@ def test_load_settings_reads_utf8_dotenv(monkeypatch, tmp_path):
     assert settings.config_dir == (tmp_path / "cfg ✓").resolve()
 
 
-def test_saved_old_default_prompt_migrates_to_new_default(tmp_path):
+@pytest.mark.parametrize("mode", ["guided", "autonomous"])
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_saved_old_default_prompts_migrate_to_new_default(tmp_path, lang, mode):
     path = tmp_path / "config.json"
-    path.write_text(json.dumps({"language": "pt", "orchestrator_prompt": t("orchestrator.guided", "pt")}),
-                    encoding="utf-8")
-    config = load_config(path)
-    assert config.orchestrator_prompt == default_orchestrator_prompt("pt", "guided")
-    assert "```text" in config.orchestrator_prompt
+    raw = {"language": lang, "orchestrator_mode": mode}
+    for old in LEGACY_PROMPTS[lang][mode]:
+        path.write_text(json.dumps({**raw, "orchestrator_prompt": old}), encoding="utf-8")
+        assert load_config(path).orchestrator_prompt == default_orchestrator_prompt(lang, mode)
+        # Padrão antigo com um acréscimo do usuário já é um prompt dele: fica como está.
+        path.write_text(json.dumps({**raw, "orchestrator_prompt": old + " Use TDD."}), encoding="utf-8")
+        assert load_config(path).orchestrator_prompt == old + " Use TDD."
+
+
+def test_old_portuguese_default_is_frozen():
+    assert LEGACY_PROMPTS["pt"]["guided"][0] == (
+        "Olá, você é o orquestrador desta sessão no FNK Swarm. Analise o contexto do projeto, divida as "
+        "tarefas e me entregue as instruções e os prompts prontos para eu criar e rodar cada instância manualmente."
+    )
 
 
 def test_old_default_still_syncs_on_language_change():
-    old = AppConfig(language="fr", orchestrator_prompt=t("orchestrator.guided", "fr"))
+    old = AppConfig(language="fr", orchestrator_prompt=LEGACY_PROMPTS["fr"]["guided"][0])
     assert old.with_changes(language="ja").orchestrator_prompt == default_orchestrator_prompt("ja", "guided")
 
 

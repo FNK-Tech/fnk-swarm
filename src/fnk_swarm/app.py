@@ -334,9 +334,11 @@ class FnkSwarmApp(App[None]):
         title = title or self.next_instance_name()
         session = Session(title=title, agent=agent, kind=kind)
         self.sessions[session.id] = session
-        autonomous = kind is SessionKind.ORCHESTRATOR and self.config.orchestrator_mode == "autonomous"
+        orchestrator = kind is SessionKind.ORCHESTRATOR
+        autonomous = orchestrator and self.config.orchestrator_mode == "autonomous"
         panel = AgentPanel(session, spec_for(agent, self.agent_specs), cwd=self.cwd, env=self.agent_env(),
-                           autonomous=autonomous)
+                           autonomous=autonomous,
+                           rule=(lambda: self.config.orchestrator_prompt) if orchestrator else None)
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
         await self.sidebar.add_session(session)
         if activate or self.active_id is None:
@@ -346,14 +348,13 @@ class FnkSwarmApp(App[None]):
         return session
 
     async def start_orchestrator(self) -> Session:
-        """Cria (ou reaproveita) a sessão Orchestrator no topo e envia o prompt configurado."""
+        """Cria (ou reaproveita) a sessão Orchestrator no topo, parada: nada roda até o usuário pedir."""
         if self.orchestrator is not None:
             return self.orchestrator
         return await self.add_session(
             SessionKind.ORCHESTRATOR,
             agent=self.config.default_agent,
             title=t("orchestrator.title", self.language),
-            prompt=self.config.orchestrator_prompt,
         )
 
     async def drain_spawn_queue(self) -> list[Session]:
