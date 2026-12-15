@@ -131,7 +131,10 @@ async def test_switches_are_visible_and_fit(lang, size):
         view = app.query_one(SettingsView)
         for switch in view.saver_switches.values():
             switch.scroll_visible(animate=False)
-            await pilot.pause()
+            for _ in range(40):  # a rolagem só vale após o próximo layout: no CI do Windows pode atrasar
+                await pilot.pause(0.05)
+                if view.region.contains_region(switch.region):
+                    break
             assert switch.region.height == 3 and switch.region.width > 0
             assert view.region.contains_region(switch.region), f"{lang} {size} {switch.region}"
         check_everything(app, f"{lang} {size} token saver")
