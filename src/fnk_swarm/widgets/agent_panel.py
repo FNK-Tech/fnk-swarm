@@ -31,12 +31,21 @@ from textual.widget import Widget
 from textual.widgets import Input, Label, Static
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
-from fnk_swarm.core.live import Event, LiveAgent, Turn, assistant_text, result_text
+from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
+from fnk_swarm.core.stream import (
+    Step,
+    StepState,
+    assistant_items,
+    finished_agent,
+    parent_id,
+    tool_outcomes,
+)
 from fnk_swarm.styles.theme import TOKENS, secondary_for
 from fnk_swarm.widgets._tr import accent_of, tr
 from fnk_swarm.widgets.banner import SessionLogo
+from fnk_swarm.widgets.steps import ActivityLine, StepLine
 
 MAX_COPY_KEYS = 9
 
@@ -154,12 +163,16 @@ class OutputView(VerticalScroll):
 
 
 class Reply:
-    """Uma resposta em andamento: a mensagem da sessão e o widget que a mostra."""
+    """Uma resposta em andamento: a mensagem da sessão e os trechos que a mostram.
+
+    Os passos do agente entram na tela entre os trechos (`split`), nunca no texto da mensagem.
+    """
 
     def __init__(self, panel: AgentPanel, message: Message) -> None:
         self.panel = panel
         self.message = message
-        self.widget: Static | None = None  # só aparece quando há texto
+        self.widget: Static | None = None  # trecho atual; só aparece quando há texto
+        self._last: Static | None = None  # último trecho mostrado (a barra de cópia vem depois)
         self._body = Text(style=TOKENS["text-soft"])
         self._slot = -1
 
@@ -170,7 +183,7 @@ class Reply:
             self.message.content += line + "\n"
             self._body.append(("\n" if self.widget is not None or self._body.plain else "") + line)
         if self.widget is None:
-            self.widget = Static(self._body, classes="response")
+            self.widget = self._last = Static(self._body, classes="response")
             self._slot = len(self.panel.transcript)
             self.panel._mount(self.widget, self._body.plain)
         else:
@@ -179,16 +192,27 @@ class Reply:
 
     def add_block(self, text: str) -> None:
         """Um bloco de texto do assistente, separado do anterior por uma linha em branco."""
-        if text.strip():
-            self.add(("\n" if self.widget is not None else "") + text.strip("\n"))
+        if not text.strip():
+            return
+        text = text.strip("\n")
+        if self.widget is not None:
+            text = "\n" + text
+        elif self.message.content:  # trecho novo: a linha em branco fica só na mensagem
+            self.message.content += "\n"
+        self.add(text)
+
+    def split(self) -> None:
+        """O próximo texto começa outro trecho, depois do que entrar na tela agora."""
+        self.widget = None
+        self._body = Text(style=TOKENS["text-soft"])
 
     def close(self) -> None:
         """Fim da resposta: a barra de cópia, se ela trouxe blocos de código."""
         blocks = extract_code_blocks(self.message.content)
         if blocks:
             self.panel.blocks = blocks
-            if self.widget is not None:
-                self.panel._show(CopyBar(blocks), after=self.widget)
+            if self._last is not None:
+                self.panel._show(CopyBar(blocks), after=self._last)
 
 
 class AgentPanel(Vertical):
@@ -228,6 +252,11 @@ class AgentPanel(Vertical):
         self._extra: Reply | None = None  # resposta de uma vez que o agente começou sozinho
         self._raw_lines: list[str] | None = None  # avisos retidos até saber se o processo subiu
         self._live_stops: set[asyncio.Task[None]] = set()
+        root = cwd or Path.cwd()
+        self._roots = (root, root.resolve())  # o agente pode informar o caminho sem links simbólicos
+        self._steps: dict[str, tuple[StepLine, int]] = {}  # id -> linha e posição no transcript
+        self._active_steps: dict[str, Step] = {}  # em andamento, do mais antigo ao mais novo
+        self._background: set[str] = set()  # subagentes que seguem depois de a vez acabar
         self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
         self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
 
@@ -235,9 +264,11 @@ class AgentPanel(Vertical):
         yield SessionHeader(self.session)
         with OutputView(id="output"):
             yield SessionLogo()  # primeiro filho: antes do "pronto" e do prompt inicial
+        yield ActivityLine()
         yield Input(id="prompt")
 
     def on_mount(self) -> None:
+        self._ticker = self.set_interval(1, self._tick, pause=True)
         self.output.anchor()
         self.relabel()
         self._note(tr(self, "terminal.waiting", name=self.session.title))
@@ -253,6 +284,11 @@ class AgentPanel(Vertical):
         self.query_one("#prompt", Input).placeholder = tr(self, "terminal.placeholder", name=self.session.title)
         for bar in self.query(CopyBar):
             bar.relabel()
+        self.activity.refresh()
+
+    @property
+    def activity(self) -> ActivityLine:
+        return self.query_one(ActivityLine)
 
     @property
     def header(self) -> SessionHeader:
@@ -293,7 +329,7 @@ class AgentPanel(Vertical):
 
     # ---------- saída ----------
 
-    def _mount(self, widget: Static, plain: str) -> None:
+    def _mount(self, widget: Widget, plain: str) -> None:
         self.transcript.append(plain)
         self._show(widget)
 
@@ -331,6 +367,73 @@ class AgentPanel(Vertical):
             return False
         copy_text(self, self.blocks[index - 1], tr(self, "notify.prompt_copied", n=index))
         return True
+
+    # ---------- atividade (passos do agente) ----------
+
+    def _start_activity(self) -> None:
+        self.activity.start()
+        self._ticker.resume()
+
+    def _stop_activity(self) -> None:
+        """Esconde a linha viva, a não ser que outra vez (a mensagem ou uma extra) siga em curso."""
+        if not self.session.is_busy and self._extra is None:
+            for line in self.query(ActivityLine):  # vazio com o painel já desmontado
+                line.stop()
+
+    def _tick(self) -> None:
+        if self._live is not None and not self._live.running and not self.session.is_busy:
+            self._settle_steps()  # morreu fora de uma mensagem: ninguém mais avisaria
+            self._close_extra()
+        if self.activity.display:
+            self.activity.refresh()
+        elif not self._active_steps:
+            self._ticker.pause()
+
+    def _add_step(self, step: Step) -> None:
+        key = step.id or f"#{len(self._steps)}"  # sem id não há como casar o resultado
+        if key in self._steps:
+            return
+        parent = self._steps.get(step.parent)
+        depth = parent[0].depth + 1 if parent else int(bool(step.parent))
+        line = StepLine(step, depth, parent[0].step.target if parent else "")
+        self._steps[key] = (line, len(self.transcript))
+        self._active_steps[key] = step
+        self._mount(line, line.plain())
+        self._ticker.resume()
+        self._show_activity()
+
+    def _finish_step(self, key: str, state: StepState, detail: str = "") -> None:
+        if key not in self._steps:
+            return
+        line, slot = self._steps[key]
+        line.step.state, line.step.detail = state, detail
+        self._active_steps.pop(key, None)
+        line.refresh()
+        self.transcript[slot] = line.plain()
+        self._show_activity()
+
+    def _show_activity(self) -> None:
+        for line in self.query(ActivityLine):
+            line.show_step(next(reversed(self._active_steps.values()), None))
+
+    def _settle_steps(self, parent: str | None = None, *, turn_end: bool = False) -> None:
+        """Passos cujo resultado não virá mais: os de um subagente, os da vez ou todos."""
+        for key, step in list(self._active_steps.items()):
+            owners = self._owners(step)
+            if parent is not None and parent not in owners:
+                continue
+            if turn_end and self._background & owners:
+                continue
+            self._finish_step(key, StepState.STOPPED)
+
+    def _owners(self, step: Step) -> set[str]:
+        owners: set[str] = set()
+        while step.parent and step.parent not in owners:
+            owners.add(step.parent)
+            if step.parent not in self._steps:
+                break
+            step = self._steps[step.parent][0].step
+        return owners
 
     # ---------- tarefas ----------
 
@@ -418,6 +521,7 @@ class AgentPanel(Vertical):
             self._live_reply = None
             reply.close()
             self._set_status(final)
+            self._stop_activity()
             if self._next_agent is not None and self.session.id in self.app.sessions:
                 self.set_agent(self._next_agent)
 
@@ -461,6 +565,7 @@ class AgentPanel(Vertical):
     async def _run_live(self, prompt: str, reply: Reply, first_run: bool) -> bool:
         """Manda a mensagem ao processo da sessão, subindo-o se preciso; a vez acaba no `result`."""
         session = self.session
+        self._start_activity()
         # A conversa existe se o agente já a confirmou. Parada ou falha muito cedo deixa dúvida, e o
         # CLI recusa tanto `--resume` do que não existe quanto `--session-id` repetido: aí, na
         # recusa (o processo sai sem começar a vez), vale uma tentativa do outro jeito.
@@ -546,12 +651,30 @@ class AgentPanel(Vertical):
             self._close_extra()
         kind = event.get("type")
         if kind == "assistant":
-            text = assistant_text(event)
-            if text.strip():
-                reply = self._live_reply if turn is not None else self._extra_reply()
-                if reply is not None:
-                    reply.add_block(text)
+            for item in assistant_items(event, self._roots):
+                # Subagente em segundo plano trabalha fora das vezes: não abre uma resposta.
+                reply = (self._live_reply if turn is not None
+                         else self._extra if parent_id(event) else self._extra_reply())
+                if isinstance(item, Step):
+                    for shown in (self._live_reply, self._extra):
+                        if shown is not None:
+                            shown.split()
+                    self._add_step(item)
+                elif reply is not None:
+                    reply.add_block(item)
+        elif kind == "user":
+            for outcome in tool_outcomes(event):
+                self._finish_step(outcome.id, StepState.OK if outcome.ok else StepState.ERROR, outcome.detail)
+                if outcome.background:
+                    self._background.add(outcome.id)
+                else:
+                    self._settle_steps(outcome.id)
+        elif kind == "system":
+            if agent := finished_agent(event):
+                self._background.discard(agent)
+                self._settle_steps(agent)
         elif kind == "result":
+            self._settle_steps(turn_end=True)
             if turn is None:
                 self._close_extra()
             else:
@@ -576,18 +699,21 @@ class AgentPanel(Vertical):
             # Com uma mensagem na fila, entra antes dela: `last_reply()` segue sendo a resposta certa.
             messages.insert(len(messages) - 2 if self._live_reply is not None else len(messages), message)
             self._extra = Reply(self, message)
+            self._start_activity()
         return self._extra
 
     def _close_extra(self) -> None:
         extra, self._extra = self._extra, None
         if extra is not None:
             extra.close()
+            self._stop_activity()
 
     async def _stop_live(self, *, keep: bool = False) -> None:
         live = self._live
         if live is None:
             return
         await live.stop()
+        self._settle_steps()
         if not keep:
             self._live = None
             self._close_extra()
@@ -599,6 +725,7 @@ class AgentPanel(Vertical):
         if live is None:
             return
         live.mute()
+        self._settle_steps()
         self._close_extra()
         task = asyncio.create_task(live.stop())
         self._live_stops.add(task)
