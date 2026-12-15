@@ -35,6 +35,11 @@ class Message:
     created_at: float = field(default_factory=time.time)
 
 
+def instance_name(number: int) -> str:
+    """Nome padrão de uma instância, igual em todos os idiomas."""
+    return f"instance {number}"
+
+
 @dataclass
 class Session:
     title: str
@@ -49,6 +54,18 @@ class Session:
     runs: int = 0  # quantas tarefas já foram enviadas ao agente
     # Pasta e branch próprias da instância; None = trabalha na pasta atual do app.
     worktree: Worktree | None = None
+    # Só instâncias: fixo enquanto a instância existir (`fnk-swarm delete <número>`).
+    number: int | None = None
+
+    @property
+    def shows_number(self) -> bool:
+        """O número precisa aparecer à parte? Não, se o título já é `instance <número>`."""
+        return self.number is not None and self.title != instance_name(self.number)
+
+    @property
+    def label(self) -> str:
+        """Título com o número visível: `2 · auth-api`, ou só `instance 2`."""
+        return f"{self.number} · {self.title}" if self.shows_number else self.title
 
     @property
     def is_busy(self) -> bool:

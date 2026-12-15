@@ -65,14 +65,17 @@ def test_portuguese_orchestrator_prompts_match_spec():
     )
     assert default_orchestrator_prompt("pt", "autonomous") == (
         PT_RULE + "Quando o usuário disser o que quer, divida o trabalho em tarefas e crie as instâncias "
-        "necessárias com o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
+        "necessárias com o comando 'fnk-swarm new --name <nome> --prompt <instrucao>'. "
+        "Cada instância tem um número fixo, mostrado na lista de instâncias atuais. "
+        "Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'."
     )
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_autonomous_prompt_teaches_spawn_command(lang):
+def test_autonomous_prompt_teaches_new_and_delete(lang):
     prompt = default_orchestrator_prompt(lang, "autonomous")
-    assert re.search(r"'fnk-swarm spawn --name <[^>]+> --prompt <[^>]+>'", prompt)
+    assert re.search(r"'fnk-swarm new --name <[^>]+> --prompt <[^>]+>'", prompt)
+    assert re.search(r"'fnk-swarm delete <[^>]+>'", prompt) and "spawn" not in prompt
     assert re.search(r"FNK[ -]Swarm", prompt)  # alemão: "FNK-Swarm-Sitzung"
     assert default_orchestrator_prompt(lang, "guided") != prompt
 
@@ -105,7 +108,7 @@ def test_guided_prompt_asks_for_isolated_text_blocks(lang):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-@pytest.mark.parametrize("mode,other,count", [("guided", "autonomous", 2), ("autonomous", "guided", 1)])
+@pytest.mark.parametrize("mode,other,count", [("guided", "autonomous", 2), ("autonomous", "guided", 2)])
 def test_old_defaults_are_still_recognized(lang, mode, other, count):
     current = default_orchestrator_prompt(lang, mode)
     assert is_default_prompt(current, lang, mode)

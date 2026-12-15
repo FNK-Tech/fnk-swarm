@@ -36,7 +36,7 @@ class DiffView(VerticalScroll):
     def lines(self, session: Session | None) -> list[Content]:
         outputs = [m for m in session.messages if m.role is Role.AGENT and m.content] if session else []
         if not session or not outputs:
-            name = session.title if session else "—"
+            name = session.label if session else "—"
             return [_line("[$text-muted]$t[/]", t=tr(self, "diff.empty", name=name))]
         out = []
         for raw in MOCK_DIFF.splitlines():

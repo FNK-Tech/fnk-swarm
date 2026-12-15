@@ -107,6 +107,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter or y confirm · Esc or n cancel",
         "notify.cannot_delete": "The Orchestrator can't be removed.",
         "notify.deleted": "{name} deleted.",
+        "notify.no_instance": "There is no instance {number}.",
         "prompt.name_placeholder": "Agent name (blank: {name})",
         "prompt.hint": "Tab next field · Enter start · Esc cancel",
         "notify.renamed": "Renamed to {name}.",
@@ -156,6 +157,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Arctic white",
         "theme.custom": "Custom",
         "orchestrator.title": "Orchestrator",
+        "orchestrator.instances": "Current instances (number · name, agent):",
+        "orchestrator.no_instances": "There are no instances right now.",
         "orchestrator.guided": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -172,7 +175,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "Do not analyze the project or start anything on your own: act only on what the user asks for and, "
             "if the request is unclear, ask first. "
             "When the user says what they want, split the work into tasks and create the necessary instances "
-            "with the command 'fnk-swarm spawn --name <name> --prompt <instruction>'."
+            "with the command 'fnk-swarm new --name <name> --prompt <instruction>'. "
+            "Each instance has a fixed number, shown in the list of current instances. "
+            "Delete instances only when the user asks for it, with the command 'fnk-swarm delete <number>'."
         ),
     },
     # --------------------------------------------------------------- Português
@@ -247,6 +252,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter ou y confirma · Esc ou n cancela",
         "notify.cannot_delete": "O Orquestrador não pode ser removido.",
         "notify.deleted": "{name} deletado.",
+        "notify.no_instance": "Não existe a instância {number}.",
         "prompt.name_placeholder": "Nome do agente (vazio: {name})",
         "prompt.hint": "Tab próximo campo · Enter inicia · Esc cancela",
         "notify.renamed": "Renomeada para {name}.",
@@ -296,6 +302,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Branco ártico",
         "theme.custom": "Personalizado",
         "orchestrator.title": "Orquestrador",
+        "orchestrator.instances": "Instâncias atuais (número · nome, agente):",
+        "orchestrator.no_instances": "Não há instâncias no momento.",
         "orchestrator.guided": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -312,7 +320,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "Não analise o projeto nem comece nada por conta própria: aja apenas sobre o que o usuário pedir e, "
             "se o pedido não estiver claro, pergunte antes. "
             "Quando o usuário disser o que quer, divida o trabalho em tarefas e crie as instâncias necessárias "
-            "com o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
+            "com o comando 'fnk-swarm new --name <nome> --prompt <instrucao>'. "
+            "Cada instância tem um número fixo, mostrado na lista de instâncias atuais. "
+            "Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'."
         ),
     },
     # ----------------------------------------------------------------- Español
@@ -387,6 +397,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter o y confirma · Esc o n cancela",
         "notify.cannot_delete": "El Orquestador no se puede eliminar.",
         "notify.deleted": "{name} eliminado.",
+        "notify.no_instance": "No existe la instancia {number}.",
         "prompt.name_placeholder": "Nombre del agente (vacío: {name})",
         "prompt.hint": "Tab campo siguiente · Enter inicia · Esc cancela",
         "notify.renamed": "Renombrada a {name}.",
@@ -436,6 +447,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Blanco ártico",
         "theme.custom": "Personalizado",
         "orchestrator.title": "Orquestador",
+        "orchestrator.instances": "Instancias actuales (número · nombre, agente):",
+        "orchestrator.no_instances": "No hay instancias en este momento.",
         "orchestrator.guided": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -452,7 +465,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "No analices el proyecto ni empieces nada por tu cuenta: actúa solo sobre lo que pida el usuario y, "
             "si la petición no está clara, pregunta antes. "
             "Cuando el usuario diga lo que quiere, divide el trabajo en tareas y crea las instancias necesarias "
-            "con el comando 'fnk-swarm spawn --name <nombre> --prompt <instruccion>'."
+            "con el comando 'fnk-swarm new --name <nombre> --prompt <instruccion>'. "
+            "Cada instancia tiene un número fijo, que aparece en la lista de instancias actuales. "
+            "Borra instancias solo cuando el usuario lo pida, con el comando 'fnk-swarm delete <numero>'."
         ),
     },
     # ---------------------------------------------------------------- Français
@@ -527,6 +542,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Entrée ou y confirme · Esc ou n annule",
         "notify.cannot_delete": "L'Orchestrateur ne peut pas être supprimé.",
         "notify.deleted": "{name} supprimé.",
+        "notify.no_instance": "L'instance {number} n'existe pas.",
         "prompt.name_placeholder": "Nom de l'agent (vide : {name})",
         "prompt.hint": "Tab champ suivant · Entrée lance · Esc annule",
         "notify.renamed": "Renommée en {name}.",
@@ -576,6 +592,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Blanc arctique",
         "theme.custom": "Personnalisé",
         "orchestrator.title": "Orchestrateur",
+        "orchestrator.instances": "Instances actuelles (numéro · nom, agent) :",
+        "orchestrator.no_instances": "Il n'y a aucune instance pour le moment.",
         "orchestrator.guided": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -592,7 +610,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "N'analyse pas le projet et ne commence rien de ta propre initiative : agis uniquement sur ce que "
             "l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la question. "
             "Quand l'utilisateur dit ce qu'il veut, divise le travail en tâches et crée les instances nécessaires "
-            "avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction>'."
+            "avec la commande 'fnk-swarm new --name <nom> --prompt <instruction>'. "
+            "Chaque instance a un numéro fixe, indiqué dans la liste des instances actuelles. "
+            "Ne supprime des instances que si l'utilisateur le demande, avec la commande 'fnk-swarm delete <numero>'."
         ),
     },
     # ----------------------------------------------------------------- Deutsch
@@ -667,6 +687,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter oder y bestätigt · Esc oder n bricht ab",
         "notify.cannot_delete": "Der Orchestrator kann nicht entfernt werden.",
         "notify.deleted": "{name} gelöscht.",
+        "notify.no_instance": "Es gibt keine Instanz {number}.",
         "prompt.name_placeholder": "Agentenname (leer: {name})",
         "prompt.hint": "Tab nächstes Feld · Enter startet · Esc bricht ab",
         "notify.renamed": "Umbenannt in {name}.",
@@ -716,6 +737,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Arktisweiß",
         "theme.custom": "Benutzerdefiniert",
         "orchestrator.title": "Orchestrator",
+        "orchestrator.instances": "Aktuelle Instanzen (Nummer · Name, Agent):",
+        "orchestrator.no_instances": "Derzeit gibt es keine Instanzen.",
         "orchestrator.guided": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -732,7 +755,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "Analysiere das Projekt nicht und beginne nichts von dir aus: Handle nur nach dem, was der Benutzer "
             "verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. "
             "Wenn der Benutzer sagt, was er möchte, teile die Arbeit in Aufgaben auf und erstelle die nötigen "
-            "Instanzen mit dem Befehl 'fnk-swarm spawn --name <name> --prompt <anweisung>'."
+            "Instanzen mit dem Befehl 'fnk-swarm new --name <name> --prompt <anweisung>'. "
+            "Jede Instanz hat eine feste Nummer, die in der Liste der aktuellen Instanzen steht. "
+            "Lösche Instanzen nur, wenn der Benutzer es verlangt, mit dem Befehl 'fnk-swarm delete <nummer>'."
         ),
     },
     # ----------------------------------------------------------------- Русский
@@ -807,6 +832,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter или y — подтвердить · Esc или n — отмена",
         "notify.cannot_delete": "Оркестратор нельзя удалить.",
         "notify.deleted": "{name} удалён.",
+        "notify.no_instance": "Экземпляра {number} не существует.",
         "prompt.name_placeholder": "Имя агента (пусто: {name})",
         "prompt.hint": "Tab — следующее поле · Enter — запуск · Esc — отмена",
         "notify.renamed": "Переименовано в {name}.",
@@ -856,6 +882,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "Арктический белый",
         "theme.custom": "Свой",
         "orchestrator.title": "Оркестратор",
+        "orchestrator.instances": "Текущие экземпляры (номер · имя, агент):",
+        "orchestrator.no_instances": "Сейчас экземпляров нет.",
         "orchestrator.guided": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -872,7 +900,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "Не анализируй проект и ничего не начинай по собственной инициативе: действуй только по запросу "
             "пользователя, а если запрос неясен, сначала уточни. "
             "Когда пользователь скажет, чего он хочет, раздели работу на задачи и создай нужные экземпляры "
-            "командой 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
+            "командой 'fnk-swarm new --name <имя> --prompt <инструкция>'. "
+            "У каждого экземпляра есть постоянный номер, он указан в списке текущих экземпляров. "
+            "Удаляй экземпляры только по просьбе пользователя командой 'fnk-swarm delete <номер>'."
         ),
     },
     # -------------------------------------------------------- 中文（简体）
@@ -947,6 +977,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter 或 y 确认 · Esc 或 n 取消",
         "notify.cannot_delete": "编排器不能删除。",
         "notify.deleted": "已删除 {name}。",
+        "notify.no_instance": "实例 {number} 不存在。",
         "prompt.name_placeholder": "智能体名称（留空：{name}）",
         "prompt.hint": "Tab 下一项 · Enter 开始 · Esc 取消",
         "notify.renamed": "已重命名为 {name}。",
@@ -996,6 +1027,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "极地白",
         "theme.custom": "自定义",
         "orchestrator.title": "编排器",
+        "orchestrator.instances": "当前实例（编号 · 名称，智能体）：",
+        "orchestrator.no_instances": "目前没有实例。",
         "orchestrator.guided": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -1008,7 +1041,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
             "不要自行分析项目或开始任何工作：只处理用户提出的要求；如果要求不清楚，请先提问。"
-            "当用户说明需求后，把工作拆分为任务，并使用命令 'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
+            "当用户说明需求后，把工作拆分为任务，并使用命令 'fnk-swarm new --name <名称> --prompt <指令>' 创建所需的实例。"
+            "每个实例都有固定编号，显示在当前实例列表中。"
+            "只有在用户要求时才删除实例，使用命令 'fnk-swarm delete <编号>'。"
         ),
     },
     # ------------------------------------------------------------------ 日本語
@@ -1083,6 +1118,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter か y で確定 · Esc か n でキャンセル",
         "notify.cannot_delete": "オーケストレーターは削除できません。",
         "notify.deleted": "{name} を削除しました。",
+        "notify.no_instance": "インスタンス {number} は存在しません。",
         "prompt.name_placeholder": "エージェント名（空欄: {name}）",
         "prompt.hint": "Tab で次へ · Enter で開始 · Esc でキャンセル",
         "notify.renamed": "{name} に名前を変更しました。",
@@ -1132,6 +1168,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "アークティックホワイト",
         "theme.custom": "カスタム",
         "orchestrator.title": "オーケストレーター",
+        "orchestrator.instances": "現在のインスタンス（番号 · 名前、エージェント）：",
+        "orchestrator.no_instances": "現在、インスタンスはありません。",
         "orchestrator.guided": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1148,7 +1186,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "自分の判断でプロジェクトを分析したり作業を始めたりせず、ユーザーが依頼したことだけに対応し、"
             "依頼が不明確な場合は先に質問してください。"
             "ユーザーが要望を伝えたら、作業をタスクに分割し、"
-            "コマンド 'fnk-swarm spawn --name <名前> --prompt <指示>' で必要なインスタンスを作成してください。"
+            "コマンド 'fnk-swarm new --name <名前> --prompt <指示>' で必要なインスタンスを作成してください。"
+            "各インスタンスには固定の番号があり、現在のインスタンス一覧に表示されます。"
+            "インスタンスの削除は、ユーザーが依頼したときだけ、コマンド 'fnk-swarm delete <番号>' で行ってください。"
         ),
     },
     # ------------------------------------------------------------------ 한국어
@@ -1223,6 +1263,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "delete.hint": "Enter 또는 y 확인 · Esc 또는 n 취소",
         "notify.cannot_delete": "오케스트레이터는 삭제할 수 없습니다.",
         "notify.deleted": "{name}을(를) 삭제했습니다.",
+        "notify.no_instance": "인스턴스 {number}이(가) 없습니다.",
         "prompt.name_placeholder": "에이전트 이름 (비우면: {name})",
         "prompt.hint": "Tab 다음 칸 · Enter 시작 · Esc 취소",
         "notify.renamed": "{name}(으)로 이름을 바꿨습니다.",
@@ -1272,6 +1313,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "theme.arctic-white": "아크틱 화이트",
         "theme.custom": "사용자 지정",
         "orchestrator.title": "오케스트레이터",
+        "orchestrator.instances": "현재 인스턴스(번호 · 이름, 에이전트):",
+        "orchestrator.no_instances": "현재 인스턴스가 없습니다.",
         "orchestrator.guided": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
@@ -1288,7 +1331,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "스스로 프로젝트를 분석하거나 어떤 일도 시작하지 마세요. 사용자가 요청한 것만 처리하고, "
             "요청이 명확하지 않으면 먼저 질문하세요. "
             "사용자가 원하는 것을 말하면 작업을 나누고 "
-            "'fnk-swarm spawn --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 만드세요."
+            "'fnk-swarm new --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 만드세요. "
+            "각 인스턴스에는 고정 번호가 있으며 현재 인스턴스 목록에 표시됩니다. "
+            "인스턴스는 사용자가 요청할 때만 'fnk-swarm delete <번호>' 명령으로 삭제하세요."
         ),
     },
 }

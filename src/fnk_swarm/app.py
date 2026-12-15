@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
+from itertools import count
 from pathlib import Path
 
 from textual import events, on
@@ -15,7 +16,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import ContentSwitcher, Input, TextArea
+from textual.widgets import ContentSwitcher, Input, Label, TextArea
 from textual.worker import Worker, WorkerState
 
 from fnk_swarm.core import spawn, update, worktree as git_worktree
@@ -30,7 +31,7 @@ from fnk_swarm.core.agents import (
 )
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
 from fnk_swarm.core.i18n import t
-from fnk_swarm.core.models import Session, SessionKind, SessionStatus
+from fnk_swarm.core.models import Session, SessionKind, SessionStatus, instance_name
 from fnk_swarm.styles import MAIN_CSS
 from fnk_swarm.styles.theme import make_theme, secondary_for
 from fnk_swarm.widgets import (
@@ -141,7 +142,8 @@ class FnkSwarmApp(App[None]):
         self.cwd = cwd
         self.check_updates = check_updates  # só o `main()` liga: testes nunca consultam a rede
         self.update_ready = False
-        self.sessions: dict[str, Session] = {}
+        self.sessions: dict[str, Session] = {}  # na ordem da sidebar
+        self._drain_lock = asyncio.Lock()
         self.active_id: str | None = None
         self.view = "terminal"
         self.layout_mode = "wide"
@@ -303,6 +305,14 @@ class FnkSwarmApp(App[None]):
     def orchestrator(self) -> Session | None:
         return next((s for s in self.sessions.values() if s.kind is SessionKind.ORCHESTRATOR), None)
 
+    @property
+    def instances(self) -> list[Session]:
+        """Instâncias por número, sem o Orquestrador."""
+        return [s for s in self.sessions.values() if s.kind is SessionKind.INSTANCE]
+
+    def instance_by_number(self, number: int) -> Session | None:
+        return next((s for s in self.instances if s.number == number), None)
+
     # ---------- sessões ----------
 
     def agent_options(self) -> list[tuple[str, str]]:
@@ -315,7 +325,7 @@ class FnkSwarmApp(App[None]):
         ]
 
     def agent_env(self) -> dict[str, str]:
-        """Ambiente extra dos agentes: o `fnk-swarm spawn` do filho cai na mesma fila."""
+        """Ambiente extra dos agentes: o `fnk-swarm new`/`delete`/`spawn` do filho cai na mesma fila."""
         env: dict[str, str] = {}
         if self.settings.data_dir is not None:
             env["FNK_SWARM_DATA_DIR"] = str(self.settings.data_dir)
@@ -324,6 +334,13 @@ class FnkSwarmApp(App[None]):
     def token_saver_rule(self, agent: str) -> str:
         """Regra de economia, no idioma atual, se `agent` está marcado nas Settings; senão, vazio."""
         return t("token_saver.rule", self.language) if agent in self.config.token_saver_agents else ""
+
+    def orchestrator_rule(self) -> str:
+        """Regra da config + instâncias atuais. Sem nada volátil (status...): mudou, é reenviada."""
+        rows = [f"- {s.number} · {s.title} ({s.agent})" for s in self.instances]
+        listing = ("\n".join([t("orchestrator.instances", self.language), *rows]) if rows
+                   else t("orchestrator.no_instances", self.language))
+        return f"{self.config.orchestrator_prompt}\n\n{listing}"
 
     async def add_session(
         self,
@@ -342,19 +359,24 @@ class FnkSwarmApp(App[None]):
         roda em segundo plano; até terminar, a sessão fica ocupada e `prompt` espera.
         """
         agent = agent or self.config.default_agent
-        title = title or self.next_instance_name()
-        session = Session(title=title, agent=agent, kind=kind)
+        number = self.next_instance_number() if kind is SessionKind.INSTANCE else None
+        session = Session(title=title or instance_name(number or 0), agent=agent, kind=kind, number=number)
         prepare = self.cwd is not None and kind is SessionKind.INSTANCE
         if prepare:
             session.status = SessionStatus.RUNNING  # `send` recusa tarefas até a pasta existir
+        # Sem `await` desde a escolha do número: duas criações seguidas não pegam o mesmo.
         self.sessions[session.id] = session
+        self.sessions = dict(sorted(self.sessions.items(), key=lambda item: item[1].number or 0))
         orchestrator = kind is SessionKind.ORCHESTRATOR
         autonomous = orchestrator and self.config.orchestrator_mode == "autonomous"
         panel = AgentPanel(session, spec_for(agent, self.agent_specs), cwd=self.cwd, env=self.agent_env(),
                            autonomous=autonomous,
-                           rule=(lambda: self.config.orchestrator_prompt) if orchestrator else None,
+                           rule=self.orchestrator_rule if orchestrator else None,
                            saver=self.token_saver_rule)
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
+        if number is not None:
+            await panel.header.mount(Label(f"{number} ·", classes="session-number"), before="#session-info")
+            self._show_number(session)
         await self.sidebar.add_session(session)
         if activate or self.active_id is None:
             self.activate(session.id, focus_input=focus_input)
@@ -363,6 +385,11 @@ class FnkSwarmApp(App[None]):
         elif prompt:
             await panel.send(prompt)
         return session
+
+    def _show_number(self, session: Session) -> None:
+        """Número no cabeçalho do terminal, quando o título não o mostra."""
+        for label in self.panel_for(session).query(".session-number"):
+            label.display = session.shows_number
 
     async def _prepare_workspace(self, session: Session, panel: AgentPanel, worktree: bool,
                                  prompt: str | None) -> None:
@@ -380,7 +407,7 @@ class FnkSwarmApp(App[None]):
                     reason = exc.detail or t(f"worktree.{exc.reason}", self.language)
                 else:
                     reason = str(exc)
-                failure = t("worktree.fallback", self.language, name=session.title, reason=reason)
+                failure = t("worktree.fallback", self.language, name=session.label, reason=reason)
         branch = tree.branch if tree else await asyncio.to_thread(git_worktree.current_branch, self.cwd)
         session.worktree = tree
         if session.id not in self.sessions:  # fechada enquanto o git rodava
@@ -399,7 +426,8 @@ class FnkSwarmApp(App[None]):
         if prompt:
             await panel.send(prompt)
 
-    async def _discard_worktree(self, session: Session, runs: Sequence[Worker]) -> None:
+    async def _discard_worktree(self, session: Session, runs: Sequence[Worker],
+                                by_command: bool = False) -> None:
         """Depois que o agente parou, apaga o worktree sem trabalho; o que ficar é avisado."""
         tree = session.worktree
         if tree is None:
@@ -413,8 +441,14 @@ class FnkSwarmApp(App[None]):
         if result.path_removed and result.branch_removed:
             return
         key = "worktree.branch_kept" if result.path_removed else "worktree.kept"
-        self.notify(t(key, self.language, name=session.title, path=tree.path, branch=tree.branch),
-                    timeout=15, markup=False)
+        text = t(key, self.language, name=session.label, path=tree.path, branch=tree.branch)
+        self.notify(text, timeout=15, markup=False)
+        if by_command:
+            self._note_orchestrator(text)
+
+    def _note_orchestrator(self, text: str) -> None:
+        if self.orchestrator is not None:
+            self.panel_for(self.orchestrator)._note(text)
 
     async def start_orchestrator(self) -> Session:
         """Cria (ou reaproveita) a sessão Orchestrator no topo, parada: nada roda até o usuário pedir."""
@@ -427,24 +461,40 @@ class FnkSwarmApp(App[None]):
         )
 
     async def drain_spawn_queue(self) -> list[Session]:
-        """Cria as instâncias pedidas por `fnk-swarm spawn` (modo autônomo)."""
-        if self.settings.data_dir is None:
-            return []
+        """Executa, na ordem, os pedidos de `fnk-swarm spawn`/`new`/`delete`. Devolve as criadas."""
+        if self.settings.data_dir is None or self._drain_lock.locked():
+            return []  # o que sobrar fica para a próxima volta, depois do que já está em curso
         created = []
-        for request in spawn.drain(self.settings.data_dir):
-            created.append(await self.add_session(
-                SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
-                activate=False,
-            ))
+        async with self._drain_lock:
+            for request in spawn.drain(self.settings.data_dir):
+                if isinstance(request, spawn.DeleteRequest):
+                    for number in request.numbers:
+                        await self._delete_by_command(number)
+                    continue
+                created.append(await self.add_session(
+                    SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
+                    activate=False, worktree=request.worktree,
+                ))
         return created
 
+    async def _delete_by_command(self, number: int) -> None:
+        session = self.instance_by_number(number)
+        if session is None:
+            text = t("notify.no_instance", self.language, number=number)
+            self.notify(text, severity="warning")
+        else:
+            await self.remove_session(session.id, by_command=True)
+            text = t("notify.deleted", self.language, name=session.label)
+            self.notify(text, markup=False)
+        self._note_orchestrator(text)
+
+    def next_instance_number(self) -> int:
+        """Menor número livre (preenche buracos)."""
+        used = {s.number for s in self.instances}
+        return next(n for n in count(1) if n not in used)
+
     def next_instance_name(self) -> str:
-        """Menor `agent-N` ainda não usado (agent-1, agent-2, ...)."""
-        used = {s.title for s in self.sessions.values()}
-        n = 1
-        while f"agent-{n}" in used:
-            n += 1
-        return f"agent-{n}"
+        return instance_name(self.next_instance_number())
 
     def activate(self, session_id: str | None, *, focus_input: bool = False) -> None:
         """Mostra a sessão. Por padrão NÃO entra no Input (fica em NORMAL)."""
@@ -473,7 +523,9 @@ class FnkSwarmApp(App[None]):
     def _focus_workspace(self, focus_input: bool = False) -> None:
         panel = self.active_panel()
         if self.view == "settings":
-            self.query_one(SettingsView).focus_first()
+            settings = self.query_one(SettingsView)
+            if not settings.has_focus_within:  # um `delete` da fila não tira o usuário do campo
+                settings.focus_first()
             return
         if panel and self.view == "terminal" and focus_input:
             panel.focus_input()  # INSERT só quando pedido (nova instância nomeada, `i`)
@@ -526,20 +578,26 @@ class FnkSwarmApp(App[None]):
     # ---------- ações ----------
 
     def action_new_agent(self) -> None:
-        """`n` / `Ctrl+N`: pede o nome (próximo agent-N) e o agente (o padrão) e cria."""
+        """`n` / `Ctrl+N`: pede o nome (próximo `instance N`) e o agente (o padrão) e cria."""
+        suggested = self.next_instance_name()
         self.push_screen(
-            NameScreen(self.next_instance_name(), self.agent_options(), self.config.default_agent),
-            self._create_named_instance,
+            NameScreen(suggested, self.agent_options(), self.config.default_agent),
+            lambda result: self._create_named_instance(result, suggested),
         )
 
-    async def _create_named_instance(self, result: tuple[str, str, bool] | None) -> None:
+    async def _create_named_instance(self, result: tuple[str, str, bool] | None, suggested: str) -> None:
         if not result:
             return
         name, agent, worktree = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, focus_input=True,
-                               worktree=worktree)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=self._own_name(name, suggested),
+                               focus_input=True, worktree=worktree)
+
+    @staticmethod
+    def _own_name(name: str, suggested: str) -> str | None:
+        """Nome sugerido aceito = None: o número pode ter mudado com o diálogo aberto (fila)."""
+        return None if name == suggested else name
 
     def action_insert(self) -> None:
         """`i`: entra no modo INSERT no Input da sessão ativa."""
@@ -568,6 +626,7 @@ class FnkSwarmApp(App[None]):
         session.title = name
         self.sidebar.update_session(session)
         self.panel_for(session).relabel()
+        self._show_number(session)
         self.notify(t("notify.renamed", self.language, name=name))
 
     def action_copy_reply(self) -> None:
@@ -584,19 +643,21 @@ class FnkSwarmApp(App[None]):
         panel.copy_block(index)
 
     def action_new_agent_prompt(self) -> None:
+        suggested = self.next_instance_name()
         self.push_screen(
-            PromptScreen(self.next_instance_name(), self.agent_options(), self.config.default_agent),
-            self._start_agent_with_prompt,
+            PromptScreen(suggested, self.agent_options(), self.config.default_agent),
+            lambda result: self._start_agent_with_prompt(result, suggested),
         )
 
-    async def _start_agent_with_prompt(self, result: tuple[str, str, str, bool] | None) -> None:
+    async def _start_agent_with_prompt(self, result: tuple[str, str, str, bool] | None,
+                                       suggested: str) -> None:
         if not result:
             return
         name, prompt, agent, worktree = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, prompt=prompt,
-                               worktree=worktree)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=self._own_name(name, suggested),
+                               prompt=prompt, worktree=worktree)
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")
@@ -620,19 +681,20 @@ class FnkSwarmApp(App[None]):
         if self.active_id:
             await self.remove_session(self.active_id)
 
-    async def remove_session(self, session_id: str) -> None:
+    async def remove_session(self, session_id: str, *, by_command: bool = False) -> None:
         """Para o agente (se RUNNING), tira painel e item da sidebar e ativa a vizinha.
 
         O worktree da instância é tratado em segundo plano (`_discard_worktree`).
         """
-        ids = list(self.sessions)
-        index = ids.index(session_id)
+        if session_id not in self.sessions:
+            return  # já está sendo fechada (ex.: `delete` da fila e Ctrl+W ao mesmo tempo)
+        index = list(self.sessions).index(session_id)
         session = self.sessions.pop(session_id)
         panel = self.panel_for(session)
         runs = [w for w in self.workers if w.node is panel and w.group == "run"]
         panel.cancel_run()
         if session.worktree is not None:
-            self.run_worker(self._discard_worktree(session, runs), group="worktree")
+            self.run_worker(self._discard_worktree(session, runs, by_command), group="worktree")
         await panel.remove()
         await self.sidebar.remove_session(session_id)
         if self.active_id != session_id:
@@ -653,9 +715,9 @@ class FnkSwarmApp(App[None]):
         async def confirmed(ok: bool | None) -> None:
             if ok and session.id in self.sessions:
                 await self.remove_session(session.id)
-                self.notify(t("notify.deleted", self.language, name=session.title))
+                self.notify(t("notify.deleted", self.language, name=session.label), markup=False)
 
-        self.push_screen(ConfirmScreen(t("delete.title", self.language, name=session.title)), confirmed)
+        self.push_screen(ConfirmScreen(t("delete.title", self.language, name=session.label)), confirmed)
 
     def _cycle_session(self, step: int) -> None:
         ids = list(self.sessions)
@@ -695,6 +757,12 @@ class FnkSwarmApp(App[None]):
 # ---------- linha de comando ----------
 
 
+def instance_number(text: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,6}", text) or int(text) == 0:
+        raise argparse.ArgumentTypeError(f"{text!r} is not an instance number (1, 2, 3...)")
+    return int(text)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fnk-swarm",
@@ -707,6 +775,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--name", required=True, help="instance name shown in the sidebar")
     sp.add_argument("--prompt", required=True, help="task sent to the agent")
     sp.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
+    new = sub.add_parser("new", help="create an instance in the running FNK Swarm")
+    new.add_argument("--name", default=None, help="instance name (default: 'instance N')")
+    new.add_argument("--prompt", default=None, help="task sent to the agent (default: none, stays idle)")
+    new.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
+    new.add_argument("--main", action="store_true",
+                     help="work in the current folder instead of a new git worktree")
+    delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
+    delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
+                        help="instance number shown in the sidebar")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
 
@@ -742,16 +819,42 @@ def run_spawn(name: str, prompt: str, agent: str | None) -> int:
     return 0
 
 
+def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: bool) -> int:
+    data_dir = load_settings().data_dir
+    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
+        raise ConfigError("diretório de dados indefinido")
+    path = spawn.enqueue_new(data_dir, name=name, prompt=prompt, agent=agent, worktree=worktree)
+    if agent and find_executable(agent.strip()) is None:
+        print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
+    print(f"queued new {name or 'instance'!r} -> {path.name}")
+    return 0
+
+
+def run_delete(numbers: Sequence[int]) -> int:
+    data_dir = load_settings().data_dir
+    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
+        raise ConfigError("diretório de dados indefinido")
+    path = spawn.enqueue_delete(data_dir, numbers)
+    print(f"queued delete {', '.join(map(str, numbers))} -> {path.name}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
     args = build_parser().parse_args(argv)
     try:
         if args.command == "update":
             raise SystemExit(run_update())
-        if args.command == "spawn":
+        if args.command in ("spawn", "new", "delete"):
             try:
-                raise SystemExit(run_spawn(args.name, args.prompt, args.agent))
-            except ValueError as exc:
+                if args.command == "new":
+                    code = run_new(args.name, args.prompt, args.agent, not args.main)
+                elif args.command == "delete":
+                    code = run_delete(args.numbers)
+                else:
+                    code = run_spawn(args.name, args.prompt, args.agent)
+                raise SystemExit(code)
+            except (ValueError, OSError) as exc:
                 print(f"fnk-swarm: {exc}", file=sys.stderr)
                 raise SystemExit(2) from exc
         cwd = Path.cwd()  # agentes e Orquestrador rodam na pasta de onde o usuário chamou

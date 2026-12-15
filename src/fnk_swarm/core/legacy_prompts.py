@@ -1,6 +1,7 @@
 """Padrões antigos do prompt do Orquestrador, congelados: servem só para migrar config.json salvo.
 
-Até a 0.9.1 o prompt era enviado sozinho ao abrir o app. Não edite nem traduza de novo: um
+Até a 0.9.1 o prompt era enviado sozinho ao abrir o app; o 2º `autonomous` é o que ensinava
+`fnk-swarm spawn`, antes de existirem `new` e `delete`. Não edite nem traduza de novo: um
 config.json antigo só é reconhecido se o texto for idêntico. Se os padrões atuais de `i18n.py`
 mudarem, acrescente aqui os que saírem.
 """
@@ -30,6 +31,14 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 " the necessary instances using the command 'fnk-swarm spawn --name <name> --prompt <instru"
                 "ction>'."
             ),
+            (
+                "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestra"
+                "te: do not edit, create or delete files, and do not carry out the task yourself. Do not ana"
+                "lyze the project or start anything on your own: act only on what the user asks for and, if "
+                "the request is unclear, ask first. When the user says what they want, split the work into t"
+                "asks and create the necessary instances with the command 'fnk-swarm spawn --name <name> --p"
+                "rompt <instruction>'."
+            ),
         ),
     },
     "pt": {
@@ -51,6 +60,14 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
             (
                 "Olá, você é o orquestrador desta sessão no FNK Swarm. Divida as tarefas e crie as instânci"
                 "as necessárias usando o comando 'fnk-swarm spawn --name <nome> --prompt <instrucao>'."
+            ),
+            (
+                "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: não edite"
+                ", crie nem apague arquivos e não execute a tarefa você mesmo. Não analise o projeto nem com"
+                "ece nada por conta própria: aja apenas sobre o que o usuário pedir e, se o pedido não estiv"
+                "er claro, pergunte antes. Quando o usuário disser o que quer, divida o trabalho em tarefas "
+                "e crie as instâncias necessárias com o comando 'fnk-swarm spawn --name <nome> --prompt <ins"
+                "trucao>'."
             ),
         ),
     },
@@ -76,6 +93,14 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 "cias necesarias usando el comando 'fnk-swarm spawn --name <nombre> --prompt <instruccion>'"
                 "."
             ),
+            (
+                "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: no edit"
+                "es, crees ni borres archivos, y no ejecutes la tarea tú mismo. No analices el proyecto ni e"
+                "mpieces nada por tu cuenta: actúa solo sobre lo que pida el usuario y, si la petición no es"
+                "tá clara, pregunta antes. Cuando el usuario diga lo que quiere, divide el trabajo en tareas"
+                " y crea las instancias necesarias con el comando 'fnk-swarm spawn --name <nombre> --prompt "
+                "<instruccion>'."
+            ),
         ),
     },
     "fr": {
@@ -99,6 +124,14 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 "Bonjour, tu es l'orchestrateur de cette session FNK Swarm. Découpe les tâches et crée les "
                 "instances nécessaires avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction"
                 ">'."
+            ),
+            (
+                "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orch"
+                "estrer : ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-mê"
+                "me. N'analyse pas le projet et ne commence rien de ta propre initiative : agis uniquement s"
+                "ur ce que l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la questio"
+                "n. Quand l'utilisateur dit ce qu'il veut, divise le travail en tâches et crée les instances"
+                " nécessaires avec la commande 'fnk-swarm spawn --name <nom> --prompt <instruction>'."
             ),
         ),
     },
@@ -124,6 +157,14 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 "lle die nötigen Instanzen mit dem Befehl 'fnk-swarm spawn --name <name> --prompt <anweisun"
                 "g>'."
             ),
+            (
+                "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrie"
+                "ren: Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
+                "Analysiere das Projekt nicht und beginne nichts von dir aus: Handle nur nach dem, was der B"
+                "enutzer verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. Wenn der Benutzer sag"
+                "t, was er möchte, teile die Arbeit in Aufgaben auf und erstelle die nötigen Instanzen mit d"
+                "em Befehl 'fnk-swarm spawn --name <name> --prompt <anweisung>'."
+            ),
         ),
     },
     "ru": {
@@ -146,6 +187,13 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 "Привет! Ты — оркестратор этой сессии FNK Swarm. Раздели задачи и создай нужные экземпляры "
                 "с помощью команды 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
             ),
+            (
+                "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. Не редакти"
+                "руй, не создавай и не удаляй файлы и не выполняй задачу сам. Не анализируй проект и ничего "
+                "не начинай по собственной инициативе: действуй только по запросу пользователя, а если запро"
+                "с неясен, сначала уточни. Когда пользователь скажет, чего он хочет, раздели работу на задач"
+                "и и создай нужные экземпляры командой 'fnk-swarm spawn --name <имя> --prompt <инструкция>'."
+            ),
         ),
     },
     "zh": {
@@ -161,6 +209,10 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
         "autonomous": (
             (
                 "你好，你是本次 FNK Swarm 会话的编排者。请拆分任务，并使用命令 'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
+            ),
+            (
+                "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排：不要编辑、创建或删除文件，也不要亲自执行任务。不要自行分析项目或开始任何工作：只处理用户提出的要求；如果要求不清楚"
+                "，请先提问。当用户说明需求后，把工作拆分为任务，并使用命令 'fnk-swarm spawn --name <名称> --prompt <指令>' 创建所需的实例。"
             ),
         ),
     },
@@ -181,6 +233,11 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
                 "こんにちは。あなたはこの FNK Swarm セッションのオーケストレーターです。タスクを分割し、コマンド 'fnk-swarm spawn --name <名前> --promp"
                 "t <指示>' を使って必要なインスタンスを作成してください。"
             ),
+            (
+                "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。ファイルを編集・作成・削除せず、タスクを自分で実行しないでください"
+                "。自分の判断でプロジェクトを分析したり作業を始めたりせず、ユーザーが依頼したことだけに対応し、依頼が不明確な場合は先に質問してください。ユーザーが要望を伝えたら、作業をタスクに分割し"
+                "、コマンド 'fnk-swarm spawn --name <名前> --prompt <指示>' で必要なインスタンスを作成してください。"
+            ),
         ),
     },
     "ko": {
@@ -199,6 +256,11 @@ LEGACY_PROMPTS: dict[str, dict[str, tuple[str, ...]]] = {
             (
                 "안녕하세요, 당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 작업을 나누고 'fnk-swarm spawn --name <이름> --prompt <지시>'"
                 " 명령으로 필요한 인스턴스를 생성하세요."
+            ),
+            (
+                "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. 파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. 스"
+                "스로 프로젝트를 분석하거나 어떤 일도 시작하지 마세요. 사용자가 요청한 것만 처리하고, 요청이 명확하지 않으면 먼저 질문하세요. 사용자가 원하는 것을 말하면 작업을"
+                " 나누고 'fnk-swarm spawn --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 만드세요."
             ),
         ),
     },

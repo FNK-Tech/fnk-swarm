@@ -257,6 +257,14 @@ AgentPanel #session-info {
     text-overflow: ellipsis;
 }
 
+AgentPanel .session-number {
+    width: auto;
+    margin-right: 1;
+    color: $text-muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
 AgentPanel #mode-badge {
     width: auto;
     padding: 0 1;

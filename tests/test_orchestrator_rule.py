@@ -10,7 +10,7 @@ import pytest
 
 from fnk_swarm.app import FnkSwarmApp
 from fnk_swarm.core.agents import AgentSpec
-from fnk_swarm.core.i18n import default_orchestrator_prompt
+from fnk_swarm.core.i18n import default_orchestrator_prompt, t
 from fnk_swarm.core.models import SessionStatus
 from fnk_swarm.core.prompts import with_rule
 
@@ -55,6 +55,11 @@ def recorder(tmp_path) -> Recorder:
     return Recorder(tmp_path / "calls.jsonl")
 
 
+def ruled(rule: str, request: str, saver: str = "", lang: str = "en") -> str:
+    """Mensagem esperada do Orquestrador sem nenhuma instância aberta."""
+    return with_rule(f"{rule}\n\n{t('orchestrator.no_instances', lang)}", request, saver)
+
+
 async def send(app, pilot, text: str, panel=None) -> None:
     await (panel or app.panel_for(app.orchestrator)).send(text)
     await app.workers.wait_for_complete()
@@ -72,7 +77,7 @@ async def test_nothing_runs_on_open_and_rule_goes_with_first_message(recorder, m
         await app.workers.wait_for_complete()
         await pilot.pause()
         rule = default_orchestrator_prompt("pt", mode)
-        assert recorder.inputs == [with_rule(rule, "oi")]
+        assert recorder.inputs == [ruled(rule, "oi", lang="pt")]
         # Na tela e no histórico, só o que o usuário digitou.
         assert [m.content for m in app.orchestrator.messages] == ["oi", "ok\n"]
         text = log_text(app.panel_for(app.orchestrator))
@@ -88,13 +93,13 @@ async def test_rule_is_sent_once_per_conversation_when_cli_keeps_context(recorde
         app.update_config(app.config.with_changes(orchestrator_prompt="RULE B"))
         for text in ("três", "quatro"):
             await send(app, pilot, text)
-        assert recorder.inputs == [with_rule("RULE A", "um"), "dois", with_rule("RULE B", "três"), "quatro"]
+        assert recorder.inputs == [ruled("RULE A", "um"), "dois", ruled("RULE B", "três"), "quatro"]
         assert [args for args, _ in recorder.calls] == [["first"], ["next"], ["next"], ["next"]]
         # Outro agente = outra conversa: a regra vai de novo.
         app.update_config(app.config.with_changes(default_agent="keeps2"))
         for text in ("cinco", "seis"):
             await send(app, pilot, text)
-        assert recorder.inputs[4:] == [with_rule("RULE B", "cinco"), "seis"]
+        assert recorder.inputs[4:] == [ruled("RULE B", "cinco"), "seis"]
 
 
 async def test_rule_is_resent_after_failed_task(recorder):
@@ -102,7 +107,7 @@ async def test_rule_is_resent_after_failed_task(recorder):
     async with app.run_test(size=WIDE) as pilot:
         for text in ("fail", "de novo", "mais"):
             await send(app, pilot, text)
-        assert recorder.inputs == [with_rule("RULE", "fail"), with_rule("RULE", "de novo"), "mais"]
+        assert recorder.inputs == [ruled("RULE", "fail"), ruled("RULE", "de novo"), "mais"]
 
 
 async def test_rule_is_sent_every_time_without_continuity(recorder):
@@ -110,7 +115,7 @@ async def test_rule_is_sent_every_time_without_continuity(recorder):
     async with app.run_test(size=WIDE) as pilot:
         for text in ("um", "dois"):
             await send(app, pilot, text)
-        assert recorder.inputs == [with_rule("RULE", "um"), with_rule("RULE", "dois")]
+        assert recorder.inputs == [ruled("RULE", "um"), ruled("RULE", "dois")]
 
 
 async def test_instances_never_get_the_rule(recorder):
@@ -133,5 +138,5 @@ async def test_prompt_via_arg_gets_rule_and_closed_stdin(recorder):
             if not app.orchestrator.is_busy:
                 break
         assert app.orchestrator.status is SessionStatus.READY
-        assert recorder.calls == [[[with_rule("RULE", "oi")], ""]]
+        assert recorder.calls == [[[ruled("RULE", "oi")], ""]]
         assert "RULE" not in log_text(panel)  # nem na linha `$ comando`

@@ -95,7 +95,7 @@ def test_language_change_updates_untouched_prompt(lang):
 def test_mode_change_updates_untouched_prompt():
     c = AppConfig(language="pt").with_changes(orchestrator_mode="autonomous")
     assert c.orchestrator_prompt == default_orchestrator_prompt("pt", "autonomous")
-    assert "fnk-swarm spawn --name <nome> --prompt <instrucao>" in c.orchestrator_prompt
+    assert "fnk-swarm new --name <nome> --prompt <instrucao>" in c.orchestrator_prompt
     back = c.with_changes(orchestrator_mode="guided", language="de")
     assert back.orchestrator_prompt == default_orchestrator_prompt("de", "guided")
 

@@ -98,7 +98,7 @@ class PromptScreen(AgentDialog):
     """Novo agente com prompt (N): nome (opcional), prompt inicial e agente.
 
     `Tab` alterna os campos; `Enter` no nome vai para o prompt, no prompt cria o agente.
-    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt, agente, worktree) ou None.
+    Nome vazio vira o sugerido (`instance N`). Devolve (nome, prompt, agente, worktree) ou None.
     """
 
     return_focus = "#initial-prompt"

@@ -98,16 +98,16 @@ async def test_n_opens_name_modal_with_next_sequential_name():
         await pilot.pause()
         assert isinstance(app.screen, NameScreen)
         field = app.screen.query_one("#instance-name")
-        assert field.value == "agent-1" and field.selected_text == "agent-1"
+        assert field.value == "instance 1" and field.selected_text == "instance 1"
         await pilot.press("enter")
         await pilot.pause()
         session = app.active_session
-        assert session.title == "agent-1" and session.kind is SessionKind.INSTANCE
+        assert session.title == "instance 1" and session.kind is SessionKind.INSTANCE
         # Recém-criada e nomeada: já entra no INSERT para digitar a tarefa.
         assert app.active_panel().prompt_input.has_focus
         await pilot.press("escape")
         await new_instance(pilot)
-        assert [s.title for s in app.sessions.values()] == ["agent-1", "agent-2"]
+        assert [s.title for s in app.sessions.values()] == ["instance 1", "instance 2"]
 
 
 async def test_n_with_custom_name():
@@ -116,7 +116,7 @@ async def test_n_with_custom_name():
         await new_instance(pilot, "auth-api")
         session = app.active_session
         assert session.title == "auth-api"
-        assert str(app.query_one(f"#item-{session.id} .session-title").render()) == "auth-api"
+        assert str(app.query_one(f"#item-{session.id} .session-title").render()) == "1 · auth-api"
         assert str(app.active_panel().query_one("#session-info").render()) == "auth-api  •  Agent: fake"
 
 
@@ -136,12 +136,12 @@ async def test_next_name_fills_gaps():
         for _ in range(3):
             await new_instance(pilot)
             await pilot.press("escape")
-        await pilot.press("alt+up")  # agent-2
+        await pilot.press("alt+up")  # instance 2
         await pilot.pause()
-        assert app.active_session.title == "agent-2"
+        assert app.active_session.title == "instance 2"
         await pilot.press("ctrl+w")
         await pilot.pause()
-        assert app.next_instance_name() == "agent-2"
+        assert app.next_instance_name() == "instance 2"
 
 
 async def test_ctrl_n_creates_instance_even_inside_input():
@@ -172,12 +172,12 @@ async def test_r_renames_instance_keeping_agent_session():
         await pilot.pause()
         assert isinstance(app.screen, NameScreen)
         field = app.screen.query_one("#instance-name")
-        assert field.value == "agent-1" and field.selected_text == "agent-1"
+        assert field.value == "instance 1" and field.selected_text == "instance 1"
         await pilot.press(*"auth-api", "enter")
         await pilot.pause()
         assert session.title == "auth-api"
         assert session.agent_session == agent_session and session.messages == messages
-        assert str(app.query_one(f"#item-{session.id} .session-title").render()) == "auth-api"
+        assert str(app.query_one(f"#item-{session.id} .session-title").render()) == "1 · auth-api"
         panel = app.active_panel()
         assert str(panel.query_one("#session-info").render()) == "auth-api  •  Agent: fake"
         assert "auth-api" in panel.prompt_input.placeholder
@@ -267,7 +267,7 @@ async def test_shift_n_opens_prompt_dialog():
         await pilot.press("n", *"ola", "enter")  # `n` é texto, não cria agente
         await settle(app, pilot)
         session = app.active_session
-        assert session.title == "agent-1" and len(app.sessions) == 1
+        assert session.title == "instance 1" and len(app.sessions) == 1
         assert session.messages[0].content == "nola"
         assert session.status is SessionStatus.READY
 
@@ -328,7 +328,7 @@ async def test_d_deletes_instance_after_confirmation():
         await pilot.pause()
         doomed = app.active_session
         await new_instance(pilot)
-        await pilot.press("escape", "alt+up")  # volta para agent-1 (RUNNING)
+        await pilot.press("escape", "alt+up")  # volta para instance 1 (RUNNING)
         await pilot.pause()
         assert app.active_session is doomed and doomed.is_busy
         await pilot.press("d")
@@ -343,7 +343,7 @@ async def test_d_deletes_instance_after_confirmation():
         await settle(app, pilot)
         assert doomed.id not in app.sessions and not app.query(f"#item-{doomed.id}")
         assert not doomed.is_busy  # processo encerrado
-        assert app.active_session.title == "agent-2"
+        assert app.active_session.title == "instance 2"
         await pilot.press("d", "enter")  # Enter também confirma
         await pilot.pause()
         assert app.active_session is app.orchestrator  # volta para o Orquestrador
@@ -358,12 +358,12 @@ async def test_d_uses_highlighted_sidebar_item():
         await new_instance(pilot)
         await pilot.press("escape")
         await new_instance(pilot)
-        await pilot.press("escape", "escape")  # foco na sidebar, agent-2 destacado
-        assert app.sidebar.highlighted_session().title == "agent-2"
-        await pilot.press("up")  # destaca agent-1 sem abrir
+        await pilot.press("escape", "escape")  # foco na sidebar, instance 2 destacado
+        assert app.sidebar.highlighted_session().title == "instance 2"
+        await pilot.press("up")  # destaca instance 1 sem abrir
         await pilot.press("d", "y")
         await pilot.pause()
-        assert [s.title for s in app.sessions.values()] == ["agent-2"]
+        assert [s.title for s in app.sessions.values()] == ["instance 2"]
 
 
 async def test_runs_task_and_shows_output():

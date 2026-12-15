@@ -36,7 +36,7 @@ class SessionItem(ListItem):
     def compose(self) -> ComposeResult:
         with Horizontal():
             yield Label("▌", classes="marker")
-            yield Label(self.session.title, classes="session-title")
+            yield Label(self.session.label, markup=False, classes="session-title")
             yield Label(classes="status status-long")
             yield Label(classes="status status-short")
 
@@ -50,7 +50,7 @@ class SessionItem(ListItem):
         self.query_one(".status-short", Label).update(glyph)
         for s in SessionStatus:
             self.set_class(s is status, f"-{s.value}")
-        self.query_one(".session-title", Label).update(self.session.title)
+        self.query_one(".session-title", Label).update(self.session.label)
 
 
 class Sidebar(Vertical):
@@ -92,13 +92,29 @@ class Sidebar(Vertical):
         self.query_one("#instances-hint").display = empty
 
     async def add_session(self, session: Session) -> None:
-        await self.list_for(session.kind).append(SessionItem(session))
+        """Entra na posição do número: a lista fica sempre crescente de cima para baixo."""
+        lst = self.list_for(session.kind)
+        highlighted = lst.highlighted_child
+        after = next((item for item in lst.children if isinstance(item, SessionItem)
+                      and (item.session.number or 0) > (session.number or 0)), None)
+        await lst.mount(SessionItem(session), before=after)
+        self._keep_highlight(lst, highlighted)
         self._refresh_sections()
 
     async def remove_session(self, session_id: str) -> None:
         for item in self.query(f"#{item_id(session_id)}"):
+            lst = item.parent
+            highlighted = lst.highlighted_child if isinstance(lst, ListView) else None
             await item.remove()
+            if isinstance(lst, ListView) and highlighted is not item:
+                self._keep_highlight(lst, highlighted)
         self._refresh_sections()
+
+    @staticmethod
+    def _keep_highlight(lst: ListView, item: ListItem | None) -> None:
+        """O destaque do ListView é um índice: refaz quando um item entra ou sai acima dele."""
+        if item is not None and item in lst.children:
+            lst.index = lst.children.index(item)
 
     def update_session(self, session: Session) -> None:
         for item in self.query(f"#{item_id(session.id)}").results(SessionItem):

@@ -13,7 +13,7 @@ from fnk_swarm.widgets import FolderTabs, SettingsView
 
 from .conftest import WIDE, log_text, make_app
 from .test_layout_i18n import SIZES, check_everything
-from .test_orchestrator_rule import recorder, send  # noqa: F401  (fixture)
+from .test_orchestrator_rule import recorder, ruled, send  # noqa: F401  (fixture)
 
 SAVER = t("token_saver.rule", "en")
 
@@ -62,13 +62,13 @@ async def test_kept_conversation_gets_each_rule_once(recorder):  # noqa: F811
         app.update_config(app.config.with_changes(token_saver_agents=["keeps"]))
         for text in ("dois", "três"):
             await send(app, pilot, text)
-        app.update_config(app.config.with_changes(language="pt"))  # o texto da regra muda
+        app.update_config(app.config.with_changes(language="pt"))  # muda o texto das duas regras
         await send(app, pilot, "quatro")
         app.update_config(app.config.with_changes(token_saver_agents=[]))
         await send(app, pilot, "cinco")
         assert recorder.inputs == [
-            with_rule("RULE", "um"), with_rule("", "dois", SAVER), "três",
-            with_rule("", "quatro", t("token_saver.rule", "pt")), "cinco",
+            ruled("RULE", "um"), with_rule("", "dois", SAVER), "três",
+            ruled("RULE", "quatro", t("token_saver.rule", "pt"), lang="pt"), "cinco",
         ]
 
 
@@ -77,9 +77,9 @@ async def test_both_rules_go_together_and_again_after_failure(recorder):  # noqa
     async with app.run_test(size=WIDE) as pilot:
         for text in ("fail", "de novo", "mais"):
             await send(app, pilot, text)
-        assert recorder.inputs == [with_rule("RULE", "fail", SAVER), with_rule("RULE", "de novo", SAVER), "mais"]
+        assert recorder.inputs == [ruled("RULE", "fail", SAVER), ruled("RULE", "de novo", SAVER), "mais"]
         assert recorder.inputs[0] == (
-            "<orchestrator_rules>\nRULE\n</orchestrator_rules>\n\n"
+            f"<orchestrator_rules>\nRULE\n\n{t('orchestrator.no_instances', 'en')}\n</orchestrator_rules>\n\n"
             f"<token_saving_rules>\n{SAVER}\n</token_saving_rules>\n\n"
             "<user_request>\nfail\n</user_request>")
 
@@ -92,7 +92,7 @@ async def test_without_continuity_rule_follows_config_every_time(recorder):  # n
         app.update_config(app.config.with_changes(token_saver_agents=[]))
         await send(app, pilot, "três")
         assert recorder.inputs == [
-            with_rule("RULE", "um", SAVER), with_rule("RULE", "dois", SAVER), with_rule("RULE", "três")]
+            ruled("RULE", "um", SAVER), ruled("RULE", "dois", SAVER), ruled("RULE", "três")]
 
 
 async def test_settings_switches_by_keyboard_apply_on_save(tmp_path):
