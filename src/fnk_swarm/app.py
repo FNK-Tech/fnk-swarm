@@ -322,7 +322,8 @@ class FnkSwarmApp(App[None]):
     def active_panel(self) -> AgentPanel | None:
         if not self.active_id:
             return None
-        return self.query_one(f"#{panel_id(self.active_id)}", AgentPanel)
+        # Ao fechar a sessão, o painel sai antes de `active_id` mudar: nesse intervalo não há painel.
+        return next(iter(self.query(f"#{panel_id(self.active_id)}").results(AgentPanel)), None)
 
     def panel_for(self, session: Session) -> AgentPanel:
         return self.query_one(f"#{panel_id(session.id)}", AgentPanel)

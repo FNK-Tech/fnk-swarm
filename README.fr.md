@@ -32,8 +32,8 @@ Conçu par [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **Deux modes d'Orchestrateur :**
   - **Guidé (Guided) :** pour chaque tâche, il propose un nom d'instance et un prompt prêt à
     copier. Chaque prompt devient un bouton `[ Prompt N ]` que vous copiez d'un clic ou d'une touche.
-  - **Autonome (Autonomous) :** il crée lui-même les instances avec `fnk-swarm spawn`, la seule
-    commande qu'il a le droit d'exécuter.
+  - **Autonome (Autonomous) :** il crée et supprime lui-même les instances avec `fnk-swarm new` et
+    `fnk-swarm delete` ; dans Claude Code, seules les commandes de FNK Swarm lui sont autorisées.
 - **Sans `tmux` ni PTY.** Chaque tâche lance le CLI de l'agent en mode non interactif, le prompt
   étant envoyé par stdin. Cela fonctionne de la même façon dans Windows Terminal, iTerm2, kitty,
   WezTerm ou n'importe quel terminal Linux. Claude Code garde le contexte entre les tâches
@@ -116,15 +116,26 @@ cd ~/projets/mon-app
 fnk-swarm
 ```
 
-L'Orchestrateur et toutes les instances s'exécutent dans ce dossier. Les variables d'environnement
+L'Orchestrateur s'exécute dans ce dossier. Dans un dépôt git, chaque instance travaille par défaut dans
+son propre worktree, sur une branche `fnk/<nom>` ; à la création, vous pouvez choisir le dossier actuel.
+Les modifications non commitées et les fichiers ignorés (comme `.env`) ne sont pas copiés.
+
+Les variables d'environnement
 sont chargées d'abord depuis `./.env`, puis depuis le `.env` global, dans le dossier de
 configuration de FNK Swarm. Ce qui est déjà exporté dans votre shell est toujours prioritaire.
 
 Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestrateur :
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude]
+fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+Les instances sont numérotées dans la barre latérale, et vous pouvez citer ce numéro dans vos demandes.
+`delete` ne fonctionne que s'il est appelé par un agent ouvert par FNK Swarm, et il conserve tout worktree
+contenant du travail en attente. En mode Guidé, l'option d'envoi automatique des Paramètres permet à
+l'Orchestrateur d'envoyer lui-même les messages aux instances, avec le texte complet à l'écran. Les étapes
+de Claude Code (outils et fichiers) s'affichent en direct.
 
 Le badge de l'en-tête indique le mode du clavier :
 
@@ -133,10 +144,10 @@ Le badge de l'en-tête indique le mode du clavier :
 
 | Touche | Action |
 |---|---|
-| `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N`, et l'agent (`Tab` pour changer de CLI) |
+| `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `instance N`, et l'agent (`Tab` pour changer de CLI) |
 | `Ctrl+N` | Nouvelle instance depuis n'importe où, même pendant la saisie |
 | `N` | Nouvelle instance avec nom (facultatif), prompt et agent |
-| `i` / `Enter` | Commencer à saisir une tâche (INSERT) |
+| `i` / `Enter` | Commencer à saisir une tâche (INSERT) ; `Enter` envoie et `Ctrl+J` ajoute un saut de ligne |
 | `r` | Renommer l'instance active (l'agent garde son contexte) |
 | `d` | Supprimer l'agent sélectionné (avec confirmation ; l'Orchestrateur reste) |
 | `y` | Copier la dernière réponse complète |

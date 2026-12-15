@@ -31,7 +31,9 @@ def make_repo_app(tmp_path, cwd, **config) -> FnkSwarmApp:
 
 def sidebar_labels(app) -> list[str]:
     items = app.query_one("#instances-list").children
-    return [str(i.query_one(".session-title").render()) for i in items if isinstance(i, SessionItem)]
+    # Um item recém-montado ainda não tem o rótulo: só conta quem já o mostra.
+    return [str(label.render()) for i in items if isinstance(i, SessionItem)
+            for label in i.query(".session-title")]
 
 
 def notifications(app) -> list[str]:
@@ -333,3 +335,15 @@ def test_old_autonomous_prompt_migrates(tmp_path, lang):
     raw = {**AppConfig(language=lang, orchestrator_mode="autonomous").to_dict(), "orchestrator_prompt": old}
     path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     assert load_config(path).orchestrator_prompt == default_orchestrator_prompt(lang, "autonomous")
+
+
+async def test_focus_while_the_active_panel_is_leaving_does_not_crash(tmp_path):
+    """Um foco já agendado pode rodar entre a saída do painel e a troca de `active_id`."""
+    app = make_app(tmp_path)
+    async with app.run_test(size=WIDE) as pilot:
+        session = await app.add_session()
+        await pilot.pause()
+        await app.panel_for(session).remove()
+        assert app.active_id == session.id and app.active_panel() is None
+        app._focus_workspace()
+        app.action_escape()

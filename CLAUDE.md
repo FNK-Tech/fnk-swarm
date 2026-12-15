@@ -11,7 +11,8 @@ edite só o `CLAUDE.md`.
 ```bash
 uv sync                      # instala dependências (runtime + dev)
 uv run fnk-swarm             # abre a TUI (entrada: fnk_swarm.app:main; ou uv run python -m fnk_swarm)
-uv run fnk-swarm spawn --name <nome> --prompt <texto> [--agent <cli>]   # enfileira uma instância
+uv run fnk-swarm new [--name X] [--prompt Y] [--agent Z] [--main]   # enfileira uma instância (`spawn`: forma antiga)
+uv run fnk-swarm delete <número>...   # só de dentro de um agente aberto pelo app
 uv run textual run --dev src/fnk_swarm/app.py   # com o console de devtools (`uv run textual console`)
 uv run pytest -q             # testes (Textual pilot + agente falso em Python, sem terminal real)
 uv run fnk-swarm --version   # -V / --help também; saem antes de abrir o Textual
@@ -74,7 +75,10 @@ src/fnk_swarm/
 │   ├── models.py      # Session (ORCHESTRATOR|INSTANCE, agente, agent_session), Message, status
 │   ├── agents.py      # AgentSpec por CLI, shutil.which + asyncio.create_subprocess_exec,
 │   │                  # first_available_agent (zero-config)
-│   ├── spawn.py       # fila de arquivos do `fnk-swarm spawn` (enqueue/drain atômicos)
+│   ├── live.py        # processo vivo por sessão em stream-json (Claude): fila de vezes, retomada
+│   ├── stream.py      # eventos JSON do Claude -> passos (ferramenta, alvo, resumo)
+│   ├── worktree.py    # git worktree por instância: create/remove sem --force
+│   ├── spawn.py       # fila de arquivos de `new`/`delete`/`spawn`, com o dono (app) de cada pedido
 │   ├── update.py      # aviso de atualização: commit do direct_url.json × git ls-remote
 │   └── storage.py     # histórico SQLite (sessões + mensagens); ainda não plugado na UI
 ├── widgets/           # um widget por arquivo
@@ -83,6 +87,8 @@ src/fnk_swarm/
 │   ├── folder_tabs.py # abas estilo pasta: Terminal, Diff, Settings (rótulos i18n, cell_len)
 │   ├── banner.py      # empty state: lockup FNK + instrução inicial (+ aviso sem agentes)
 │   ├── agent_panel.py # aba Terminal: cabeçalho INSERT/NORMAL, saída selecionável, Copy: [ Prompt N ], Input
+│   ├── prompt_area.py # PromptArea: campo de tarefa de várias linhas (painel e modal `N`)
+│   ├── steps.py       # linha de cada ferramenta e linha de atividade viva
 │   ├── views.py       # aba Diff (mock até ler `git diff` real)
 │   ├── settings_view.py # aba Settings: Select, Switch, Input, TextArea, Button
 │   ├── dialogs.py     # ajuda (?), novo agente com prompt (N), nome/renomear instância (n, r), confirmação (d)
@@ -100,8 +106,25 @@ src/fnk_swarm/
   de linha de comando do Windows e o cmd.exe reinterpretando `< > " %` em agentes `.cmd`.
   Binário desconhecido (ex.: `default_agent` customizado) também recebe pelo stdin.
   O stdin é sempre fechado em seguida, inclusive com `prompt_via="arg"` (o Aider travaria numa confirmação).
-- Claude Code mantém o contexto por sessão: `--session-id <uuid>` na 1ª tarefa e
-  `--resume <uuid>` nas seguintes (`Session.agent_session`). Validado com o CLI real.
+- Claude Code (`AgentSpec.live_args`) usa **um processo por sessão**, vivo entre as mensagens
+  (`core/live.py`, stream-json nos dois sentidos); sobe na 1ª mensagem e o evento `result` fecha a vez.
+  Depois de Esc, queda ou troca de argumentos, outro processo retoma a mesma conversa (`--resume`, ou
+  `--session-id` se ela nunca existiu). Encerra ao remover o painel, trocar de agente ou sair. Os demais
+  CLIs seguem com um processo por tarefa.
+- **Tempo real**: todo evento passa por `AgentPanel._on_agent_event`; `core/stream.py` o transforma em
+  passos (`◆` em andamento, `✓`, `✕`, `■` interrompido). Passos entram no `transcript`, nunca em
+  `last_reply()`/`blocks`. Ferramenta nova com alvo: `PATH_TOOLS`/`TARGET_KEYS`.
+- **Worktree por instância** (padrão em `n`, `N`, `new`; o Orquestrador fica na pasta atual):
+  `<user_data_dir>/worktrees/<repo>-<hash>/<slug>`, branch `fnk/<slug>` a partir do HEAD. Falhou ou não é
+  repo: abre na pasta atual com aviso. Ao fechar, só remove pasta sem nada pendente (arquivos ignorados
+  também a mantêm) e branch sem commit novo; nunca `--force`.
+- **Números**: `Session.number` é estável enquanto a instância existe; a nova pega o menor livre, na
+  posição dele. Título padrão `instance N`; com nome próprio, `2 · nome`. A regra do Orquestrador
+  (`orchestrator_rule()`) leva a lista de instâncias, reenviada só quando muda.
+- **Envio automático do guiado** (`guided_auto_send`): ao fim de uma vez READY pedida pelo usuário, blocos
+  fechados ` ```send N ` / ` ```send new [nome] ` vão às instâncias (`extract_sends`), até 10 por resposta,
+  com o texto completo nos dois terminais e fila por instância ocupada. Erro, Esc, apagar ou desligar
+  descartam a fila com aviso. A resposta da instância não volta ao Orquestrador.
 - **Agente por instância**: `n`/`Ctrl+N` e `N` têm um `Select` de agente (`AgentDialog` em
   `dialogs.py`, opções de `FnkSwarmApp.agent_options`), já no `default_agent`; `Tab` chega nele e
   escolher devolve o foco ao campo que confirma. Trocar o `default_agent` nas Settings troca também
@@ -139,10 +162,11 @@ src/fnk_swarm/
   não começa pelo texto do usuário, então um `/comando` do CLI pode não ser reconhecido. É só um pedido
   em texto, e a economia não foi medida: não prometa números.
 - No modo `guided` a regra padrão pede, para cada tarefa, o nome recomendado da instância e o prompt
-  exato sozinho num bloco ```text (vira `[ Prompt N ]`). No modo `autonomous` o Claude recebe `--allowedTools "Bash(fnk-swarm spawn:*)"` (só esse comando liberado).
-- `fnk-swarm spawn --name X --prompt Y [--agent Z]` grava um JSON em
+  exato sozinho num bloco ```text (vira `[ Prompt N ]`). No modo `autonomous` o Claude recebe `--allowedTools` só com `Bash(fnk-swarm new:*)`, `delete` e `spawn`.
+- `fnk-swarm new`/`delete`/`spawn` gravam um JSON em
   `user_data_dir/spawn-queue/` (tmp + `Path.replace`, atômico em todo SO). O TUI aberto
-  consome a fila a cada 1 s (`drain_spawn_queue`) e cria a instância sem roubar o foco.
+  consome a fila a cada 1 s (`drain_spawn_queue`) sem roubar o foco. Cada app só consome pedidos com o seu `FNK_SWARM_APP_ID`
+  (ou `new`/`spawn` sem dono); `delete` sem dono é recusado; restos de outros apps expiram em 24 h.
   O agente filho recebe `FNK_SWARM_DATA_DIR` (mesma fila) e o diretório do venv no fim do PATH.
 
 ### Regras
@@ -158,7 +182,9 @@ src/fnk_swarm/
 
 ### Foco: INSERT × NORMAL
 
-- **INSERT** (badge no acento) = o `Input` da sessão tem o foco: letras viram texto.
+- O campo da sessão é um `PromptArea` (várias linhas, até 35% da tela): `Enter` envia, `Ctrl+J`,
+  `Alt+Enter` e, se o terminal distinguir, `Shift+Enter` quebram a linha. Colar nunca envia nem corta.
+- **INSERT** (badge no acento) = o campo da sessão tem o foco: letras viram texto.
   **NORMAL** (badge branco) = foco na saída, na sidebar ou em nenhum lugar: atalhos de uma
   tecla (`n`, `N`, `i`, `r`, `d`, `y`, `1`–`9`, `,`, `?`, `q`) funcionam.
 - O badge é recalculado do estado real (`AgentPanel.sync_mode`), porque blur/focus dos
@@ -171,11 +197,11 @@ src/fnk_swarm/
   (`activate(..., focus_input=False)` é o padrão). Só a instância recém-criada pelo modal de
   nome (`n`/`Ctrl+N`) já abre em INSERT, pronta para receber a tarefa.
 - `Ctrl+N` tem `priority=True`: cria instância mesmo com o foco num campo de texto.
-- `n`/`Ctrl+N` abrem `NameScreen` com o próximo `agent-N` livre (`next_instance_name`, preenche
+- `n`/`Ctrl+N` abrem `NameScreen` com o próximo `instance N` livre (`next_instance_name`, preenche
   buracos) já selecionado: `Enter` aceita, digitar substitui. `r` abre o mesmo modal para
   renomear a instância ativa (sidebar + cabeçalho + placeholder; `agent_session` e histórico
   ficam intactos, então a conversa do Claude continua). O Orquestrador não é renomeável.
-- Não use `self._bindings` em widgets/telas: é atributo interno do Textual.
+- Não use `_bindings`, `_running` nem `_closing` em widgets/telas: são atributos internos do Textual.
 - Toda funcionalidade nova ganha teste em `tests/` com `App.run_test()` e o agente falso de
   `tests/conftest.py` (`FAKE`: lê o stdin; "slow" demora, "fail" sai com código 3, "blocks" responde com dois
   blocos ```text). `new_instance(pilot, nome)` cria uma instância pelo modal de nome.
@@ -220,6 +246,7 @@ src/fnk_swarm/
 | `default_agent` | nome do CLI (`claude`, `opencode`, … ou outro binário no PATH) | `"claude"` |
 | `auto_start_orchestrator` | bool (abre a sessão do Orquestrador, parada, ao iniciar) | `true` |
 | `check_updates` | bool (aviso `↑` no rodapé quando o repo tem commit novo) | `true` |
+| `guided_auto_send` | bool (no modo `guided`, o Orquestrador envia os blocos `send` às instâncias) | `false` |
 | `token_saver_agents` | lista de nomes de agentes que recebem a regra de economia; inválida → `[]` | `[]` (desligado) |
 | `orchestrator_mode` | `guided` \| `autonomous` | `"guided"` |
 | `orchestrator_prompt` | regra enviada junto com o pedido do usuário; texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
@@ -317,7 +344,7 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
   crie diretórios com `ensure_data_dir()` (0700 em POSIX).
 - `.gitignore` bloqueia `.env*`, `*.db`, `*.sqlite*`, `data/`, `logs/`: não afrouxe.
 - Agentes: nunca `shell=True`; sempre lista de argumentos. O modo autônomo libera só
-  `Bash(fnk-swarm spawn:*)` no Claude; não use flags que aprovam tudo (`--dangerously-skip-permissions`,
+  `fnk-swarm new`, `delete` e `spawn` no Claude; não use flags que aprovam tudo (`--dangerously-skip-permissions`,
   `opencode run --auto`) sem confirmação explícita do usuário na UI.
 
 ## Compatibilidade Linux, Windows e macOS (regra estrita)

@@ -31,8 +31,8 @@ Gemini、Aider）。<br>
 - **两种编排器模式：**
   - **引导模式（Guided）：** 为每个任务建议实例名称和可直接复制的提示词。每个提示词都会变成一个
     `[ Prompt N ]` 按钮，点一下或按一个键即可复制。
-  - **自主模式（Autonomous）：** 它通过 `fnk-swarm spawn` 自己创建实例，这也是它唯一被允许
-    运行的命令。
+  - **自主模式（Autonomous）：** 它通过 `fnk-swarm new` 和 `fnk-swarm delete` 自己创建和删除实例；
+    在 Claude Code 中，只为它放行 FNK Swarm 的命令。
 - **不需要 `tmux`，也不需要 PTY。** 每个任务都以非交互模式运行智能体 CLI，提示词通过 stdin
   传入。在 Windows Terminal、iTerm2、kitty、WezTerm 或任何 Linux 终端中表现一致。Claude Code
   会在任务之间保留上下文（`--session-id` / `--resume`）。
@@ -110,14 +110,22 @@ cd ~/projects/my-app
 fnk-swarm
 ```
 
-编排器和所有实例都在这个文件夹中运行。环境变量先从 `./.env` 加载，再从 FNK Swarm 配置文件夹中的
+编排器在这个文件夹中运行。在 git 仓库中，每个实例默认在自己的 worktree 中工作，使用 `fnk/<名称>` 分支；
+创建时也可以选择当前文件夹。未提交的更改和被忽略的文件（如 `.env`）不会进入 worktree。
+
+环境变量先从 `./.env` 加载，再从 FNK Swarm 配置文件夹中的
 全局 `.env` 加载。shell 中已经导出的变量始终优先。
 
 从脚本或编排器中排队创建一个实例：
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude]
+fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 只有由 FNK Swarm 打开的智能体调用时才有效，
+并会保留仍有未完成工作的 worktree。在引导模式下，设置中的自动发送选项可让编排器自行向实例发送消息，
+并在屏幕上显示完整内容。Claude Code 的步骤（工具和文件）会实时显示。
 
 标题栏中的徽标显示键盘模式：
 
@@ -126,10 +134,10 @@ fnk-swarm spawn --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--
 
 | 按键 | 操作 |
 |---|---|
-| `n` | 新建实例：询问名称，并预填下一个 `agent-N`，并可选择智能体（按 `Tab` 切换 CLI） |
+| `n` | 新建实例：询问名称，并预填下一个 `instance N`，并可选择智能体（按 `Tab` 切换 CLI） |
 | `Ctrl+N` | 在任何地方新建实例，输入时也可以 |
 | `N` | 带名称（可选）、提示词和智能体新建实例 |
-| `i` / `Enter` | 开始输入任务（INSERT） |
+| `i` / `Enter` | 开始输入任务（INSERT）；`Enter` 发送，`Ctrl+J` 换行 |
 | `r` | 重命名当前实例（智能体保留上下文） |
 | `d` | 删除所选智能体（需确认；编排器不可删除） |
 | `y` | 复制最后一条完整回复 |

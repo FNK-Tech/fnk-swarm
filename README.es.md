@@ -32,8 +32,8 @@ Hecho por [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **Dos modos de Orquestador:**
   - **Guiado (Guided):** para cada tarea sugiere un nombre de instancia y un prompt listo para
     copiar. Cada prompt se convierte en un botón `[ Prompt N ]` que copias con un clic o una tecla.
-  - **Autónomo (Autonomous):** crea las instancias por sí mismo con `fnk-swarm spawn`, el único
-    comando que tiene permitido ejecutar.
+  - **Autónomo (Autonomous):** crea y elimina instancias por sí mismo con `fnk-swarm new` y
+    `fnk-swarm delete`; en Claude Code, solo tiene autorizados los comandos de FNK Swarm.
 - **Sin `tmux` ni PTY.** Cada tarea ejecuta el CLI del agente en modo no interactivo, con el prompt
   enviado por stdin. Funciona igual en Windows Terminal, iTerm2, kitty, WezTerm o cualquier terminal
   Linux. Claude Code conserva el contexto entre tareas (`--session-id` / `--resume`).
@@ -114,15 +114,26 @@ cd ~/proyectos/mi-app
 fnk-swarm
 ```
 
-El Orquestador y todas las instancias se ejecutan en esa carpeta. Las variables de entorno se cargan
+El Orquestador se ejecuta en esa carpeta. En un repositorio git, cada instancia trabaja por defecto en
+su propio worktree, en una rama `fnk/<nombre>`; al crearla puedes elegir la carpeta actual. Los cambios
+sin commit y los archivos ignorados (como `.env`) no se copian al worktree.
+
+Las variables de entorno se cargan
 primero de `./.env` y luego del `.env` global, en la carpeta de configuración de FNK Swarm. Lo que
 ya esté exportado en tu shell siempre tiene prioridad.
 
 Para poner en cola una instancia desde un script o desde el Orquestador:
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude]
+fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+Las instancias están numeradas en la barra lateral y puedes citar el número en tus peticiones. `delete`
+solo funciona si lo llama un agente abierto por FNK Swarm, y conserva el worktree con trabajo pendiente.
+En el modo Guiado, la opción de envío automático en Ajustes permite que el Orquestador envíe los mensajes
+a las instancias por sí mismo, con el texto completo en pantalla. Los pasos de Claude Code (herramientas
+y archivos) se muestran en vivo.
 
 La insignia del encabezado muestra el modo del teclado:
 
@@ -131,10 +142,10 @@ La insignia del encabezado muestra el modo del teclado:
 
 | Tecla | Acción |
 |---|---|
-| `n` | Nueva instancia: pide el nombre, ya relleno con el siguiente `agent-N`, y el agente (`Tab` cambia el CLI) |
+| `n` | Nueva instancia: pide el nombre, ya relleno con el siguiente `instance N`, y el agente (`Tab` cambia el CLI) |
 | `Ctrl+N` | Nueva instancia desde cualquier lugar, incluso mientras escribes |
 | `N` | Nueva instancia con nombre (opcional), prompt y agente |
-| `i` / `Enter` | Empezar a escribir una tarea (INSERT) |
+| `i` / `Enter` | Empezar a escribir una tarea (INSERT); `Enter` envía y `Ctrl+J` añade un salto de línea |
 | `r` | Renombrar la instancia activa (el agente conserva el contexto) |
 | `d` | Eliminar el agente seleccionado (pide confirmación; el Orquestador se queda) |
 | `y` | Copiar la última respuesta completa |

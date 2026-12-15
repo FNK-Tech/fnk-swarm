@@ -33,8 +33,8 @@ Entwickelt von [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuve
   - **Geführt (Guided):** Für jede Aufgabe schlägt er einen Instanznamen und einen fertigen Prompt
     vor. Jeder Prompt wird zu einem Button `[ Prompt N ]`, den du mit einem Klick oder einer Taste
     kopierst.
-  - **Autonom (Autonomous):** Er legt die Instanzen selbst über `fnk-swarm spawn` an, den einzigen
-    Befehl, den er ausführen darf.
+  - **Autonom (Autonomous):** Er legt Instanzen mit `fnk-swarm new` selbst an und löscht sie mit
+    `fnk-swarm delete`; in Claude Code sind für ihn nur die Befehle von FNK Swarm freigegeben.
 - **Kein `tmux`, kein PTY.** Jede Aufgabe startet das Agenten-CLI im nicht interaktiven Modus, der
   Prompt geht über stdin. Das funktioniert gleich in Windows Terminal, iTerm2, kitty, WezTerm oder
   jedem Linux-Terminal. Claude Code behält den Kontext zwischen Aufgaben (`--session-id` /
@@ -117,15 +117,26 @@ cd ~/projekte/meine-app
 fnk-swarm
 ```
 
-Der Orchestrator und alle Instanzen laufen in diesem Ordner. Umgebungsvariablen kommen zuerst aus
+Der Orchestrator läuft in diesem Ordner. In einem Git-Repository arbeitet jede Instanz standardmäßig in
+einem eigenen Worktree auf einem Branch `fnk/<name>`; beim Anlegen kannst du den aktuellen Ordner wählen.
+Nicht committete Änderungen und ignorierte Dateien (wie `.env`) werden nicht übernommen.
+
+Umgebungsvariablen kommen zuerst aus
 `./.env` und danach aus der globalen `.env` im Konfigurationsordner von FNK Swarm. Was in deiner
 Shell bereits exportiert ist, hat immer Vorrang.
 
 Um eine Instanz aus einem Skript oder vom Orchestrator aus einzureihen:
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude]
+fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+Die Instanzen sind in der Seitenleiste nummeriert, und du kannst die Nummer in deinen Aufträgen nennen.
+`delete` funktioniert nur, wenn ein von FNK Swarm gestarteter Agent es aufruft, und behält Worktrees mit
+offener Arbeit. Im geführten Modus lässt die Option zum automatischen Senden in den Einstellungen den
+Orchestrator Nachrichten selbst an die Instanzen schicken, mit dem vollständigen Text auf dem Bildschirm.
+Die Schritte von Claude Code (Werkzeuge und Dateien) erscheinen live.
 
 Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 
@@ -134,10 +145,10 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 
 | Taste | Aktion |
 |---|---|
-| `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `agent-N`, und dem Agenten (`Tab` wechselt das CLI) |
+| `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `instance N`, und dem Agenten (`Tab` wechselt das CLI) |
 | `Ctrl+N` | Neue Instanz von überall, auch während der Eingabe |
 | `N` | Neue Instanz mit Name (optional), Prompt und Agent |
-| `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT) |
+| `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT); `Enter` sendet, `Ctrl+J` fügt einen Zeilenumbruch ein |
 | `r` | Aktive Instanz umbenennen (der Agent behält seinen Kontext) |
 | `d` | Ausgewählten Agenten löschen (mit Rückfrage; der Orchestrator bleibt) |
 | `y` | Letzte vollständige Antwort kopieren |

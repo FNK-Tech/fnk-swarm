@@ -31,8 +31,8 @@ Made by [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **Two Orchestrator modes:**
   - **Guided:** it suggests an instance name and a ready-to-copy prompt for every task. Each
     prompt becomes a `[ Prompt N ]` chip that you copy with one click or one key.
-  - **Autonomous:** it creates the instances on its own through `fnk-swarm spawn`. That is the
-    only command it is allowed to run.
+  - **Autonomous:** it creates and deletes instances on its own with `fnk-swarm new` and
+    `fnk-swarm delete`; in Claude Code, only FNK Swarm commands are pre-approved for it.
 - **No `tmux`, no PTY.** Each task runs the agent CLI in non-interactive mode, with the prompt sent
   through stdin. It works the same in Windows Terminal, iTerm2, kitty, WezTerm or any Linux
   terminal. Claude Code keeps its context between tasks (`--session-id` / `--resume`).
@@ -113,15 +113,25 @@ cd ~/projects/my-app
 fnk-swarm
 ```
 
-The Orchestrator and every instance run in that folder. Environment variables are loaded from
+The Orchestrator runs in that folder. In a git repository, each instance works by default in its own
+worktree, on an `fnk/<name>` branch; you can pick the current folder when creating it. Uncommitted
+changes and ignored files (such as `.env`) are not copied to the worktree.
+
+Environment variables are loaded from
 `./.env` first, then from the global `.env` in the FNK Swarm config folder. Variables already
 exported in your shell always win.
 
 To queue an instance from a script or from the Orchestrator:
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude]
+fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` only
+works when called by an agent opened by FNK Swarm, and it keeps any worktree with pending work. In
+Guided mode, the automatic sending option in Settings lets the Orchestrator send messages to the
+instances on its own, with the full text on screen. Claude Code steps (tools and files) show up live.
 
 The bottom badge shows the keyboard mode:
 
@@ -130,10 +140,10 @@ The bottom badge shows the keyboard mode:
 
 | Key | Action |
 |---|---|
-| `n` | New instance: asks for a name, with the next `agent-N` pre-filled, and the agent (`Tab` to change the CLI) |
+| `n` | New instance: asks for a name, with the next `instance N` pre-filled, and the agent (`Tab` to change the CLI) |
 | `Ctrl+N` | New instance from anywhere, even while typing |
 | `N` | New instance with a name (optional), a prompt and an agent |
-| `i` / `Enter` | Start typing a task (INSERT) |
+| `i` / `Enter` | Start typing a task (INSERT); `Enter` sends and `Ctrl+J` adds a line break |
 | `r` | Rename the active instance (the agent keeps its context) |
 | `d` | Delete the selected agent (asks first; the Orchestrator stays) |
 | `y` | Copy the last full reply |

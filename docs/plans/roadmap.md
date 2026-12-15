@@ -68,12 +68,29 @@
 - [x] Regra curta de economia enviada com o prompt, por agente (Settings, `token_saver_agents`), nos 9 idiomas
 - [ ] Medir se a regra reduz tokens em cada CLI (nada foi medido)
 
+## Fase 0.9.4: worktrees, sessão contínua e envio automático (branch `integracao/seis-tarefas`)
+- [x] Instância em git worktree próprio por padrão, com opção pela pasta atual
+- [x] Claude num processo só por sessão, com ferramentas e arquivos em tempo real
+- [x] Instâncias numeradas + `fnk-swarm new` / `delete`; fila separada por app aberto
+- [x] Guiado com envio automático às instâncias (Settings, desligado por padrão)
+- [x] Campo de tarefa de várias linhas: colar texto longo sem perder nada
+- [ ] Listar e limpar worktrees antigos
+- [ ] Devolver ao Orquestrador o resultado das instâncias
+- [ ] `Esc` também parar uma vez que o Claude iniciou sozinho
+- [ ] Testar de verdade em Windows e macOS, e com OpenCode/Codex/Gemini/Aider
+
+## Fase 0.9.5: `/`, `@` e barra de status
+- [x] Núcleo: descoberta de skills/comandos e de arquivos (branch `feat/autocomplete-nucleo`, sem tela)
+- [ ] Menu `/` e `@` no campo de tarefa; `/clear` abre conversa nova
+- [ ] Barra de status acima do campo (modelo, tokens, custo, turnos, tempo)
+- [ ] Confirmar se `opencode run` executa `/skill` recebida pelo stdin
+
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
 - [x] Escolher o agente por instância na UI (seletor nos modais `n`/`N`; o padrão das Settings também troca o do Orquestrador)
 - [ ] Aba Diff real (`git diff` do diretório do agente / worktree por instância)
 - [ ] Botão "criar instância com este prompt" ao lado de cada `[ Prompt N ]`
-- [ ] Stream JSON (`--output-format stream-json`) para mostrar ferramentas usadas pelo agente
+- [x] Stream JSON (`--output-format stream-json`) para mostrar ferramentas usadas pelo agente
 
 ## Fase 2: persistência
 - [ ] Plugar `core/storage.py` no app: gravar mensagens ao enviar/terminar o stream

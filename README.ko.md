@@ -31,8 +31,8 @@ AI 코딩 에이전트(Claude Code, OpenCode, Codex, Gemini, Aider)를 프로젝
 - **두 가지 오케스트레이터 모드:**
   - **가이드(Guided):** 작업마다 인스턴스 이름과 바로 쓸 수 있는 프롬프트를 제안합니다. 각
     프롬프트는 `[ Prompt N ]` 버튼이 되어 클릭 한 번이나 키 하나로 복사할 수 있습니다.
-  - **자율(Autonomous):** `fnk-swarm spawn`으로 직접 인스턴스를 만듭니다. 실행이 허용된 명령은
-    이것 하나뿐입니다.
+  - **자율(Autonomous):** `fnk-swarm new`와 `fnk-swarm delete`로 직접 인스턴스를 만들고 삭제합니다.
+    Claude Code에서는 FNK Swarm 명령만 허용됩니다.
 - **`tmux`도 PTY도 필요 없음.** 각 작업은 에이전트 CLI를 비대화형 모드로 실행하고, 프롬프트는
   stdin으로 전달합니다. Windows Terminal, iTerm2, kitty, WezTerm, 어떤 Linux 터미널에서도 똑같이
   동작합니다. Claude Code는 작업 사이에 컨텍스트를 유지합니다(`--session-id` / `--resume`).
@@ -113,14 +113,24 @@ cd ~/projects/my-app
 fnk-swarm
 ```
 
-오케스트레이터와 모든 인스턴스는 이 폴더에서 실행됩니다. 환경 변수는 먼저 `./.env`에서, 그다음
+오케스트레이터는 이 폴더에서 실행됩니다. git 저장소에서는 각 인스턴스가 기본적으로 자체 worktree의
+`fnk/<이름>` 브랜치에서 작업하며, 만들 때 현재 폴더를 선택할 수도 있습니다. 커밋하지 않은 변경 사항과
+무시된 파일(`.env` 등)은 worktree로 옮겨지지 않습니다.
+
+환경 변수는 먼저 `./.env`에서, 그다음
 FNK Swarm 설정 폴더의 전역 `.env`에서 불러옵니다. 셸에 이미 export된 값이 항상 우선합니다.
 
 스크립트나 오케스트레이터에서 인스턴스를 대기열에 넣으려면:
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude]
+fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+인스턴스에는 사이드바에서 번호가 붙으며, 요청에서 그 번호를 언급할 수 있습니다. `delete`는 FNK Swarm이
+연 에이전트가 호출할 때만 작동하고, 남은 작업이 있는 worktree는 보존합니다. 가이드 모드에서는 설정의 자동
+전송 옵션으로 오케스트레이터가 인스턴스에 직접 메시지를 보내며, 전체 내용이 화면에 표시됩니다.
+Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
 
 헤더의 배지가 키보드 모드를 보여 줍니다:
 
@@ -129,10 +139,10 @@ fnk-swarm spawn --name auth-api --prompt "src/auth에 JWT 로그인을 구현해
 
 | 키 | 동작 |
 |---|---|
-| `n` | 새 인스턴스: 다음 `agent-N`이 미리 채워진 이름 입력 창(`Tab`으로 에이전트 선택) |
+| `n` | 새 인스턴스: 다음 `instance N`이 미리 채워진 이름 입력 창(`Tab`으로 에이전트 선택) |
 | `Ctrl+N` | 어디서든 새 인스턴스(입력 중에도 가능) |
 | `N` | 이름(선택), 프롬프트, 에이전트로 새 인스턴스 |
-| `i` / `Enter` | 작업 입력 시작(INSERT) |
+| `i` / `Enter` | 작업 입력 시작(INSERT). `Enter`는 전송, `Ctrl+J`는 줄바꿈 |
 | `r` | 활성 인스턴스 이름 변경(에이전트는 컨텍스트 유지) |
 | `d` | 선택한 에이전트 삭제 (확인 후; 오케스트레이터는 유지) |
 | `y` | 마지막 답변 전체 복사 |

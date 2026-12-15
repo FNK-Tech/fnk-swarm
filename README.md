@@ -32,8 +32,8 @@ Feito pela [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **Dois modos de Orquestrador:**
   - **Guiado (Guided):** para cada tarefa, ele sugere um nome de instância e um prompt pronto. Cada
     prompt vira um botão `[ Prompt N ]`, que você copia com um clique ou uma tecla.
-  - **Autônomo (Autonomous):** ele mesmo cria as instâncias com `fnk-swarm spawn`, o único comando
-    que tem permissão para rodar.
+  - **Autônomo (Autonomous):** ele mesmo cria e apaga instâncias com `fnk-swarm new` e
+    `fnk-swarm delete`; no Claude Code, só os comandos do FNK Swarm são liberados para ele.
 - **Sem `tmux` e sem PTY.** Cada tarefa roda o CLI do agente em modo não interativo, com o prompt
   enviado pelo stdin. Funciona igual no Windows Terminal, iTerm2, kitty, WezTerm ou em qualquer
   terminal Linux. O Claude Code mantém o contexto entre tarefas (`--session-id` / `--resume`).
@@ -114,15 +114,26 @@ cd ~/projetos/meu-app
 fnk-swarm
 ```
 
-O Orquestrador e todas as instâncias rodam nessa pasta. As variáveis de ambiente vêm primeiro do
+O Orquestrador roda nessa pasta. Num repositório git, cada instância trabalha por padrão num worktree
+próprio, com uma branch `fnk/<nome>`; ao criar, dá para escolher a pasta atual. Alterações não
+commitadas e arquivos ignorados (como `.env`) não vão para o worktree.
+
+As variáveis de ambiente vêm primeiro do
 `./.env` e depois do `.env` global, na pasta de configuração do FNK Swarm. O que já estiver
 exportado no seu shell sempre vence.
 
 Para enfileirar uma instância a partir de um script ou do Orquestrador:
 
 ```bash
-fnk-swarm spawn --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude]
+fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--main]
+fnk-swarm delete 2
 ```
+
+As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` só funciona
+quando chamado por um agente aberto pelo FNK Swarm, e mantém o worktree que tiver trabalho pendente.
+No modo Guiado, a opção de envio automático em Configurações faz o Orquestrador mandar as mensagens
+às instâncias sozinho, com o texto completo na tela. Os passos do Claude Code (ferramentas e arquivos)
+aparecem ao vivo.
 
 O badge no cabeçalho mostra o modo do teclado:
 
@@ -131,10 +142,10 @@ O badge no cabeçalho mostra o modo do teclado:
 
 | Tecla | Ação |
 |---|---|
-| `n` | Nova instância: pede o nome, já preenchido com o próximo `agent-N`, e o agente (`Tab` troca o CLI) |
+| `n` | Nova instância: pede o nome, já preenchido com o próximo `instance N`, e o agente (`Tab` troca o CLI) |
 | `Ctrl+N` | Nova instância de qualquer lugar, até enquanto você digita |
 | `N` | Nova instância com nome (opcional), prompt e agente |
-| `i` / `Enter` | Começar a digitar uma tarefa (INSERT) |
+| `i` / `Enter` | Começar a digitar uma tarefa (INSERT); `Enter` envia e `Ctrl+J` quebra a linha |
 | `r` | Renomear a instância ativa (o agente mantém o contexto) |
 | `d` | Deletar o agente selecionado (pede confirmação; o Orquestrador fica) |
 | `y` | Copiar a última resposta inteira |
