@@ -61,8 +61,10 @@ async def test_two_messages_share_one_process_and_context(live_app):
         original = panel._set_status
         panel._set_status = lambda status: (statuses.append((status, panel.last_reply())), original(status))
         first = await ask(panel, "primeira ✓")
+        launched = panel._live.pid
         second = await ask(panel, "recall blocks")
-        assert pid_in(first) == pid_in(second) == str(panel._live.pid)
+        # No Windows o python.exe do venv é um lançador: o pid dele difere do pid do agente.
+        assert pid_in(first) == pid_in(second) and panel._live.pid == launched
         assert "primeira" in second and second.count("RULE-X") == 1
         assert "```text\nfaça ✓\n```" in second and panel.blocks == ["faça ✓"]
         assert "SUBAGENT" not in panel.plain_text() and "brand_new_event" not in panel.plain_text()

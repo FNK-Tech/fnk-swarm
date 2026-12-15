@@ -10,6 +10,7 @@ from fnk_swarm.core.i18n import default_orchestrator_prompt, t
 from fnk_swarm.widgets import SettingsView
 
 from .conftest import WIDE, make_app
+from .test_claude_session import until
 
 
 async def open_settings(app, pilot) -> SettingsView:
@@ -125,8 +126,8 @@ async def test_restore_resets_every_field_only_after_save(tmp_path, monkeypatch,
         assert str(title.render()) == t("settings.title", "pt")
 
         view.query_one("#btn-save").press()
-        await pilot.pause()
-        assert app.config.to_dict() == expected
+        # Pressed -> Saved -> app: numa máquina lenta um pause() só não cobre a cadeia toda
+        await until(lambda: app.config.to_dict() == expected)
         assert json.loads(path.read_text(encoding="utf-8")) == expected
         assert workspace.styles.border_left[1].hex == AppConfig().accent
         assert str(title.render()) == t("settings.title", "en")
