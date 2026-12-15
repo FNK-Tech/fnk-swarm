@@ -42,7 +42,7 @@ Made by [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **9 languages.** English, Português, Español, Français, Deutsch, Русский, 中文, 日本語 and 한국어,
   with correct double-width layout for CJK.
 - **Zero config.** On first run it detects which agent CLI you have installed (`claude`,
-  `opencode`, `codex`) and uses it. API keys stay in your environment or `.env`, and are never
+  `opencode`, `codex`, `gemini`, `aider`) and uses it. API keys stay in your environment or `.env`, and are never
   written to disk by FNK Swarm.
 
 ## Requirements
@@ -130,9 +130,9 @@ The bottom badge shows the keyboard mode:
 
 | Key | Action |
 |---|---|
-| `n` | New instance: asks for a name, with the next `agent-N` pre-filled |
+| `n` | New instance: asks for a name, with the next `agent-N` pre-filled, and the agent (`Tab` to change the CLI) |
 | `Ctrl+N` | New instance from anywhere, even while typing |
-| `N` | New instance with a name (optional) and a prompt |
+| `N` | New instance with a name (optional), a prompt and an agent |
 | `i` / `Enter` | Start typing a task (INSERT) |
 | `r` | Rename the active instance (the agent keeps its context) |
 | `d` | Delete the selected agent (asks first; the Orchestrator stays) |

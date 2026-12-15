@@ -39,7 +39,8 @@ Python >= 3.12. Plano e próximos passos ficam em `docs/plans/roadmap.md`: marqu
   `FNK_SWARM_REPO` troca a origem (útil para testar com um caminho local).
 - Execução global: `main()` usa `Path.cwd()` como pasta dos agentes e carrega `<cwd>/.env` e depois
   `<user_config_dir>/.env` (nenhum sobrescreve o que já está no ambiente).
-- **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`)
+- **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`
+  → `gemini` → `aider`)
   vira o `default_agent` e a config é gravada. Sem nenhum agente no PATH, o Orquestrador não sobe
   e o banner mostra `banner.no_agents` (como instalar); nada é gravado, para detectar de novo.
 - **Aviso de atualização** (`core/update.py`): só em instalação `git+...` (o `direct_url.json` do
@@ -99,6 +100,11 @@ src/fnk_swarm/
   Binário desconhecido (ex.: `default_agent` customizado) também recebe pelo stdin.
 - Claude Code mantém o contexto por sessão: `--session-id <uuid>` na 1ª tarefa e
   `--resume <uuid>` nas seguintes (`Session.agent_session`). Validado com o CLI real.
+- **Agente por instância**: `n`/`Ctrl+N` e `N` têm um `Select` de agente (`AgentDialog` em
+  `dialogs.py`, opções de `FnkSwarmApp.agent_options`), já no `default_agent`; `Tab` chega nele e
+  escolher devolve o foco ao campo que confirma. Trocar o `default_agent` nas Settings troca também
+  o CLI do Orquestrador aberto (`AgentPanel.set_agent`) a partir da próxima tarefa, com
+  `agent_session` novo e `runs = 0`; tarefa em curso termina no agente antigo. Instâncias não mudam.
 - Toda sessão (Orquestrador, `n`, `N`, `spawn`) abre com `SessionLogo` (`widgets/banner.py`) como
   1º filho da saída, antes do "pronto" e do prompt inicial; vira `◆ FNK SWARM` em painel estreito.
 - Saída **selecionável com o mouse**: `OutputView(VerticalScroll)` com um `Static` por nota,
@@ -320,8 +326,8 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 
 ## Atalhos atuais
 
-Modo NORMAL (fora de campos de texto): `n` nova instância (modal de nome) · `N` nova instância
-com nome opcional + prompt (`Tab` alterna os campos) · `d` deleta o agente destacado na sidebar
+Modo NORMAL (fora de campos de texto): `n` nova instância (modal de nome + agente) · `N` nova instância
+com nome opcional + prompt + agente (`Tab` alterna os campos) · `d` deleta o agente destacado na sidebar
 (ou o ativo) após `ConfirmScreen` (`Enter`/`y` × `Esc`/`n`; o Orquestrador não sai) · `i` entra no INSERT · `r` renomeia a instância ativa · `y` copia a última resposta ·
 `1`–`9` copia o `[ Prompt N ]` da última resposta (aba Terminal) · `,` abre Settings · `?` ajuda ·
 `q` sair. Na área de saída: `Enter` também entra no INSERT.

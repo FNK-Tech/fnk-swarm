@@ -102,7 +102,7 @@ def find_executable(command: str) -> Path | None:
 
 
 # Ordem de preferência na primeira execução (sem config.json).
-FIRST_RUN_AGENTS = ("claude", "opencode", "codex")
+FIRST_RUN_AGENTS = ("claude", "opencode", "codex", "gemini", "aider")
 
 
 def first_available_agent(names: Sequence[str] = FIRST_RUN_AGENTS) -> str | None:

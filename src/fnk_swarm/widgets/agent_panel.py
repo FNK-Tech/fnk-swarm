@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Sequence
 from pathlib import Path
+from uuid import uuid4
 
 from rich.cells import cell_len
 from rich.text import Text
@@ -172,6 +173,7 @@ class AgentPanel(Vertical):
         self.cwd = cwd
         self.env = env
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
+        self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
         self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
         self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
 
@@ -267,6 +269,25 @@ class AgentPanel(Vertical):
 
     # ---------- tarefas ----------
 
+    def set_agent(self, spec: AgentSpec) -> None:
+        """Troca o CLI a partir da próxima tarefa; com uma em curso, espera ela terminar.
+
+        O outro CLI não conhece a conversa atual: o UUID é novo e a contagem recomeça.
+        """
+        if self.session.is_busy:
+            self._next_agent = spec
+            return
+        self._next_agent = None
+        if spec.name == self.session.agent:
+            return
+        self.spec = spec
+        self.session.agent = spec.name
+        self.session.agent_session = str(uuid4())
+        self.session.runs = 0
+        self.header.relabel()
+        self._note(tr(self, "terminal.agent_changed", agent=spec.name))
+        self.post_message(self.StatusChanged(self.session))
+
     async def send(self, text: str) -> bool:
         """Envia `text` como tarefa ao agente e transmite a saída."""
         text = text.strip()
@@ -352,3 +373,5 @@ class AgentPanel(Vertical):
             if proc is not None:
                 await proc.stop()
             self._set_status(final)
+            if self._next_agent is not None and self.session.id in self.app.sessions:
+                self.set_agent(self._next_agent)

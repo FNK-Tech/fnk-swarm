@@ -41,7 +41,7 @@ AI 코딩 에이전트(Claude Code, OpenCode, Codex, Gemini, Aider)를 프로젝
   복사하는 단축키도 있습니다.
 - **9개 언어.** Português, English, Español, Français, Deutsch, Русский, 中文, 日本語, 한국어를
   지원하며, 전각 CJK 문자도 올바르게 배치합니다.
-- **설정 불필요.** 처음 실행하면 설치된 에이전트 CLI(`claude`, `opencode`, `codex`)를 감지해
+- **설정 불필요.** 처음 실행하면 설치된 에이전트 CLI(`claude`, `opencode`, `codex`, `gemini`, `aider`)를 감지해
   사용합니다. API 키는 환경 변수나 `.env`에 그대로 두며, FNK Swarm은 이를 디스크에 쓰지 않습니다.
 
 ## 요구 사항
@@ -129,9 +129,9 @@ fnk-swarm spawn --name auth-api --prompt "src/auth에 JWT 로그인을 구현해
 
 | 키 | 동작 |
 |---|---|
-| `n` | 새 인스턴스: 다음 `agent-N`이 미리 채워진 이름 입력 창 |
+| `n` | 새 인스턴스: 다음 `agent-N`이 미리 채워진 이름 입력 창(`Tab`으로 에이전트 선택) |
 | `Ctrl+N` | 어디서든 새 인스턴스(입력 중에도 가능) |
-| `N` | 이름(선택)과 프롬프트로 새 인스턴스 |
+| `N` | 이름(선택), 프롬프트, 에이전트로 새 인스턴스 |
 | `i` / `Enter` | 작업 입력 시작(INSERT) |
 | `r` | 활성 인스턴스 이름 변경(에이전트는 컨텍스트 유지) |
 | `d` | 선택한 에이전트 삭제 (확인 후; 오케스트레이터는 유지) |

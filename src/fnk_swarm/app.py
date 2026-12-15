@@ -151,7 +151,7 @@ class FnkSwarmApp(App[None]):
 
     def _initial_config(self) -> AppConfig:
         """config.json salvo; na primeira execução (sem arquivo), o primeiro agente instalado
-        (claude, opencode, codex) vira o padrão e a config é gravada."""
+        (ordem de FIRST_RUN_AGENTS) vira o padrão e a config é gravada."""
         path = self.settings.config_path if self.persist else None
         if path is None or path.is_file():
             return load_config(path)
@@ -214,6 +214,9 @@ class FnkSwarmApp(App[None]):
         autonomous = config.orchestrator_mode == "autonomous"
         for panel in self.query(AgentPanel):
             panel.autonomous = autonomous and panel.session.kind is SessionKind.ORCHESTRATOR
+        # O Orquestrador usa sempre o agente padrão; as instâncias ficam com o agente delas.
+        if self.orchestrator is not None:
+            self.panel_for(self.orchestrator).set_agent(spec_for(config.default_agent, self.agent_specs))
 
     # ---------- composição ----------
 
@@ -300,6 +303,15 @@ class FnkSwarmApp(App[None]):
         return next((s for s in self.sessions.values() if s.kind is SessionKind.ORCHESTRATOR), None)
 
     # ---------- sessões ----------
+
+    def agent_options(self) -> list[tuple[str, str]]:
+        """(rótulo, nome) dos agentes para os modais; os fora do PATH vêm marcados."""
+        names = dict.fromkeys([*(s.name for s in self.agent_specs), self.config.default_agent])
+        missing = t("settings.not_found", self.language)
+        return [
+            (name if find_executable(spec_for(name, self.agent_specs).command) else f"{name} ({missing})", name)
+            for name in names
+        ]
 
     def agent_env(self) -> dict[str, str]:
         """Ambiente extra dos agentes: o `fnk-swarm spawn` do filho cai na mesma fila."""
@@ -444,15 +456,19 @@ class FnkSwarmApp(App[None]):
     # ---------- ações ----------
 
     def action_new_agent(self) -> None:
-        """`n` / `Ctrl+N`: pede o nome (pré-preenchido com o próximo agent-N) e cria."""
-        self.push_screen(NameScreen(self.next_instance_name()), self._create_named_instance)
+        """`n` / `Ctrl+N`: pede o nome (próximo agent-N) e o agente (o padrão) e cria."""
+        self.push_screen(
+            NameScreen(self.next_instance_name(), self.agent_options(), self.config.default_agent),
+            self._create_named_instance,
+        )
 
-    async def _create_named_instance(self, name: str | None) -> None:
-        if not name:
+    async def _create_named_instance(self, result: tuple[str, str] | None) -> None:
+        if not result:
             return
+        name, agent = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, title=name, focus_input=True)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, focus_input=True)
 
     def action_insert(self) -> None:
         """`i`: entra no modo INSERT no Input da sessão ativa."""
@@ -470,8 +486,8 @@ class FnkSwarmApp(App[None]):
         if session.kind is SessionKind.ORCHESTRATOR:
             self.notify(t("notify.cannot_rename", self.language), severity="warning")
             return
-        self.push_screen(NameScreen(session.title, rename=True),
-                         lambda name: self.rename_session(session.id, name))
+        self.push_screen(NameScreen(session.title),
+                         lambda result: self.rename_session(session.id, result[0] if result else None))
 
     def rename_session(self, session_id: str, name: str | None) -> None:
         """Novo título na sidebar e no cabeçalho; `agent_session` (contexto do agente) não muda."""
@@ -497,15 +513,18 @@ class FnkSwarmApp(App[None]):
         panel.copy_block(index)
 
     def action_new_agent_prompt(self) -> None:
-        self.push_screen(PromptScreen(self.next_instance_name()), self._start_agent_with_prompt)
+        self.push_screen(
+            PromptScreen(self.next_instance_name(), self.agent_options(), self.config.default_agent),
+            self._start_agent_with_prompt,
+        )
 
-    async def _start_agent_with_prompt(self, result: tuple[str, str] | None) -> None:
+    async def _start_agent_with_prompt(self, result: tuple[str, str, str] | None) -> None:
         if not result:
             return
-        name, prompt = result
+        name, prompt, agent = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
-        await self.add_session(SessionKind.INSTANCE, title=name, prompt=prompt)
+        await self.add_session(SessionKind.INSTANCE, agent=agent, title=name, prompt=prompt)
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")

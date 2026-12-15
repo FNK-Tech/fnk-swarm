@@ -46,7 +46,7 @@
 ## Fase 0.9: distribuição pública Source-Available (concluída)
 - [x] `LICENSE` proprietário com cláusula de contribuição + `CONTRIBUTING.md`
 - [x] hatchling com `styles/*.tcss` no wheel; `--version`/`--help`; `.env` do cwd + global
-- [x] Zero-config (detecta claude/opencode/codex) e aviso no banner sem agentes
+- [x] Zero-config (detecta claude/opencode/codex/gemini/aider) e aviso no banner sem agentes
 - [x] `scripts/install.sh` e `scripts/install.ps1`; logo `assets/logo.svg` (selo FNK); README em pt + 8 idiomas
 - [x] CI: `uv build` + `uv tool install` do wheel + `fnk-swarm --version` fora do repo
 - [ ] Tornar o repositório público (os instaladores e o `uv tool install git+https` dependem disso)
@@ -60,7 +60,7 @@
 
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)
-- [ ] Escolher o agente por instância na UI (hoje: padrão das Settings ou `spawn --agent`)
+- [x] Escolher o agente por instância na UI (seletor nos modais `n`/`N`; o padrão das Settings também troca o do Orquestrador)
 - [ ] Aba Diff real (`git diff` do diretório do agente / worktree por instância)
 - [ ] Botão "criar instância com este prompt" ao lado de cada `[ Prompt N ]`
 - [ ] Stream JSON (`--output-format stream-json`) para mostrar ferramentas usadas pelo agente

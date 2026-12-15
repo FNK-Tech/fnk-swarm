@@ -45,7 +45,7 @@ Entwickelt von [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuve
 - **9 Sprachen.** Português, English, Español, Français, Deutsch, Русский, 中文, 日本語 und 한국어,
   mit korrektem Layout für doppelt breite CJK-Zeichen.
 - **Keine Konfiguration nötig.** Beim ersten Start erkennt es, welches Agenten-CLI installiert ist
-  (`claude`, `opencode`, `codex`), und verwendet es. API-Schlüssel bleiben in deiner Umgebung oder
+  (`claude`, `opencode`, `codex`, `gemini`, `aider`), und verwendet es. API-Schlüssel bleiben in deiner Umgebung oder
   in der `.env`; FNK Swarm schreibt sie nie auf die Festplatte.
 
 ## Voraussetzungen
@@ -134,9 +134,9 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 
 | Taste | Aktion |
 |---|---|
-| `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `agent-N` |
+| `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `agent-N`, und dem Agenten (`Tab` wechselt das CLI) |
 | `Ctrl+N` | Neue Instanz von überall, auch während der Eingabe |
-| `N` | Neue Instanz mit Name (optional) und Prompt |
+| `N` | Neue Instanz mit Name (optional), Prompt und Agent |
 | `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT) |
 | `r` | Aktive Instanz umbenennen (der Agent behält seinen Kontext) |
 | `d` | Ausgewählten Agenten löschen (mit Rückfrage; der Orchestrator bleibt) |

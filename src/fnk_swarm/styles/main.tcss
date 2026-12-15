@@ -595,3 +595,58 @@ HelpScreen, PromptScreen, NameScreen {
     background: $primary;
     color: $ink;
 }
+
+.dialog > Label {
+    max-width: 100%;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dialog.-short {
+    padding: 0 2;
+}
+
+.dialog .agent-row {
+    width: 100%;
+    height: 1;
+    margin-top: 1;
+}
+
+.dialog .agent-label {
+    width: auto;
+    max-width: 60%;
+    padding: 0 1;
+    color: $text-muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dialog Select {
+    width: 1fr;
+    height: 1;
+}
+
+.dialog Select > SelectCurrent {
+    background: $background;
+    color: $white;
+}
+
+.dialog Select > SelectCurrent Static#label {
+    height: 1;
+    color: $white;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dialog Select:focus > SelectCurrent,
+.dialog Select:focus > SelectCurrent Static#label {
+    background: $primary;
+    color: $ink;
+}
+
+.dialog Select > SelectOverlay {
+    background: $surface;
+    border: round $primary;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}

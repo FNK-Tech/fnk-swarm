@@ -44,7 +44,7 @@ Conçu par [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 - **9 langues.** Português, English, Español, Français, Deutsch, Русский, 中文, 日本語 et 한국어, avec
   une mise en page correcte pour les caractères CJK à double largeur.
 - **Zéro configuration.** Au premier lancement, il détecte le CLI d'agent installé (`claude`,
-  `opencode`, `codex`) et l'utilise. Les clés d'API restent dans votre environnement ou dans le
+  `opencode`, `codex`, `gemini`, `aider`) et l'utilise. Les clés d'API restent dans votre environnement ou dans le
   `.env`, et FNK Swarm ne les écrit jamais sur le disque.
 
 ## Prérequis
@@ -133,9 +133,9 @@ Le badge de l'en-tête indique le mode du clavier :
 
 | Touche | Action |
 |---|---|
-| `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N` |
+| `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `agent-N`, et l'agent (`Tab` pour changer de CLI) |
 | `Ctrl+N` | Nouvelle instance depuis n'importe où, même pendant la saisie |
-| `N` | Nouvelle instance avec nom (facultatif) et prompt |
+| `N` | Nouvelle instance avec nom (facultatif), prompt et agent |
 | `i` / `Enter` | Commencer à saisir une tâche (INSERT) |
 | `r` | Renommer l'instance active (l'agent garde son contexte) |
 | `d` | Supprimer l'agent sélectionné (avec confirmation ; l'Orchestrateur reste) |

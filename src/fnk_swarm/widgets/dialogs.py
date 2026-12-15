@@ -2,20 +2,57 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from rich.cells import cell_len
+from textual import events, on
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical
+from textual.containers import Horizontal, Vertical
 from textual.content import Content
 from textual.screen import ModalScreen
-from textual.widgets import Input, Label, Static
+from textual.widgets import Input, Label, Select, Static
 
 from fnk_swarm.widgets._tr import tr
 from fnk_swarm.widgets.status_bar import format_key
 
 KEY_COLUMN = 10
+SHORT_HEIGHT = 20  # abaixo disso o diálogo perde o respiro vertical para caber inteiro
+
+
+class AgentDialog(ModalScreen):
+    """Base dos modais que criam instância: seletor de agente de uma linha, já no padrão.
+
+    `agents` são pares (rótulo, nome do CLI). `Tab` chega ao seletor, `Enter`/setas abrem a
+    lista e escolher devolve o foco ao campo `return_focus`, onde `Enter` confirma.
+    """
+
+    BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
+    return_focus = ""
+
+    def __init__(self, agents: Sequence[tuple[str, str]], agent: str) -> None:
+        super().__init__()
+        self.agents = list(agents)
+        self.agent = agent
+
+    def agent_row(self) -> ComposeResult:
+        with Horizontal(classes="agent-row"):
+            yield Label(tr(self, "dialog.agent"), classes="agent-label")
+            yield Select(self.agents, value=self.agent, allow_blank=False, compact=True, id="agent-select")
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.query_one(".dialog").set_class(event.size.height < SHORT_HEIGHT, "-short")
+
+    @on(Select.Changed, "#agent-select")
+    def _agent_chosen(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.value == self.agent:
+            return  # aviso do valor inicial, na montagem
+        self.agent = str(event.value)
+        self.query_one(self.return_focus, Input).focus()
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
 
 
 class HelpScreen(ModalScreen[None]):
@@ -43,17 +80,17 @@ class HelpScreen(ModalScreen[None]):
             yield Label(tr(self, "help.close"), classes="dialog-hint")
 
 
-class PromptScreen(ModalScreen[tuple[str, str] | None]):
-    """Novo agente com prompt (N): nome (opcional) e prompt inicial.
+class PromptScreen(AgentDialog):
+    """Novo agente com prompt (N): nome (opcional), prompt inicial e agente.
 
     `Tab` alterna os campos; `Enter` no nome vai para o prompt, no prompt cria o agente.
-    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt) ou None.
+    Nome vazio vira o sugerido (`agent-N`). Devolve (nome, prompt, agente) ou None.
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
+    return_focus = "#initial-prompt"
 
-    def __init__(self, suggested: str) -> None:
-        super().__init__()
+    def __init__(self, suggested: str, agents: Sequence[tuple[str, str]], agent: str) -> None:
+        super().__init__(agents, agent)
         self.suggested = suggested
 
     def compose(self) -> ComposeResult:
@@ -62,6 +99,7 @@ class PromptScreen(ModalScreen[tuple[str, str] | None]):
             yield Input(placeholder=tr(self, "prompt.name_placeholder", name=self.suggested),
                         id="agent-name", max_length=64)
             yield Input(placeholder=tr(self, "prompt.placeholder"), id="initial-prompt")
+            yield from self.agent_row()
             yield Label(tr(self, "prompt.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
@@ -76,10 +114,7 @@ class PromptScreen(ModalScreen[tuple[str, str] | None]):
         if not prompt.value.strip():
             return  # prompt obrigatório: Enter vazio não fecha
         name = " ".join(self.query_one("#agent-name", Input).value.split()) or self.suggested
-        self.dismiss((name, prompt.value.strip()))
-
-    def action_cancel(self) -> None:
-        self.dismiss(None)
+        self.dismiss((name, prompt.value.strip(), self.agent))
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -103,34 +138,33 @@ class ConfirmScreen(ModalScreen[bool]):
         self.dismiss(value)
 
 
-class NameScreen(ModalScreen[str | None]):
+class NameScreen(AgentDialog):
     """Modal compacto para nomear (n / Ctrl+N) ou renomear (r) uma instância.
 
     Vem pré-preenchido e com o texto todo selecionado: `Enter` aceita o nome sugerido,
-    digitar substitui. Nome vazio volta ao sugerido; `Esc` cancela (devolve None).
+    digitar substitui. Nome vazio volta ao sugerido. Devolve (nome, agente) ou None (`Esc`).
+    Sem `agents` é o modo renomear: não mostra o seletor.
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
+    return_focus = "#instance-name"
 
-    def __init__(self, value: str, *, rename: bool = False) -> None:
-        super().__init__()
+    def __init__(self, value: str, agents: Sequence[tuple[str, str]] = (), agent: str = "") -> None:
+        super().__init__(agents, agent)
         self.value = value
-        self.rename = rename
 
     def compose(self) -> ComposeResult:
-        title = "name.rename_title" if self.rename else "name.new_title"
+        title = "name.new_title" if self.agents else "name.rename_title"
         with Vertical(classes="dialog -compact"):
             yield Label(tr(self, title), classes="dialog-title")
             yield Input(self.value, placeholder=tr(self, "name.placeholder"), id="instance-name",
                         max_length=64, select_on_focus=True)
-            yield Label(tr(self, "name.hint"), classes="dialog-hint")
+            if self.agents:
+                yield from self.agent_row()
+            yield Label(tr(self, "name.new_hint" if self.agents else "name.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        self.dismiss(" ".join(event.value.split()) or self.value)
-
-    def action_cancel(self) -> None:
-        self.dismiss(None)
+        self.dismiss((" ".join(event.value.split()) or self.value, self.agent))

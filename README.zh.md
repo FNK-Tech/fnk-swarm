@@ -40,7 +40,7 @@ Gemini、Aider）。<br>
   可以用鼠标选择，还有复制回复和提示词的快捷键。
 - **9 种语言。** Português、English、Español、Français、Deutsch、Русский、中文、日本語 和
   한국어，CJK 双宽字符排版正确。
-- **零配置。** 首次运行时会检测已安装的智能体 CLI（`claude`、`opencode`、`codex`）并直接使用。
+- **零配置。** 首次运行时会检测已安装的智能体 CLI（`claude`、`opencode`、`codex`、`gemini`、`aider`）并直接使用。
   API 密钥保存在你的环境变量或 `.env` 中，FNK Swarm 从不把它们写入磁盘。
 
 ## 环境要求
@@ -126,9 +126,9 @@ fnk-swarm spawn --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--
 
 | 按键 | 操作 |
 |---|---|
-| `n` | 新建实例：询问名称，并预填下一个 `agent-N` |
+| `n` | 新建实例：询问名称，并预填下一个 `agent-N`，并可选择智能体（按 `Tab` 切换 CLI） |
 | `Ctrl+N` | 在任何地方新建实例，输入时也可以 |
-| `N` | 带名称（可选）和提示词新建实例 |
+| `N` | 带名称（可选）、提示词和智能体新建实例 |
 | `i` / `Enter` | 开始输入任务（INSERT） |
 | `r` | 重命名当前实例（智能体保留上下文） |
 | `d` | 删除所选智能体（需确认；编排器不可删除） |
