@@ -50,20 +50,6 @@ class Turn:
             self._done.set()
 
 
-def assistant_text(event: Event) -> str:
-    """Texto de um evento `assistant` da conversa principal (sem subagentes, thinking e ferramentas)."""
-    if event.get("type") != "assistant" or event.get("parent_tool_use_id"):
-        return ""
-    message = event.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    texts = (b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text")
-    return "\n\n".join(text for text in texts if isinstance(text, str) and text)
-
-
 def result_text(event: Event) -> str:
     """Texto final de um `result`; nas falhas sem texto, a lista `errors`."""
     result = event.get("result")

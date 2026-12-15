@@ -328,6 +328,20 @@ AgentPanel .copy-chip:hover {
     color: $ink;
 }
 
+/* Passos do agente (um por linha) e a linha viva: o texto já sai cortado do render(). */
+AgentPanel #output > .step {
+    width: 100%;
+    height: 1;
+    padding-left: 1;
+}
+
+AgentPanel #activity {
+    width: 100%;
+    height: 1;
+    padding: 0 2;
+    background: $background;
+}
+
 AgentPanel #prompt {
     margin: 0 1;
     background: $surface;

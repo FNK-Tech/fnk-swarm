@@ -40,7 +40,8 @@ FAKE = AgentSpec("fake", sys.executable, ("-c", FAKE_SCRIPT), description="fake 
 # `--session-id` repetido são recusados antes de a vez começar. Palavras no pedido:
 # "slow" demora; "die" morre no meio; "early" morre antes de a conversa existir; "error" devolve
 # is_error; "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
-# da conversa; "bg" abre depois uma vez não solicitada; "fold" encaixa a próxima mensagem numa delas.
+# da conversa; "tools" usa ferramentas e espera um arquivo
+# FAKE_STORE/go-N antes de cada etapa seguinte; "bg" abre depois uma vez não solicitada; "fold" encaixa a próxima mensagem numa delas.
 LIVE_SCRIPT = """\
 import json, os, sys, time
 from pathlib import Path
@@ -53,6 +54,35 @@ def emit(**event):
 
 def say(text, **extra):
     emit(type="assistant", parent_tool_use_id=None, message={"content": [{"type": "text", "text": text}]}, **extra)
+
+def tool(ident, name, parent=None, **tool_input):
+    block = {"type": "tool_use", "id": ident, "name": name, "input": tool_input}
+    emit(type="assistant", parent_tool_use_id=parent, message={"content": [block]})
+
+def done(ident, parent=None, content="SECRET-CONTENT", error=False, **result):
+    block = {"type": "tool_result", "tool_use_id": ident, "content": content, "is_error": error}
+    emit(type="user", parent_tool_use_id=parent, message={"content": [block]}, tool_use_result=result or None)
+
+def gate(n):
+    while not (store.parent / ("go-%d" % n)).exists():
+        time.sleep(0.02)
+
+def use_tools():
+    say("before")
+    tool("r", "Read", file_path=str(Path.cwd() / "src" / "[red]app[/red].py"))
+    tool("b", "Bash", command="ls \\x1b[31m[bold]x[/bold]\\n  nope " + "y" * 300)
+    gate(1)
+    done("b", content="Exit code 2\\nls: boom", error=True)
+    gate(2)
+    done("r", file={"numLines": 42, "startLine": 1, "content": "SECRET-CONTENT"})
+    tool("a", "Agent", description="explore 完了")
+    tool("s", "Grep", parent="a", pattern="needle")
+    gate(3)
+    done("a", status="completed")
+    tool(None, "Mystery", x=[1])
+    emit(type="assistant", message={"content": [{"type": "tool_use", "name": 7, "input": "bad"}, 3, None]})
+    emit(type="user", message="bad")
+    say("after\\n```text\\nblock\\n```")
 
 def refuse(text):
     print(text, file=sys.stderr, flush=True)
@@ -95,6 +125,8 @@ for line in sys.stdin:
         say("x" * 200_000 + "END")
     if "recall" in prompt:
         say("recall: " + store.read_text(encoding="utf-8"))
+    if "tools" in prompt:
+        use_tools()
     if "blocks" in prompt:
         say("Instance: a\\n```text\\nfaça ✓\\n```")
     if "error" in prompt:
@@ -106,6 +138,12 @@ for line in sys.stdin:
     folding = "fold" in prompt
     if "bg" in prompt or folding:
         emit(type="system", subtype="init")
+        if "bgtool" in prompt:
+            tool("x", "Bash", command="extra")
+            gate(1)
+            if "bgend" in prompt:
+                sys.exit(6)
+            done("x")
         say("unsolicited answer")
         if not folding:
             emit(type="result", is_error=False, subtype="success", result="unsolicited answer", **origin)
