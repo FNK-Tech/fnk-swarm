@@ -240,7 +240,7 @@ async def test_typing_shortcut_letters_inside_input_types_them():
         await pilot.press("a", "r", "y", "q", "comma", "1", "i", "l")
         await pilot.pause()
         assert len(app.sessions) == 1
-        assert app.focused.value == "aryq,1il"
+        assert app.focused.text == "aryq,1il"
         assert app.view == "terminal" and not isinstance(app.screen, NameScreen)
 
 
