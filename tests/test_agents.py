@@ -83,7 +83,8 @@ def test_claude_spec_continues_session_and_unlocks_spawn(monkeypatch):
     live = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
     assert first[1:] == ["-p", "--session-id", "abc-123", *live]  # prompt vai pelo stdin
     nxt = claude.argv("ignored", session="abc-123", first_run=False, autonomous=True)
-    assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools", "Bash(fnk-swarm spawn:*)"]
+    assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools",
+                       "Bash(fnk-swarm new:*)", "Bash(fnk-swarm delete:*)", "Bash(fnk-swarm spawn:*)"]
 
 
 def test_arg_mode_and_unknown_agents(monkeypatch):

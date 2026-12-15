@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import re
 import subprocess
 import sys
 from collections.abc import Sequence
 from itertools import count
 from pathlib import Path
+from uuid import uuid4
 
 from textual import events, on
 from textual.app import App, ComposeResult
@@ -143,6 +145,7 @@ class FnkSwarmApp(App[None]):
         self.check_updates = check_updates  # só o `main()` liga: testes nunca consultam a rede
         self.update_ready = False
         self.sessions: dict[str, Session] = {}  # na ordem da sidebar
+        self.app_id = uuid4().hex  # desta execução: separa os pedidos de cada app na fila única
         self._drain_lock = asyncio.Lock()
         self.active_id: str | None = None
         self.view = "terminal"
@@ -325,8 +328,9 @@ class FnkSwarmApp(App[None]):
         ]
 
     def agent_env(self) -> dict[str, str]:
-        """Ambiente extra dos agentes: o `fnk-swarm new`/`delete`/`spawn` do filho cai na mesma fila."""
-        env: dict[str, str] = {}
+        """Ambiente extra dos agentes: o `fnk-swarm new`/`delete`/`spawn` do filho cai na mesma fila,
+        em nome deste app."""
+        env = {spawn.OWNER_ENV: self.app_id}
         if self.settings.data_dir is not None:
             env["FNK_SWARM_DATA_DIR"] = str(self.settings.data_dir)
         return env
@@ -466,7 +470,7 @@ class FnkSwarmApp(App[None]):
             return []  # o que sobrar fica para a próxima volta, depois do que já está em curso
         created = []
         async with self._drain_lock:
-            for request in spawn.drain(self.settings.data_dir):
+            for request in spawn.drain(self.settings.data_dir, owner=self.app_id):
                 if isinstance(request, spawn.DeleteRequest):
                     for number in request.numbers:
                         await self._delete_by_command(number)
@@ -808,13 +812,18 @@ def run_update() -> int:
     return code
 
 
+def queue_owner() -> str | None:
+    """Id do app que iniciou este agente; None num terminal avulso."""
+    return os.environ.get(spawn.OWNER_ENV, "").strip() or None
+
+
 def run_spawn(name: str, prompt: str, agent: str | None) -> int:
     settings = load_settings()
     if settings.data_dir is None:  # pragma: no cover - load_settings sempre resolve
         raise ConfigError("diretório de dados indefinido")
     if agent and find_executable(agent) is None and agent not in {s.name for s in KNOWN_AGENTS}:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
-    path = spawn.enqueue(settings.data_dir, name, prompt, agent)
+    path = spawn.enqueue(settings.data_dir, name, prompt, agent, owner=queue_owner())
     print(f"queued {name!r} -> {path.name}")
     return 0
 
@@ -823,7 +832,8 @@ def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: b
     data_dir = load_settings().data_dir
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
         raise ConfigError("diretório de dados indefinido")
-    path = spawn.enqueue_new(data_dir, name=name, prompt=prompt, agent=agent, worktree=worktree)
+    path = spawn.enqueue_new(data_dir, name=name, prompt=prompt, agent=agent, worktree=worktree,
+                             owner=queue_owner())
     if agent and find_executable(agent.strip()) is None:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
     print(f"queued new {name or 'instance'!r} -> {path.name}")
@@ -834,7 +844,7 @@ def run_delete(numbers: Sequence[int]) -> int:
     data_dir = load_settings().data_dir
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
         raise ConfigError("diretório de dados indefinido")
-    path = spawn.enqueue_delete(data_dir, numbers)
+    path = spawn.enqueue_delete(data_dir, numbers, owner=queue_owner())
     print(f"queued delete {', '.join(map(str, numbers))} -> {path.name}")
     return 0
 
