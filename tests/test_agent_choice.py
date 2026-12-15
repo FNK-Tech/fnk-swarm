@@ -176,7 +176,7 @@ async def test_selector_is_visible_and_fits(lang, size, key):
         await pilot.pause()
         dialog = app.screen.query_one(".dialog")
         assert dialog.max_scroll_y == 0, "o diálogo precisa caber sem rolar"
-        for widget in dialog.query("Label, Input, Select, SelectCurrent"):
+        for widget in dialog.query("Label, Input, PromptArea, Select, SelectCurrent"):
             assert widget.region.height >= 1 and widget.region.width > 0, widget
             assert dialog.region.contains_region(widget.region), widget
         assert app.screen.query_one("#agent-select").region.height == 1

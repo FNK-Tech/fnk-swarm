@@ -14,6 +14,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Input, Label, Select, Static
 
 from fnk_swarm.widgets._tr import tr
+from fnk_swarm.widgets.prompt_area import PromptArea
 from fnk_swarm.widgets.status_bar import format_key
 
 KEY_COLUMN = 10
@@ -55,7 +56,7 @@ class AgentDialog(ModalScreen):
         if event.value == self.agent:
             return  # aviso do valor inicial, na montagem
         self.agent = str(event.value)
-        self.query_one(self.return_focus, Input).focus()
+        self.query_one(self.return_focus).focus()
 
     @on(Select.Changed, "#workspace-select")
     def _workspace_chosen(self, event: Select.Changed) -> None:
@@ -63,7 +64,7 @@ class AgentDialog(ModalScreen):
         if event.value == self.worktree:
             return
         self.worktree = bool(event.value)
-        self.query_one(self.return_focus, Input).focus()
+        self.query_one(self.return_focus).focus()
 
     def action_cancel(self) -> None:
         self.dismiss(None)
@@ -112,23 +113,29 @@ class PromptScreen(AgentDialog):
             yield Label(tr(self, "prompt.title"), classes="dialog-title")
             yield Input(placeholder=tr(self, "prompt.name_placeholder", name=self.suggested),
                         id="agent-name", max_length=64)
-            yield Input(placeholder=tr(self, "prompt.placeholder"), id="initial-prompt")
+            yield PromptArea(tr(self, "prompt.placeholder"), id="initial-prompt")
             yield from self.agent_row()
             yield Label(tr(self, "prompt.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
         self.query_one("#agent-name", Input).focus()
 
+    def on_resize(self, event: events.Resize) -> None:
+        super().on_resize(event)
+        # O que sobra dos 90% da tela depois das outras linhas do diálogo (ver `.dialog` no TCSS).
+        others = 9 if event.size.height < SHORT_HEIGHT else 14
+        self.query_one(PromptArea).styles.max_height = max(3, event.size.height * 9 // 10 - others)
+
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        prompt = self.query_one("#initial-prompt", Input)
-        if event.input is not prompt:
-            prompt.focus()
-            return
-        if not prompt.value.strip():
+        self.query_one(PromptArea).focus()
+
+    def on_prompt_area_submitted(self, event: PromptArea.Submitted) -> None:
+        event.stop()
+        if not event.value.strip():
             return  # prompt obrigatório: Enter vazio não fecha
         name = " ".join(self.query_one("#agent-name", Input).value.split()) or self.suggested
-        self.dismiss((name, prompt.value.strip(), self.agent, self.worktree))
+        self.dismiss((name, event.value, self.agent, self.worktree))
 
 
 class ConfirmScreen(ModalScreen[bool]):
