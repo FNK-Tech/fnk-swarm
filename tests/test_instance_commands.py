@@ -137,12 +137,13 @@ def run_cli(*argv: str) -> int:
 
 def test_cli_queues_typed_requests_in_order(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app-1")
     assert run_cli("new") == 0
     assert run_cli("delete", "3", "1", "3") == 0
     assert run_cli("new", "--name", "api\nv2", "--prompt", "faça ✓", "--agent", "claude", "--main") == 0
     assert run_cli("spawn", "--name", "x", "--prompt", "y") == 0
     assert "queued delete 3, 1" in capsys.readouterr().out
-    assert spawn.drain(tmp_path) == [
+    assert spawn.drain(tmp_path, owner="app-1") == [
         spawn.SpawnRequest(), spawn.DeleteRequest((3, 1)),
         spawn.SpawnRequest("api v2", "faça ✓", "claude", worktree=False), spawn.SpawnRequest("x", "y"),
     ]
@@ -211,7 +212,7 @@ async def test_delete_keeps_worktree_with_work(tmp_path, repo):  # noqa: F811
         dirty = await app.add_session()
         await app.workers.wait_for_complete()
         (dirty.worktree.path / "novo.txt").write_text("x", encoding="utf-8")
-        spawn.enqueue_delete(app.settings.data_dir, [1, 2])
+        spawn.enqueue_delete(app.settings.data_dir, [1, 2], owner=app.app_id)
         await app.drain_spawn_queue()
         await app.workers.wait_for_complete()
         await pilot.pause()
@@ -228,7 +229,7 @@ async def test_delete_valid_missing_and_running(tmp_path):
         running = await app.add_session(title="api [x]", prompt="slow", activate=False)
         await pilot.pause(0.3)
         assert running.is_busy
-        spawn.enqueue_delete(tmp_path / "data", [2, 9])
+        spawn.enqueue_delete(tmp_path / "data", [2, 9], owner=app.app_id)
         await app.drain_spawn_queue()
         await app.workers.wait_for_complete()
         await pilot.pause()
@@ -245,9 +246,9 @@ async def test_new_and_delete_run_in_queue_order(tmp_path):
     async with app.run_test(size=WIDE) as pilot:
         for name in ("a", "b"):
             spawn.enqueue_new(data, name=name)
-        spawn.enqueue_delete(data, [1])
+        spawn.enqueue_delete(data, [1], owner=app.app_id)
         spawn.enqueue_new(data, name="c")  # ocupa o 1, que acabou de vagar
-        spawn.enqueue_delete(data, [2])
+        spawn.enqueue_delete(data, [2], owner=app.app_id)
         # Duas voltas ao mesmo tempo: a segunda não passa na frente nem repete pedidos.
         await asyncio.gather(app.drain_spawn_queue(), app.drain_spawn_queue())
         await app.drain_spawn_queue()
@@ -260,7 +261,7 @@ async def test_open_app_polls_the_queue(tmp_path):
     async with app.run_test(size=WIDE) as pilot:
         spawn.enqueue_new(tmp_path / "data", name="a", prompt="slow")
         spawn.enqueue_new(tmp_path / "data", name="b")
-        spawn.enqueue_delete(tmp_path / "data", [1])
+        spawn.enqueue_delete(tmp_path / "data", [1], owner=app.app_id)
         for _ in range(100):
             await pilot.pause(0.1)
             if sidebar_labels(app) == ["2 · b"]:
@@ -278,7 +279,7 @@ async def test_delete_from_queue_does_not_steal_focus(tmp_path):
         field = app.query_one(SettingsView).query("TextArea").first()
         field.focus()
         await pilot.pause()
-        spawn.enqueue_delete(tmp_path / "data", [2])
+        spawn.enqueue_delete(tmp_path / "data", [2], owner=app.app_id)
         await app.drain_spawn_queue()
         await pilot.pause()
         assert app.focused is field
@@ -287,7 +288,7 @@ async def test_delete_from_queue_does_not_steal_focus(tmp_path):
         await pilot.pause()
         await pilot.press("escape", "n")
         await pilot.pause()
-        spawn.enqueue_delete(tmp_path / "data", [1])
+        spawn.enqueue_delete(tmp_path / "data", [1], owner=app.app_id)
         await app.drain_spawn_queue()
         await pilot.pause()
         assert app.instances == [] and isinstance(app.focused, Input)

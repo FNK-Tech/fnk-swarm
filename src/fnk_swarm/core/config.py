@@ -117,6 +117,7 @@ class AppConfig:
     check_updates: bool = True
     token_saver_agents: tuple[str, ...] = ()  # agentes que recebem a regra de economia; vazio = desligado
     orchestrator_mode: OrchestratorMode = "guided"
+    guided_auto_send: bool = False  # modo guiado: os blocos ```send da resposta vão para as instâncias
     orchestrator_prompt: str = field(default="")
 
     def __post_init__(self) -> None:
@@ -131,6 +132,11 @@ class AppConfig:
     @property
     def default_prompt(self) -> str:
         return default_orchestrator_prompt(self.language, self.orchestrator_mode)
+
+    @property
+    def sends_automatically(self) -> bool:
+        """O envio automático só existe no modo guiado."""
+        return self.guided_auto_send and self.orchestrator_mode == "guided"
 
     @property
     def accent(self) -> str:
@@ -167,6 +173,7 @@ class AppConfig:
         auto = raw.get("auto_start_orchestrator")
         updates = raw.get("check_updates")
         mode = raw.get("orchestrator_mode")
+        auto_send = raw.get("guided_auto_send")
         prompt = raw.get("orchestrator_prompt")
         return cls(
             language=language if language in LANGUAGES else d.language,
@@ -177,6 +184,7 @@ class AppConfig:
             check_updates=updates if isinstance(updates, bool) else d.check_updates,
             token_saver_agents=_agent_names(raw.get("token_saver_agents")),
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
+            guided_auto_send=auto_send if isinstance(auto_send, bool) else d.guided_auto_send,
             orchestrator_prompt=prompt if isinstance(prompt, str) else "",
         )
 

@@ -76,7 +76,7 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
-        autonomous_args=("--allowedTools", "Bash(fnk-swarm spawn:*)"),
+        autonomous_args=("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in ("new", "delete", "spawn"))),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
     ),
     AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),
