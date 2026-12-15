@@ -3,12 +3,14 @@ modo e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, But
 
 Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
 e o acento na hora. Enquanto edita, trocar idioma/modo atualiza o texto do prompt só se ele
-ainda é o padrão do par anterior (mesma regra de `AppConfig.with_changes`).
+ainda é o padrão do par anterior (mesma regra de `AppConfig.with_changes`). "Restaurar padrão"
+preenche todos os campos com os padrões de `AppConfig()`, também só até salvar.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from textual import on
 from textual.app import ComposeResult
@@ -17,6 +19,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.message import Message
 from textual.widgets import Button, Input, Label, Select, Switch, TextArea
 
+from fnk_swarm.core.agents import first_available_agent
 from fnk_swarm.core.config import (
     ORCHESTRATOR_MODES,
     THEME_PRESET_NAMES,
@@ -127,8 +130,7 @@ class SettingsView(VerticalScroll):
     # ---------- edição ----------
 
     def load(self, config: AppConfig) -> None:
-        """Mostra `config` nos campos (ex.: depois de `l` trocar o idioma fora da aba)."""
-        self.config = config
+        """Mostra `config` nos campos, sem aplicar: `self.config` segue sendo a última salva."""
         self._prompt_lang = config.language
         self._prompt_mode = config.orchestrator_mode
         for select_id, value in (("#set-language", config.language), ("#set-theme", config.theme_preset),
@@ -163,10 +165,9 @@ class SettingsView(VerticalScroll):
     @on(Button.Pressed, "#btn-restore")
     def _restore(self, event: Button.Pressed) -> None:
         event.stop()
-        lang = str(self.query_one("#set-language", Select).value)
-        mode = str(self.query_one("#set-mode", Select).value)
-        self.prompt_area.text = default_orchestrator_prompt(lang, mode)
-        self._prompt_lang, self._prompt_mode = lang, mode
+        defaults = AppConfig()
+        # Mesma regra do zero-config: não escolher um CLI que não está instalado.
+        self.load(replace(defaults, default_agent=first_available_agent() or defaults.default_agent))
 
     @on(Button.Pressed, "#btn-save")
     def _save_pressed(self, event: Button.Pressed) -> None:
