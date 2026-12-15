@@ -312,6 +312,11 @@ class FnkSwarmApp(App[None]):
     # ---------- atalhos de consulta ----------
 
     @property
+    def leaving(self) -> bool:
+        """O app está saindo: os widgets já foram desmontados, mas um `delete` pode estar no meio."""
+        return not self.query(Sidebar)
+
+    @property
     def sidebar(self) -> Sidebar:
         return self.query_one(Sidebar)
 
@@ -579,7 +584,8 @@ class FnkSwarmApp(App[None]):
             for request in spawn.drain(self.settings.data_dir, owner=self.app_id):
                 if isinstance(request, spawn.DeleteRequest):
                     for number in request.numbers:
-                        await self._delete_by_command(number)
+                        if not self.leaving:
+                            await self._delete_by_command(number)
                     continue
                 created.append(await self.add_session(
                     SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
@@ -594,6 +600,8 @@ class FnkSwarmApp(App[None]):
             self.notify(text, severity="warning")
         else:
             await self.remove_session(session.id, by_command=True)
+            if self.leaving:
+                return
             text = t("notify.deleted", self.language, name=session.label)
             self.notify(text, markup=False)
         self._note_orchestrator(text)
@@ -810,6 +818,8 @@ class FnkSwarmApp(App[None]):
         if session.worktree is not None:
             self.run_worker(self._discard_worktree(session, runs, by_command), group="worktree")
         await panel.remove()
+        if self.leaving:
+            return
         await self.sidebar.remove_session(session_id)
         if self.active_id != session_id:
             self._refresh_chrome()

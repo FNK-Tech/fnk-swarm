@@ -16,6 +16,7 @@ from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
 from fnk_swarm.core.models import Session, SessionKind, SessionStatus
 from fnk_swarm.core.paths import spawn_queue_dir
 from fnk_swarm.core.prompts import with_rule
+from fnk_swarm.widgets.agent_panel import AgentPanel
 from fnk_swarm.widgets import FolderTabs, SettingsView
 from fnk_swarm.widgets.sidebar import SessionItem
 
@@ -347,3 +348,22 @@ async def test_focus_while_the_active_panel_is_leaving_does_not_crash(tmp_path):
         assert app.active_id == session.id and app.active_panel() is None
         app._focus_workspace()
         app.action_escape()
+
+
+async def test_quit_in_the_middle_of_a_delete_does_not_crash(tmp_path, monkeypatch):
+    """Sair enquanto o `delete` da fila espera o painel sair não pode terminar em erro."""
+    app = make_app(tmp_path, auto_start_orchestrator=True)
+    async with app.run_test(size=WIDE) as pilot:
+        for _ in range(2):
+            session = await app.add_session()
+        await pilot.pause()
+        panel, remove = app.panel_for(app.instances[0]), AgentPanel.remove
+
+        async def remove_while_leaving(self):
+            await remove(self)
+            await app.query("#body").remove()
+
+        monkeypatch.setattr(AgentPanel, "remove", remove_while_leaving)
+        spawn.enqueue_delete(tmp_path / "data", [1, 2], owner=app.app_id)
+        await app.drain_spawn_queue()
+        assert not panel.is_attached and app.leaving and session.id in app.sessions
