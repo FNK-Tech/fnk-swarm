@@ -5,7 +5,9 @@
 - Texto sempre em UTF-8 nos dois sentidos (`encoding` explícito; o filho recebe
   `PYTHONIOENCODING=utf-8` / `PYTHONUTF8=1`) para não cair em cp1252 no Windows.
 - Chaves de API chegam ao filho só pelo ambiente herdado, nunca por argumento.
-- Cada tarefa roda o CLI em modo não interativo (`claude -p`, `opencode run`, `codex exec -`).
+- Cada tarefa roda o CLI em modo não interativo (`opencode run`, `codex exec -`), um processo por
+  tarefa. Com `AgentSpec.live_args` (Claude Code) o processo fica vivo entre as mensagens e fala
+  stream-json: ver `core/live.py`.
   O prompt vai pelo **stdin** sempre que o CLI aceita: evita o limite de linha de comando do
   Windows e a reinterpretação de `< > " %` pelo cmd.exe em agentes instalados como `.cmd`.
 """
@@ -26,6 +28,8 @@ ENCODING = "utf-8"
 IS_WINDOWS = sys.platform == "win32"
 # cmd.exe reinterpreta estes caracteres nos argumentos de .cmd/.bat (BatBadBut): recusamos.
 _BATCH_UNSAFE = set('"%^&|<>!\r\n')
+# Maior linha de saída aceita. O padrão do asyncio (64 KB) não comporta eventos stream-json.
+LINE_LIMIT = 32 * 1024 * 1024
 
 
 class AgentError(Exception):
@@ -52,12 +56,15 @@ class AgentSpec:
     next_run_args: tuple[str, ...] = ()
     # Extras só para o Orquestrador no modo autônomo (liberar `fnk-swarm spawn`).
     autonomous_args: tuple[str, ...] = ()
+    # Um processo por sessão, vivo entre mensagens: argumentos que ligam o stream-json nos dois
+    # sentidos. Vazio = um processo por tarefa.
+    live_args: tuple[str, ...] = ()
 
     def argv(self, prompt: str, *, session: str = "", first_run: bool = True,
              autonomous: bool = False) -> list[str]:
         """Linha de comando de uma tarefa (o prompt entra aqui só se `prompt_via == "arg"`)."""
         session_args = self.first_run_args if first_run else self.next_run_args
-        args = [*self.args, *(a.replace("{session}", session) for a in session_args)]
+        args = [*self.args, *(a.replace("{session}", session) for a in session_args), *self.live_args]
         if autonomous:
             args.extend(self.autonomous_args)
         if self.prompt_via == "arg":
@@ -70,6 +77,7 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
         autonomous_args=("--allowedTools", "Bash(fnk-swarm spawn:*)"),
+        live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
     ),
     AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),
     AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI"),
@@ -144,13 +152,15 @@ class AgentProcess:
     """Um agente rodando: stdout+stderr em linhas UTF-8, stdin para enviar tarefas."""
 
     def __init__(
-        self, argv: Sequence[str], *, cwd: Path | None = None, env: dict[str, str] | None = None
+        self, argv: Sequence[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+        split_stderr: bool = False,
     ) -> None:
         if not argv:
             raise AgentError("comando vazio")
         self.argv = list(argv)
         self.cwd = cwd
         self.env = env
+        self.split_stderr = split_stderr  # stderr lido à parte, com lines(stderr=True)
         self._proc: asyncio.subprocess.Process | None = None
 
     @property
@@ -161,23 +171,49 @@ class AgentProcess:
     def returncode(self) -> int | None:
         return self._proc.returncode if self._proc else None
 
+    @property
+    def pid(self) -> int | None:
+        return self._proc.pid if self._proc else None
+
     async def start(self) -> None:
         try:
             self._proc = await asyncio.create_subprocess_exec(
                 *self.argv,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
+                stderr=asyncio.subprocess.PIPE if self.split_stderr else asyncio.subprocess.STDOUT,
+                limit=LINE_LIMIT,
                 cwd=self.cwd,
                 env=child_env(self.env),
             )
         except OSError as exc:
             raise AgentError(f"não foi possível iniciar {Path(self.argv[0]).name}: {exc.strerror}") from exc
 
-    async def lines(self) -> AsyncIterator[str]:
-        """Linhas da saída (sem \\r\\n), até o processo fechar o stdout."""
-        assert self._proc is not None and self._proc.stdout is not None, "chame start() antes"
-        while raw := await self._proc.stdout.readline():
+    async def lines(self, *, stderr: bool = False, drop_long: bool = False) -> AsyncIterator[str]:
+        """Linhas da saída (sem \\r\\n), até o processo fechar o stream.
+
+        Linha maior que LINE_LIMIT sai em pedaços; com `drop_long`, é descartada inteira.
+        """
+        assert self._proc is not None, "chame start() antes"
+        stream = self._proc.stderr if stderr else self._proc.stdout
+        assert stream is not None
+        too_long = False
+        while True:
+            try:
+                raw = await stream.readuntil(b"\n")
+            except asyncio.IncompleteReadError as exc:  # EOF, com ou sem uma última linha sem \n
+                raw = exc.partial
+                if not raw:
+                    return
+            except asyncio.LimitOverrunError as exc:
+                raw = await stream.readexactly(exc.consumed)
+                too_long = True
+                if not drop_long:
+                    yield raw.decode(ENCODING, errors="replace")
+                continue
+            rest_of_long, too_long = too_long, False
+            if rest_of_long and (drop_long or raw == b"\n"):
+                continue
             yield raw.decode(ENCODING, errors="replace").rstrip("\r\n")
 
     async def send(self, text: str) -> None:
@@ -187,6 +223,10 @@ class AgentProcess:
             await self._proc.stdin.drain()
         except OSError:  # o processo saiu antes de ler (BrokenPipe/ConnectionReset)
             pass
+
+    def close_stdin_nowait(self) -> None:
+        if self._proc is not None and self._proc.stdin is not None:
+            self._proc.stdin.close()
 
     async def close_stdin(self) -> None:
         """Fecha o stdin (EOF): CLIs não interativos só começam depois disso."""

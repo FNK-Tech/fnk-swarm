@@ -8,8 +8,9 @@
   INSERT; `Esc` no Input volta para a saída (NORMAL) sem parar o agente.
 
 Cada tarefa roda o CLI em modo não interativo (`AgentSpec.argv`); o prompt vai pelo stdin
-quando o CLI aceita. O Claude Code continua a conversa entre tarefas
-(`--session-id` na primeira, `--resume` nas seguintes).
+quando o CLI aceita. Com `AgentSpec.live_args` (Claude Code) um só processo atende todas as
+mensagens da sessão (`core/live.py`); se ele morrer ou for parado, a próxima mensagem sobe outro
+que retoma a mesma conversa (`--session-id` na primeira vez, `--resume` depois).
 """
 
 from __future__ import annotations
@@ -26,9 +27,11 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message as TextualMessage
+from textual.widget import Widget
 from textual.widgets import Input, Label, Static
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
+from fnk_swarm.core.live import Event, LiveAgent, Turn, assistant_text, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
 from fnk_swarm.styles.theme import TOKENS, secondary_for
@@ -150,6 +153,44 @@ class OutputView(VerticalScroll):
             panel.focus_input()
 
 
+class Reply:
+    """Uma resposta em andamento: a mensagem da sessão e o widget que a mostra."""
+
+    def __init__(self, panel: AgentPanel, message: Message) -> None:
+        self.panel = panel
+        self.message = message
+        self.widget: Static | None = None  # só aparece quando há texto
+        self._body = Text(style=TOKENS["text-soft"])
+        self._slot = -1
+
+    def add(self, text: str) -> None:
+        """Acrescenta uma ou mais linhas (ANSI removido)."""
+        for raw in text.split("\n"):
+            line = Text.from_ansi(raw).plain
+            self.message.content += line + "\n"
+            self._body.append(("\n" if self.widget is not None or self._body.plain else "") + line)
+        if self.widget is None:
+            self.widget = Static(self._body, classes="response")
+            self._slot = len(self.panel.transcript)
+            self.panel._mount(self.widget, self._body.plain)
+        else:
+            self.widget.update(self._body)
+            self.panel.transcript[self._slot] = self._body.plain
+
+    def add_block(self, text: str) -> None:
+        """Um bloco de texto do assistente, separado do anterior por uma linha em branco."""
+        if text.strip():
+            self.add(("\n" if self.widget is not None else "") + text.strip("\n"))
+
+    def close(self) -> None:
+        """Fim da resposta: a barra de cópia, se ela trouxe blocos de código."""
+        blocks = extract_code_blocks(self.message.content)
+        if blocks:
+            self.panel.blocks = blocks
+            if self.widget is not None:
+                self.panel._show(CopyBar(blocks), after=self.widget)
+
+
 class AgentPanel(Vertical):
     """Uma sessão de agente. Publica StatusChanged para a sidebar e o app."""
 
@@ -180,6 +221,13 @@ class AgentPanel(Vertical):
         # (conversa, regra) que o agente já recebeu, uma entrada por tipo de regra.
         self._rules_sent: dict[str, tuple[str, str]] = {}
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
+        self._live: LiveAgent | None = None  # processo vivo entre mensagens (`spec.live_args`)
+        self._live_key: list[str] = []  # argumentos com que ele subiu: mudou, reinicia
+        self._conversation = ""  # `agent_session` que o agente confirmou conhecer
+        self._live_reply: Reply | None = None  # resposta à mensagem em curso
+        self._extra: Reply | None = None  # resposta de uma vez que o agente começou sozinho
+        self._raw_lines: list[str] | None = None  # avisos retidos até saber se o processo subiu
+        self._live_stops: set[asyncio.Task[None]] = set()
         self.transcript: list[str] = []  # texto puro de tudo o que foi mostrado (testes, cópia)
         self.blocks: list[str] = []  # blocos da última resposta que tinha código (teclas 1..9)
 
@@ -193,6 +241,12 @@ class AgentPanel(Vertical):
         self.output.anchor()
         self.relabel()
         self._note(tr(self, "terminal.waiting", name=self.session.title))
+
+    async def on_unmount(self) -> None:
+        """Painel removido ou app fechando: nenhum processo fica para trás."""
+        self._retire_live()
+        if self._live_stops:
+            await asyncio.wait(self._live_stops)
 
     def relabel(self) -> None:
         self.header.relabel()
@@ -241,7 +295,12 @@ class AgentPanel(Vertical):
 
     def _mount(self, widget: Static, plain: str) -> None:
         self.transcript.append(plain)
-        self.output.mount(widget)
+        self._show(widget)
+
+    def _show(self, widget: Widget, after: Widget | None = None) -> None:
+        # Com o painel sendo removido, a tarefa ainda termina, mas a saída já não existe.
+        if self.query("#output"):
+            self.output.mount(widget, after=after)
 
     def _note(self, text: str, style: str = TOKENS["text-muted"]) -> None:
         self._mount(Static(Text(text, style=style), classes="note"), text)
@@ -286,6 +345,7 @@ class AgentPanel(Vertical):
         self._next_agent = None
         if spec.name == self.session.agent:
             return
+        self._retire_live()
         self.spec = spec
         self.session.agent = spec.name
         self.session.agent_session = str(uuid4())
@@ -336,64 +396,210 @@ class AgentPanel(Vertical):
         session = self.session
         first_run = session.runs == 0
         session.runs += 1
-        rules = self._pending_rules()
-        message = with_rule(rules.get("rule", ""), prompt, rules.get("saver", ""))
         self._set_status(SessionStatus.RUNNING)
-        reply = Message(Role.AGENT, "")
-        session.messages.append(reply)
-        final = SessionStatus.READY
-        proc: AgentProcess | None = None
-        response: Static | None = None
-        slot = -1
-        body = Text(style=TOKENS["text-soft"])
+        message = Message(Role.AGENT, "")
+        session.messages.append(message)
+        reply = Reply(self, message)
+        final = SessionStatus.ERROR
         try:
-            run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous}
-            argv = self.spec.argv(message, **run)
-            self._note(tr(self, "terminal.starting", agent=session.agent))
-            # Com `prompt_via == "arg"` a linha de comando leva a mensagem: a tela mostra só o pedido.
-            self._note(f"$ {display_command(self.spec.argv(prompt, **run))}")
-            proc = AgentProcess(argv, cwd=self.cwd, env=self.env)
+            run = self._run_live if self.spec.live_args else self._run_once
+            if await run(prompt, reply, first_run):
+                final = SessionStatus.READY
+        except AgentNotFound:
+            self._error(tr(self, "terminal.not_found", agent=session.agent))
+        except AgentError as exc:
+            self._error(f"✕ {exc}")
+        except asyncio.CancelledError:
+            final = SessionStatus.READY
+            self._error(tr(self, "terminal.stopped"))
+            self._retire_live()
+            raise
+        finally:
+            self._live_reply = None
+            reply.close()
+            self._set_status(final)
+            if self._next_agent is not None and self.session.id in self.app.sessions:
+                self.set_agent(self._next_agent)
+
+    def _compose_message(self, prompt: str) -> tuple[str, dict[str, str]]:
+        rules = self._pending_rules()
+        return with_rule(rules.get("rule", ""), prompt, rules.get("saver", "")), rules
+
+    def _mark_rules_sent(self, rules: dict[str, str]) -> None:
+        """Só após uma tarefa concluída: com falha ou cancelamento, a próxima leva as regras de novo."""
+        self._rules_sent.update({kind: (self.session.agent_session, text) for kind, text in rules.items()})
+
+    async def _run_once(self, prompt: str, reply: Reply, first_run: bool) -> bool:
+        """Um processo por tarefa: o fim da vez é o fim do processo."""
+        session = self.session
+        message, rules = self._compose_message(prompt)
+        run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous}
+        argv = self.spec.argv(message, **run)
+        self._note(tr(self, "terminal.starting", agent=session.agent))
+        # Com `prompt_via == "arg"` a linha de comando leva a mensagem: a tela mostra só o pedido.
+        self._note(f"$ {display_command(self.spec.argv(prompt, **run))}")
+        proc = AgentProcess(argv, cwd=self.cwd, env=self.env)
+        try:
             await proc.start()
             if self.spec.prompt_via == "stdin":
                 await proc.send(message)
             await proc.close_stdin()  # sempre: com o stdin aberto, um CLI que pede confirmação trava
-            async for raw in proc.lines():
-                line = Text.from_ansi(raw).plain
-                reply.content += line + "\n"
-                body.append(("\n" if body.plain else "") + line)
-                if response is None:
-                    response = Static(body, classes="response")
-                    slot = len(self.transcript)
-                    self.transcript.append("")
-                    await self.output.mount(response)
-                else:
-                    response.update(body)
-                self.transcript[slot] = body.plain
+            async for line in proc.lines():
+                reply.add(line)
             code = await proc.wait()
-            if code == 0:
-                # Com falha ou cancelamento, a próxima tarefa leva as regras de novo.
-                self._rules_sent.update({kind: (session.agent_session, text) for kind, text in rules.items()})
-                self._note(tr(self, "terminal.exit_ok", agent=session.agent), TOKENS["text"])
-            else:
-                final = SessionStatus.ERROR
-                self._error(tr(self, "terminal.exit_error", agent=session.agent, code=code))
-        except AgentNotFound:
-            final = SessionStatus.ERROR
-            self._error(tr(self, "terminal.not_found", agent=session.agent))
-        except AgentError as exc:
-            final = SessionStatus.ERROR
-            self._error(f"✕ {exc}")
-        except asyncio.CancelledError:
-            self._error(tr(self, "terminal.stopped"))
-            raise
         finally:
-            blocks = extract_code_blocks(reply.content)
-            if blocks:
-                self.blocks = blocks
-                if response is not None:
-                    self.output.mount(CopyBar(blocks), after=response)
-            if proc is not None:
-                await proc.stop()
-            self._set_status(final)
-            if self._next_agent is not None and self.session.id in self.app.sessions:
-                self.set_agent(self._next_agent)
+            await proc.stop()
+        if code != 0:
+            self._error(tr(self, "terminal.exit_error", agent=session.agent, code=code))
+            return False
+        self._mark_rules_sent(rules)
+        self._note(tr(self, "terminal.exit_ok", agent=session.agent), TOKENS["text"])
+        return True
+
+    # ---------- processo vivo (stream-json) ----------
+
+    async def _run_live(self, prompt: str, reply: Reply, first_run: bool) -> bool:
+        """Manda a mensagem ao processo da sessão, subindo-o se preciso; a vez acaba no `result`."""
+        session = self.session
+        # A conversa existe se o agente já a confirmou. Parada ou falha muito cedo deixa dúvida, e o
+        # CLI recusa tanto `--resume` do que não existe quanto `--session-id` repetido: aí, na
+        # recusa (o processo sai sem começar a vez), vale uma tentativa do outro jeito.
+        resume = self._conversation == session.agent_session
+        turn, rules = await self._live_turn(prompt, resume, reply)
+        if not turn.started and not first_run and self._refused(turn):
+            lines, self._raw_lines = self._raw_lines or [], []
+            if resume:  # o agente perdeu a conversa: começa outra, com as regras de novo
+                self._conversation = ""
+                self._rules_sent.clear()
+            await self._stop_live()
+            retry, retry_rules = await self._live_turn(prompt, not resume, reply)
+            if retry.started or not self._refused(retry):
+                turn, rules = retry, retry_rules
+                lines = lines if resume else []  # só a perda da conversa interessa ao usuário
+            else:
+                self._raw_lines = []  # o primeiro erro é o que explica a falha
+            for line in lines:
+                self._note(line)
+        self._flush_raw_lines()
+        result = turn.result
+        if result is None:
+            live = self._live
+            await self._stop_live()
+            code = live.returncode if live is not None else None
+            self._error(tr(self, "terminal.exit_error", agent=session.agent, code=code))
+            return False
+        text = result_text(result)
+        if result.get("is_error"):
+            shown = reply.message.content.strip()
+            if not text.strip() or text.strip() not in shown:
+                self._error(f"✕ {text.strip() or result.get('subtype') or 'error'}")
+            return False
+        if not reply.message.content.strip():
+            reply.add_block(text)  # comandos locais do CLI (`/cost`) só respondem no `result`
+        self._mark_rules_sent(rules)
+        return True
+
+    @staticmethod
+    def _refused(turn: Turn) -> bool:
+        return not turn.started and (turn.result is None or bool(turn.result.get("is_error")))
+
+    async def _live_turn(self, prompt: str, resume: bool, reply: Reply) -> tuple[Turn, dict[str, str]]:
+        """Envia a mensagem e espera o fim da vez, reaproveitando o processo quando dá."""
+        session = self.session
+        self._live_reply = reply
+        run = {"session": session.agent_session, "autonomous": self.autonomous}
+        key = self.spec.argv("", first_run=False, **run)
+        if self._live is not None and (not self._live.running or self._live_key != key):
+            await self._stop_live()
+        reused = self._live is not None
+        if self._live is None:
+            if self._live_stops:  # o processo parado ainda pode estar gravando a conversa
+                await asyncio.wait(self._live_stops)
+            argv = self.spec.argv("", first_run=not resume, **run)
+            self._note(tr(self, "terminal.starting", agent=session.agent))
+            self._note(f"$ {display_command(argv)}")
+            self._raw_lines = []
+            self._live_key = key
+            live = self._live = LiveAgent(argv, cwd=self.cwd, env=self.env,
+                                          on_event=self._on_agent_event, on_text=self._on_agent_text)
+            await live.start()
+        message, rules = self._compose_message(prompt)
+        turn = await self._live.send(message)
+        await turn.wait()
+        if self._refused(turn):
+            if reused:  # o processo morreu parado, antes de ler a mensagem: ela vai para um novo
+                await self._stop_live()
+                return await self._live_turn(prompt, resume, reply)
+            await self._stop_live(keep=True)  # junta o que o CLI ainda tinha a dizer no stderr
+        return turn, rules
+
+    def _on_agent_event(self, event: Event, turn: Turn | None) -> None:
+        """Ponto único de tratamento dos eventos JSON do agente, na ordem em que chegam.
+
+        `turn` é a vez da mensagem em curso, ou None numa vez que o agente começou sozinho
+        (ex.: um comando em segundo plano terminou), mostrada como resposta à parte.
+        Tipos desconhecidos são ignorados.
+        """
+        if turn is not None and turn.started:
+            self._conversation = self.session.agent_session
+            self._flush_raw_lines()
+            self._close_extra()
+        kind = event.get("type")
+        if kind == "assistant":
+            text = assistant_text(event)
+            if text.strip():
+                reply = self._live_reply if turn is not None else self._extra_reply()
+                if reply is not None:
+                    reply.add_block(text)
+        elif kind == "result":
+            if turn is None:
+                self._close_extra()
+            else:
+                self._live_reply = None  # o que vier agora já é de outra vez
+
+    def _on_agent_text(self, line: str) -> None:
+        """Linha que não é JSON (stderr, avisos do CLI)."""
+        if self._raw_lines is not None:
+            self._raw_lines.append(line)
+        else:
+            self._note(Text.from_ansi(line).plain)
+
+    def _flush_raw_lines(self) -> None:
+        lines, self._raw_lines = self._raw_lines or [], None
+        for line in lines:
+            self._note(Text.from_ansi(line).plain)
+
+    def _extra_reply(self) -> Reply:
+        if self._extra is None:
+            message = Message(Role.AGENT, "")
+            messages = self.session.messages
+            # Com uma mensagem na fila, entra antes dela: `last_reply()` segue sendo a resposta certa.
+            messages.insert(len(messages) - 2 if self._live_reply is not None else len(messages), message)
+            self._extra = Reply(self, message)
+        return self._extra
+
+    def _close_extra(self) -> None:
+        extra, self._extra = self._extra, None
+        if extra is not None:
+            extra.close()
+
+    async def _stop_live(self, *, keep: bool = False) -> None:
+        live = self._live
+        if live is None:
+            return
+        await live.stop()
+        if not keep:
+            self._live = None
+            self._close_extra()
+
+    def _retire_live(self) -> None:
+        """Encerra o processo fora do worker, que pode estar sendo cancelado; `on_unmount` espera."""
+        live, self._live = self._live, None
+        self._raw_lines = None
+        if live is None:
+            return
+        live.mute()
+        self._close_extra()
+        task = asyncio.create_task(live.stop())
+        self._live_stops.add(task)
+        task.add_done_callback(self._live_stops.discard)

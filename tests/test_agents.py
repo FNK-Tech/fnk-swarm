@@ -44,6 +44,18 @@ async def test_agent_process_stdin_roundtrip_and_stop():
     assert not proc.running and proc.returncode is not None
 
 
+@pytest.mark.parametrize("drop", [False, True])
+async def test_line_over_the_limit_does_not_raise(monkeypatch, drop):
+    monkeypatch.setattr(agents, "LINE_LIMIT", 1000)
+    code = "print('a'); print('x' * 50_000); print('b')"
+    proc = AgentProcess(resolve_argv(sys.executable, ["-c", code]))
+    await proc.start()
+    lines = [line async for line in proc.lines(drop_long=drop)]
+    await proc.wait()
+    assert lines[0] == "a" and lines[-1] == "b"
+    assert "".join(lines[1:-1]) == ("" if drop else "x" * 50_000)
+
+
 async def test_start_failure_is_agent_error(tmp_path):
     proc = AgentProcess([str(tmp_path / "missing-binary")])
     with pytest.raises(AgentError):
@@ -68,9 +80,10 @@ def test_claude_spec_continues_session_and_unlocks_spawn(monkeypatch):
     monkeypatch.setattr(agents, "find_executable", lambda cmd: Path(sys.executable))
     claude = agents.spec_for("claude")
     first = claude.argv("ignored", session="abc-123", first_run=True)
-    assert first[1:] == ["-p", "--session-id", "abc-123"]  # prompt vai pelo stdin
+    live = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+    assert first[1:] == ["-p", "--session-id", "abc-123", *live]  # prompt vai pelo stdin
     nxt = claude.argv("ignored", session="abc-123", first_run=False, autonomous=True)
-    assert nxt[1:] == ["-p", "--resume", "abc-123", "--allowedTools", "Bash(fnk-swarm spawn:*)"]
+    assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools", "Bash(fnk-swarm spawn:*)"]
 
 
 def test_arg_mode_and_unknown_agents(monkeypatch):
