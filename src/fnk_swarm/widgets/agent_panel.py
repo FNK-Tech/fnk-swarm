@@ -31,6 +31,7 @@ from textual.widget import Widget
 from textual.widgets import Label, Static, TextArea
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
+from fnk_swarm.core.limits import LimitWatch
 from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
@@ -262,6 +263,7 @@ class AgentPanel(Vertical):
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
         self._live: LiveAgent | None = None  # processo vivo entre mensagens (`spec.live_args`)
         self._live_key: list[str] = []  # argumentos com que ele subiu: mudou, reinicia
+        self._limit = LimitWatch()
         self._conversation = ""  # `agent_session` que o agente confirmou conhecer
         self._live_reply: Reply | None = None  # resposta à mensagem em curso
         self._extra: Reply | None = None  # resposta de uma vez que o agente começou sozinho
@@ -578,6 +580,8 @@ class AgentPanel(Vertical):
                 # CLI sem stream-json, vez interrompida ou processo que morreu sem `result`.
                 text = message.content.strip() or ("" if ok else self.transcript[-1])
                 session.result = TurnResult("stopped" if stopped else "ok" if ok else "error", text)
+            if session.result.status == "limit":
+                final = SessionStatus.PAUSED
             self._set_status(final)
             self._stop_activity()
             if self._next_agent is not None and self.session.id in self.app.sessions:
@@ -728,19 +732,35 @@ class AgentPanel(Vertical):
                     self._background.add(outcome.id)
                 else:
                     self._settle_steps(outcome.id)
+        elif kind == "rate_limit_event":
+            self._limit.feed(event)
         elif kind == "system":
             if agent := finished_agent(event):
                 self._background.discard(agent)
                 self._settle_steps(agent)
         elif kind == "result":
             self._settle_steps(turn_end=True)
-            failed = bool(event.get("is_error"))
-            self.session.result = TurnResult("error" if failed else "ok", result_text(event), read_usage(event))
+            self.session.result = self._read_result(event)
             if turn is None:
                 self._close_extra()
                 self.post_message(self.StatusChanged(self.session))  # há resultado novo fora de uma vez
             else:
                 self._live_reply = None  # o que vier agora já é de outra vez
+
+    def _read_result(self, event: Event) -> TurnResult:
+        text, usage = result_text(event), read_usage(event)
+        if not event.get("is_error"):
+            self._limit.clear()
+            return TurnResult("ok", text, usage)
+        if self._limit.hit(text):
+            return TurnResult("limit", text, usage, self._limit.resets_at(text))
+        return TurnResult("error", text, usage)
+
+    def resume_text(self) -> str:
+        """O que mandar para retomar depois do limite: sem conversa no agente, o próprio pedido."""
+        if self._conversation == self.session.agent_session:
+            return tr(self, "limit.continue")
+        return next(m.content for m in reversed(self.session.messages) if m.role is Role.USER)
 
     def _on_agent_text(self, line: str) -> None:
         """Linha que não é JSON (stderr, avisos do CLI)."""

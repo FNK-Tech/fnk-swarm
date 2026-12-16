@@ -88,7 +88,7 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
-        autonomous_args=_allow("new", "delete", "spawn", "send", *READ_COMMANDS), guided_args=_allow(*READ_COMMANDS),
+        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", *READ_COMMANDS), guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
     ),
     AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),

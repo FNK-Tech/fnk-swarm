@@ -39,7 +39,7 @@ FAKE = AgentSpec("fake", sys.executable, ("-c", FAKE_SCRIPT), description="fake 
 # As conversas ficam em FAKE_STORE/<uuid>; como no CLI real, `--resume` do que não existe e
 # `--session-id` repetido são recusados antes de a vez começar. Palavras no pedido:
 # "slow" demora; "die" morre no meio; "early" morre antes de a conversa existir; "error" devolve
-# is_error; "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
+# is_error; "quota" bate no limite de uso (libera em FAKE_RESETS_AT); "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
 # da conversa; "tools" usa ferramentas e espera um arquivo
 # FAKE_STORE/go-N antes de cada etapa seguinte; "bg" abre depois uma vez não solicitada; "fold" encaixa a próxima mensagem numa delas.
 LIVE_SCRIPT = """\
@@ -129,6 +129,12 @@ for line in sys.stdin:
         use_tools()
     if "blocks" in prompt:
         say("Instance: a\\n```text\\nfaça ✓\\n```")
+    if "quota" in prompt:
+        when = float(os.environ.get("FAKE_RESETS_AT", "0"))
+        if when:
+            emit(type="rate_limit_event", rate_limit_info={"status": "rejected", "resetsAt": when})
+        emit(type="result", is_error=True, subtype="success", result="You've hit your 5-hour limit · resets 5pm", **ids)
+        continue
     if "error" in prompt:
         emit(type="result", is_error=True, subtype="success", result="API Error: boom", **ids)
         continue

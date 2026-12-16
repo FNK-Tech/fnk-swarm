@@ -1,13 +1,13 @@
-"""Fila local dos subcomandos `fnk-swarm new`, `send`, `delete` e `spawn`.
+"""Fila local dos subcomandos `fnk-swarm new`, `send`, `resume`, `delete` e `spawn`.
 
 O Orquestrador (no modo autônomo) roda `fnk-swarm new --name X --prompt Y`; o comando grava um
 JSON em `user_data_dir("fnk-swarm")/spawn-queue/` e o TUI aberto consome a fila a cada segundo,
-na ordem. `type` diz o pedido: `new`, `send`, `delete` ou `spawn` (ausente = `spawn`, o formato antigo).
+na ordem. `type` diz o pedido: `new`, `send`, `resume`, `delete` ou `spawn` (ausente = `spawn`, o formato antigo).
 Arquivo + `Path.replace` atômico: funciona igual em Linux, Windows e macOS, sem sockets nem sinais.
 
 A fila é uma só por usuário, mas pode haver vários apps abertos: `owner` é o id da execução do app
 que criou o agente (variável `OWNER_ENV`). Cada app só consome os seus pedidos e os `new`/`spawn`
-sem dono; os números do `delete` e do `send` só fazem sentido no app de quem pediu, então eles exigem dono.
+sem dono; os números do `delete`, do `send` e do `resume` só fazem sentido no app de quem pediu, então eles exigem dono.
 """
 
 from __future__ import annotations
@@ -63,7 +63,15 @@ class SendRequest:
     id: str = field(default="", compare=False)
 
 
-Request = SpawnRequest | DeleteRequest | SendRequest
+@dataclass(frozen=True)
+class ResumeRequest:
+    """Retomar uma instância parada no limite de uso, sem esperar a hora."""
+
+    number: int
+    id: str = field(default="", compare=False)
+
+
+Request = SpawnRequest | DeleteRequest | SendRequest | ResumeRequest
 
 
 def _text(raw: dict, key: str) -> str | None:
@@ -87,6 +95,10 @@ def parse(raw: object) -> Request:
         if not isinstance(numbers, list) or not numbers or not all(type(n) is int and n > 0 for n in numbers):
             raise ValueError("delete needs instance numbers (1, 2, 3...)")
         return DeleteRequest(tuple(dict.fromkeys(numbers)))
+    if kind == "resume":
+        if type(raw.get("number")) is not int or raw["number"] <= 0:
+            raise ValueError("resume needs an instance number")
+        return ResumeRequest(raw["number"])
     if kind == "send":
         number, prompt = raw.get("number"), _text(raw, "prompt")
         if type(number) is not int or number <= 0 or prompt is None:
@@ -143,6 +155,12 @@ def enqueue_send(data_dir: Path, number: int, prompt: str, *, owner: str | None)
     return _write(data_dir, {"type": "send", "number": number, "prompt": prompt}, owner)
 
 
+def enqueue_resume(data_dir: Path, number: int, *, owner: str | None) -> Path:
+    if not owner:
+        raise ValueError("no FNK Swarm is running in this folder: instance numbers belong to one app.")
+    return _write(data_dir, {"type": "resume", "number": number}, owner)
+
+
 def _is_stale(path: Path) -> bool:
     try:
         return time.time() - path.stat().st_mtime > STALE_SECONDS
@@ -187,14 +205,14 @@ def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = Non
             request = parse(raw)
         except ValueError:
             pass
-        if isinstance(request, (DeleteRequest, SendRequest)) and sender is None:
+        if isinstance(request, (DeleteRequest, SendRequest, ResumeRequest)) and sender is None:
             request = None
         try:
             path.unlink()
         except OSError:
             continue  # outro leitor já pegou
         taken += 1
-        if isinstance(request, (SpawnRequest, SendRequest)):
+        if request and not isinstance(request, DeleteRequest):
             request = replace(request, id=path.stem)
         if request:
             out.append(request)

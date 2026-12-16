@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
+from fnk_swarm.core.limits import clock
 from fnk_swarm.core.paths import ensure_data_dir, results_dir
 
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
@@ -25,8 +26,8 @@ SUMMARY_CHARS = 1500  # resumo padrão de `fnk-swarm result`
 # App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo.
 STALE_SECONDS = 24 * 60 * 60
 
-Outcome = Literal["ok", "error", "stopped"]
-State = Literal["idle", "running", "ok", "error", "stopped"]
+Outcome = Literal["ok", "error", "stopped", "limit"]
+State = Literal["idle", "running", "ok", "error", "stopped", "limit"]
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class TurnResult:
     status: Outcome
     text: str
     usage: Mapping[str, int] = field(default_factory=dict)
+    resets_at: float | None = None  # só com `limit`: quando o uso libera, se o agente informou
 
 
 def read_usage(event: Mapping[str, Any]) -> dict[str, int]:
@@ -56,6 +58,7 @@ class Record:
     turn: int = 0  # quantas mensagens a instância já recebeu
     text: str = ""
     usage: Mapping[str, int] = field(default_factory=dict)  # da última vez
+    resets_at: float | None = None
     updated_at: float = field(default_factory=time.time)
 
     @classmethod
@@ -183,7 +186,12 @@ _STATES = {"idle": "no task yet", "running": "still running", "ok": "done", "err
 
 def render(record: Record, *, full: bool = False) -> str:
     """Texto do comando, para o Orquestrador ler."""
-    heading = f"## {record.number} · {record.name} ({record.agent}): {_STATES.get(record.state, record.state)}"
+    state = _STATES.get(record.state, record.state)
+    if record.state == "limit":
+        when = f"it resumes by itself after {clock(record.resets_at)}" if record.resets_at else "reset time unknown"
+        state = (f"paused by the usage limit; {when} (or fnk-swarm resume {record.number}). "
+                 "Its conversation is kept: do not recreate it")
+    heading = f"## {record.number} · {record.name} ({record.agent}): {state}"
     if record.state in ("idle", "running") or not record.text.strip():
         return heading
     text = record.text.strip()

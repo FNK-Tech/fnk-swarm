@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections import deque
 from collections.abc import Sequence
 from contextlib import suppress
@@ -36,6 +37,7 @@ from fnk_swarm.core.agents import (
 )
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
 from fnk_swarm.core.i18n import command_rules, t
+from fnk_swarm.core.limits import RESUME_GRACE, clock
 from fnk_swarm.core.models import Message, Role, Session, SessionKind, SessionStatus, instance_name
 from fnk_swarm.core.prompts import SendBlock, extract_sends
 from fnk_swarm.styles import MAIN_CSS
@@ -64,6 +66,7 @@ MEDIUM_MIN_WIDTH = 75
 COMPACT_MAX_HEIGHT = 20  # height < 20 força compact
 LAYOUT_MODES = ("wide", "medium", "compact")
 SPAWN_POLL_SECONDS = 1.0
+RESUME_CHECK_SECONDS = 15.0  # relógio, não cronômetro: o computador pode dormir no meio
 MAX_SENDS_PER_REPLY = 10  # envio automático: o que passar disso numa resposta vira aviso
 
 
@@ -284,6 +287,7 @@ class FnkSwarmApp(App[None]):
             with suppress(OSError):  # sem a pasta, só o `fnk-swarm result` deixa de funcionar
                 results.open_board(self.settings.data_dir, self.app_id)
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
+        self.set_interval(RESUME_CHECK_SECONDS, self.resume_due)
         self._start_update_check()
 
     def on_unmount(self) -> None:
@@ -545,14 +549,56 @@ class FnkSwarmApp(App[None]):
         with suppress(OSError):  # disco cheio ou arquivo preso: o agente segue
             results.publish(data_dir, self.app_id, results.Record(
                 session.number, session.title, session.agent,
-                "running" if waiting else result.status if result else "idle",
-                session.runs, result.text if result else "", dict(result.usage) if result else {}))
+                "limit" if session.status is SessionStatus.PAUSED else "running" if waiting
+                else result.status if result else "idle",
+                session.runs, result.text if result else "", dict(result.usage) if result else {},
+                result.resets_at if result else None))
 
     def _reply(self, request_id: str, text: str, *, ok: bool = True) -> None:
         """Conta o desfecho a quem pôs o pedido na fila e está esperando."""
         if self.settings.data_dir is not None and results.is_open(self.settings.data_dir, self.app_id):
             with suppress(OSError):
                 results.reply(self.settings.data_dir, self.app_id, request_id, text, ok=ok)
+
+    # ---------- limite de uso ----------
+
+    def _on_limit(self, session: Session) -> None:
+        resets_at = session.result.resets_at if session.result else None
+        key = "limit.paused" if resets_at and session.kind is SessionKind.INSTANCE else "limit.paused_unknown"
+        text = t(key, self.language, name=session.label, time=clock(resets_at) if resets_at else "?")
+        self.panel_for(session)._error(text)
+        self.notify(text, severity="warning", timeout=15, markup=False)
+
+    async def resume_due(self) -> None:
+        """Retoma as instâncias cujo limite já liberou. O Orquestrador espera o usuário."""
+        for session in self.instances:
+            resets_at = session.result.resets_at if session.result else None
+            if (session.status is SessionStatus.PAUSED and resets_at is not None
+                    and time.time() >= resets_at + RESUME_GRACE):
+                await self.resume(session)
+
+    async def resume(self, session: Session) -> bool:
+        """Continua a tarefa na mesma conversa; a fila de mensagens segue quando ela terminar."""
+        if session.status is not SessionStatus.PAUSED:
+            return False
+        panel = self.panel_for(session)
+        sent = await panel.send(panel.resume_text())
+        session.status = SessionStatus.RUNNING  # até o worker começar: não retoma duas vezes
+        self._publish(session)
+        return sent
+
+    async def _resume_by_command(self, request: spawn.ResumeRequest) -> None:
+        session = self.instance_by_number(request.number)
+        if session is None:
+            self._reply(request.id, f"there is no instance {request.number}.", ok=False)
+        elif await self.resume(session):
+            self._reply(request.id, f"resumed instance {session.number} · {session.title}")
+        else:
+            self._reply(request.id, f"instance {session.number} is not paused by the usage limit.", ok=False)
+
+    def _paused_namesake(self, name: str | None) -> Session | None:
+        """Recriar uma instância parada no limite perderia a conversa e pagaria o contexto de novo."""
+        return next((s for s in self.instances if s.status is SessionStatus.PAUSED and s.title == name), None)
 
     # ---------- envio automático (modo guiado) ----------
 
@@ -570,6 +616,9 @@ class FnkSwarmApp(App[None]):
         self._ended[session.id] = reply
         stopped = self._stopped.pop(session.id, None) is reply
         finished = session.status is SessionStatus.READY and not stopped
+        if session.status is SessionStatus.PAUSED:
+            self._on_limit(session)
+            return  # a fila espera a retomada
         if session.kind is SessionKind.ORCHESTRATOR:
             if finished and self.config.sends_automatically:
                 await self._send_from_reply(reply.content)
@@ -630,7 +679,8 @@ class FnkSwarmApp(App[None]):
     @staticmethod
     def _is_free(session: Session) -> bool:
         """Sem vez em curso nem mensagem recém-enviada cuja vez ainda vai começar."""
-        return not session.is_busy and not (session.messages and session.messages[-1].role is Role.USER)
+        return not session.is_busy and session.status is not SessionStatus.PAUSED and not (
+            session.messages and session.messages[-1].role is Role.USER)
 
     async def _pump_outbox(self, session: Session) -> None:
         """Entrega a próxima mensagem à instância livre; as outras esperam o fim da vez."""
@@ -675,9 +725,18 @@ class FnkSwarmApp(App[None]):
                         if not self.leaving:
                             await self._delete_by_command(number)
                     continue
-                if isinstance(request, spawn.SendRequest):
-                    if not self.leaving:
+                if isinstance(request, (spawn.SendRequest, spawn.ResumeRequest)):
+                    if self.leaving:
+                        continue
+                    if isinstance(request, spawn.SendRequest):
                         await self._send_by_command(request)
+                    else:
+                        await self._resume_by_command(request)
+                    continue
+                if paused := self._paused_namesake(request.name):
+                    self._reply(request.id, f"not created: instance {paused.number} · {paused.title} is paused by "
+                                f"the usage limit and keeps its conversation. Use: fnk-swarm resume {paused.number}",
+                                ok=False)
                     continue
                 session = await self.add_session(
                     SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
@@ -1042,6 +1101,8 @@ def build_parser() -> argparse.ArgumentParser:
     send = sub.add_parser("send", help="send another task to an instance, which keeps its context")
     send.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
     send.add_argument("--prompt", required=True, help="task sent to the agent")
+    resume = sub.add_parser("resume", help="resume an instance paused by the usage limit, in the same conversation")
+    resume.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
     delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
     delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
                         help="instance number shown in the sidebar")
@@ -1151,6 +1212,11 @@ def run_send(number: int, prompt: str) -> int:
     return print_reply(data_dir, path, f"message for instance {number}")
 
 
+def run_resume(number: int) -> int:
+    data_dir, owner = open_app()
+    return print_reply(data_dir, spawn.enqueue_resume(data_dir, number, owner=owner), f"resume {number}")
+
+
 def run_delete(numbers: Sequence[int]) -> int:
     data_dir = load_settings().data_dir
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
@@ -1205,7 +1271,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "send", "delete", "result", "wait"):
+        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main)
@@ -1213,6 +1279,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                     code = run_delete(args.numbers)
                 elif args.command == "send":
                     code = run_send(args.number, args.prompt)
+                elif args.command == "resume":
+                    code = run_resume(args.number)
                 elif args.command == "result":
                     code = run_result(args.numbers, args.full)
                 elif args.command == "wait":

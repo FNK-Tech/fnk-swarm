@@ -20,6 +20,7 @@ class SessionStatus(StrEnum):
     IDLE = "idle"  # criada, ainda sem tarefa
     RUNNING = "running"  # processo do agente rodando
     READY = "ready"  # terminou e aguarda a próxima tarefa
+    PAUSED = "paused"  # parou no limite de uso; retoma a mesma conversa quando liberar
     ERROR = "error"  # binário ausente ou saída com código != 0
 
 
