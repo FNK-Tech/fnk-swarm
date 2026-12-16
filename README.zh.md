@@ -119,10 +119,19 @@ fnk-swarm
 从脚本或编排器中排队创建一个实例：
 
 ```bash
-fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+编排器使用同样的命令：`new` 返回实例编号，`send` 给它新任务，`wait` 等待完成并带回结果，`result` 显示最后一次回答，
+`cost` 按会话汇总 token 和费用（目前只有 Claude Code 提供）。`--model` 和 `--mcp none` 可降低简单任务的成本。
+用量限制耗尽时，Claude 实例会暂停，并在重置后（或用 `resume`）继续同一对话。
 
 实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 作用于运行它的文件夹中的应用，
 并会保留仍有未完成工作的 worktree。在引导模式下，设置中的自动发送选项可让编排器自行向实例发送消息，

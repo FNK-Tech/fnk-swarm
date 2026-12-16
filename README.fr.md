@@ -127,10 +127,21 @@ configuration de FNK Swarm. Ce qui est déjà exporté dans votre shell est touj
 Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestrateur :
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+L'Orchestrateur utilise les mêmes commandes : `new` répond avec le numéro de l'instance, `send` lui donne une
+autre tâche, `wait` attend la fin et rapporte le résultat, `result` affiche la dernière réponse et `cost`
+additionne les tokens et le coût par session (seul Claude Code les fournit aujourd'hui). `--model` et
+`--mcp none` réduisent le coût des tâches simples. Quand la limite d'utilisation est atteinte, l'instance
+Claude se met en pause et reprend la même conversation à la réinitialisation, ou avec `resume`.
 
 Les instances sont numérotées dans la barre latérale, et vous pouvez citer ce numéro dans vos demandes.
 `delete` agit sur l'app du dossier où il est lancé, et il conserve tout worktree

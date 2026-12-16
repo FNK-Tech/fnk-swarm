@@ -128,10 +128,21 @@ Shell bereits exportiert ist, hat immer Vorrang.
 Um eine Instanz aus einem Skript oder vom Orchestrator aus einzureihen:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+Der Orchestrator nutzt dieselben Befehle: `new` antwortet mit der Nummer der Instanz, `send` gibt ihr eine
+weitere Aufgabe, `wait` wartet auf das Ende und liefert das Ergebnis, `result` zeigt die letzte Antwort und
+`cost` summiert Tokens und Kosten pro Sitzung (derzeit meldet sie nur Claude Code). `--model` und `--mcp none`
+machen einfache Aufgaben günstiger. Ist das Nutzungslimit erreicht, pausiert eine Claude-Instanz und setzt
+dasselbe Gespräch nach dem Zurücksetzen fort, oder mit `resume`.
 
 Die Instanzen sind in der Seitenleiste nummeriert, und du kannst die Nummer in deinen Aufträgen nennen.
 `delete` gilt für die App des Ordners, in dem du es ausführst, und behält Worktrees mit

@@ -125,10 +125,21 @@ ya esté exportado en tu shell siempre tiene prioridad.
 Para poner en cola una instancia desde un script o desde el Orquestador:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+El Orquestador usa los mismos comandos: `new` responde con el número de la instancia, `send` le envía otra
+tarea, `wait` espera a que termine y trae el resultado, `result` muestra la última respuesta y `cost` suma
+tokens y costo por sesión (hoy solo Claude Code los informa). `--model` y `--mcp none` abaratan las tareas
+simples. Si se agota el límite de uso, la instancia de Claude queda en pausa y reanuda la misma conversación
+cuando se restablece, o con `resume`.
 
 Las instancias están numeradas en la barra lateral y puedes citar el número en tus peticiones. `delete`
 actúa sobre la app de la carpeta en la que se ejecuta, y conserva el worktree con trabajo pendiente.

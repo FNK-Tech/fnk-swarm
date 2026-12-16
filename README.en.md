@@ -124,10 +124,21 @@ exported in your shell always win.
 To queue an instance from a script or from the Orchestrator:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+The Orchestrator uses the same commands: `new` answers with the instance number, `send` gives it another
+task, `wait` waits for it to finish and brings the result, `result` shows the last answer and `cost` adds up
+tokens and cost per session (only Claude Code reports them today). `--model` and `--mcp none` make simple
+tasks cheaper. When the usage limit runs out, a Claude instance pauses and resumes the same conversation
+once it resets, or with `resume`.
 
 Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` applies
 to the app of the folder you run it in, and it keeps any worktree with pending work. In

@@ -126,10 +126,20 @@ fnk-swarm
 スクリプトやオーケストレーターからインスタンスをキューに入れるには：
 
 ```bash
-fnk-swarm new --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+オーケストレーターも同じコマンドを使います。`new` はインスタンス番号を返し、`send` は次のタスクを渡し、`wait` は完了を
+待って結果を返し、`result` は最後の回答を表示し、`cost` はセッションごとのトークンと費用を合計します（現在は Claude Code
+のみ対応）。`--model` と `--mcp none` は単純なタスクの費用を下げます。使用量の上限に達すると Claude のインスタンスは
+一時停止し、解除後（または `resume` で）同じ会話を再開します。
 
 インスタンスにはサイドバーで番号が付き、依頼の中で番号を指定できます。`delete` は実行した
 フォルダーのアプリに対して動作し、未完了の作業がある worktree は残します。ガイドモードでは、設定の

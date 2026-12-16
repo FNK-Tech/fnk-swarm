@@ -123,10 +123,20 @@ FNK Swarm 설정 폴더의 전역 `.env`에서 불러옵니다. 셸에 이미 ex
 스크립트나 오케스트레이터에서 인스턴스를 대기열에 넣으려면:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+오케스트레이터도 같은 명령을 사용합니다. `new` 는 인스턴스 번호를 알려 주고, `send` 는 다음 작업을 전달하며, `wait` 는
+끝날 때까지 기다렸다가 결과를 가져옵니다. `result` 는 마지막 답변을 보여 주고 `cost` 는 세션별 토큰과 비용을 합산합니다
+(현재는 Claude Code 만 지원). `--model` 과 `--mcp none` 은 단순한 작업의 비용을 줄입니다. 사용량 한도에 도달하면 Claude
+인스턴스는 일시 중지되고, 한도가 초기화된 뒤(또는 `resume` 으로) 같은 대화를 이어 갑니다.
 
 인스턴스에는 사이드바에서 번호가 붙으며, 요청에서 그 번호를 언급할 수 있습니다. `delete`는 실행한
 폴더의 앱에 적용되고, 남은 작업이 있는 worktree는 보존합니다. 가이드 모드에서는 설정의 자동

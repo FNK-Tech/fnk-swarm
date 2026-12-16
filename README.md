@@ -125,10 +125,21 @@ exportado no seu shell sempre vence.
 Para enfileirar uma instância a partir de um script ou do Orquestrador:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2
+fnk-swarm result 2 [--full]
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+O Orquestrador usa os mesmos comandos: `new` responde com o número da instância, `send` manda outra
+tarefa a ela, `wait` espera terminar e traz o resultado, `result` mostra a última resposta e `cost` soma
+tokens e custo por sessão (hoje só o Claude Code informa). `--model` e `--mcp none` barateiam tarefas
+simples. Se o limite de uso acabar, a instância do Claude fica pausada e retoma a mesma conversa quando
+ele liberar, ou com `resume`.
 
 As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` vale
 para o app da pasta em que é rodado, e mantém o worktree que tiver trabalho pendente.
