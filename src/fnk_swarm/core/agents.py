@@ -60,6 +60,13 @@ class AgentSpec:
     autonomous_args: tuple[str, ...] = ()
     # ...e no guiado (só ler).
     guided_args: tuple[str, ...] = ()
+    # Escolhas por instância: modelo ("{model}") e, no diálogo, os apelidos oferecidos.
+    model_args: tuple[str, ...] = ()
+    models: tuple[str, ...] = ()
+    # Sem nenhum servidor MCP; vazio = o CLI não tem a opção (nem a lista em `--settings`).
+    no_mcp_args: tuple[str, ...] = ()
+    # Orquestrador enxuto: sem MCP nem skills, só com as ferramentas de comando e leitura.
+    lean_args: tuple[str, ...] = ()
     # Um processo por sessão, vivo entre mensagens: argumentos que ligam o stream-json nos dois
     # sentidos. Vazio = um processo por tarefa.
     live_args: tuple[str, ...] = ()
@@ -93,12 +100,16 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
         fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
-        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", *READ_COMMANDS), guided_args=_allow(*READ_COMMANDS),
+        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", *READ_COMMANDS),
+        guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
+        model_args=("--model", "{model}"), models=("haiku", "sonnet", "opus"),
+        no_mcp_args=("--strict-mcp-config",),
+        lean_args=("--strict-mcp-config", "--disable-slash-commands", "--tools", "Bash,Read"),
     ),
-    AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),
+    AgentSpec("opencode", "opencode", ("run",), description="OpenCode", model_args=("--model", "{model}")),
     AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI"),
-    AgentSpec("gemini", "gemini", (), description="Gemini CLI"),
+    AgentSpec("gemini", "gemini", (), description="Gemini CLI", model_args=("--model", "{model}")),
     AgentSpec("aider", "aider", ("--message",), prompt_via="arg", description="Aider"),
 )
 

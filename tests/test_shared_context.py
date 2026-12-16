@@ -61,8 +61,8 @@ async def test_sessions_fork_one_seed_and_worktrees_skip_repeated_instructions(t
         firsts = [c[0] for c in conversations(store)]
         assert firsts == [SEED_PROMPT] * 4  # a semente e três bifurcações: uma semente só
         assert all("--fork-session" in r for r in replies)
-        assert "--settings" in replies[0] and "--settings" not in replies[2]
-        settings = json.loads(Path(app.panel_for(one).options[1]).read_text(encoding="utf-8"))
+        assert "-fork.json" in replies[0] and "--settings" not in replies[2]
+        settings = json.loads(Path(app.panel_for(one).fork_options[1]).read_text(encoding="utf-8"))
         assert settings == {"claudeMdExcludes": [(one.worktree.path / "CLAUDE.md").as_posix()]}
         reply = await run(app, one, "recall")  # mesma conversa, mesmo processo
         assert SEED_PROMPT in reply and "um" in reply and "dois" not in reply
@@ -83,6 +83,7 @@ async def test_lost_seed_falls_back_to_a_common_start(tmp_path, store):
         reply = await run(app, second, "dois")
         assert "--session-id" in reply and "--fork-session" not in reply
         assert second.status is SessionStatus.READY
+        assert "claudeMdExcludes" not in reply
         assert "No conversation found" not in "\n".join(app.panel_for(second).transcript)
 
 

@@ -30,10 +30,10 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 - [x] 3. Não dividir tarefa pequena; `fnk-swarm send`
 - [x] 4. Pausa e retomada no limite de uso
 - [x] 5. Correções de cache
-- [ ] 6. Orquestrador enxuto (opção)
-- [ ] 7. Perfis por instância
+- [x] 6. Orquestrador enxuto (opção)
+- [x] 7. Perfis por instância
 - [x] 8. Custo visível (`fnk-swarm cost`)
-- [ ] 9. Modelo por instância
+- [x] 9. Modelo por instância
 
 ## Fase 3
 - [ ] Proposta de CLAUDE.md de ~5k tokens (só proposta)

@@ -60,6 +60,8 @@ class Session:
     usage: Counter[str] = field(default_factory=Counter)  # soma dos tokens de todas as vezes
     cost: float = 0.0  # em dólares, a preço de API, se o agente informa
     result: TurnResult | None = None  # fim da última vez; None durante a primeira
+    model: str | None = None  # None = o padrão do CLI
+    mcp: tuple[str, ...] | None = None  # None = todos os servidores MCP; () = nenhum
     # Só instâncias: fixo enquanto a instância existir (`fnk-swarm delete <número>`).
     number: int | None = None
 
@@ -67,6 +69,10 @@ class Session:
     def shows_number(self) -> bool:
         """O número precisa aparecer à parte? Não, se o título já é `instance <número>`."""
         return self.number is not None and self.title != instance_name(self.number)
+
+    @property
+    def agent_label(self) -> str:
+        return f"{self.agent}/{self.model}" if self.model else self.agent
 
     @property
     def label(self) -> str:

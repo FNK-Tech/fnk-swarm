@@ -87,7 +87,7 @@ class SessionHeader(Horizontal):
 
     def relabel(self) -> None:
         self.query_one("#session-info", Label).update(
-            tr(self, "session.info", title=self.session.title, agent=self.session.agent)
+            tr(self, "session.info", title=self.session.title, agent=self.session.agent_label)
             + (f"  •  ${self.session.cost:.2f}" if self.session.cost else "")
         )
         self.set_insert(self.insert)
@@ -265,6 +265,8 @@ class AgentPanel(Vertical):
         self.seed = seed  # contexto inicial compartilhado, para começar uma conversa
         self.forget_seed = forget_seed
         self.options: tuple[str, ...] = ()  # argumentos próprios desta sessão
+        self.fork_options: tuple[str, ...] = ()  # os mesmos, se a conversa partiu da semente
+        self._forked = ""  # `agent_session` que partiu da semente
         # (conversa, regra) que o agente já recebeu, uma entrada por tipo de regra.
         self._rules_sent: dict[str, tuple[str, str]] = {}
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
@@ -689,8 +691,11 @@ class AgentPanel(Vertical):
         """Envia a mensagem e espera o fim da vez, reaproveitando o processo quando dá."""
         session = self.session
         self._live_reply = reply
+        if not resume:
+            self._forked = session.agent_session if seed else ""
+        forked = self._forked == session.agent_session
         run = {"session": session.agent_session, "autonomous": self.autonomous, "guided": self.rule is not None,
-               "options": self.options}
+               "options": self.fork_options if forked else self.options}
         key = self.spec.argv("", first_run=False, **run)
         if self._live is not None and (not self._live.running or self._live_key != key):
             await self._stop_live()

@@ -39,6 +39,7 @@ FIELD_LABELS = {
     "lbl-autostart": "settings.auto_start",
     "lbl-updates": "settings.check_updates",
     "lbl-share": "settings.share_context",
+    "lbl-lean": "settings.lean_orchestrator",
     "lbl-saver": "settings.token_saver",
     "lbl-mode": "settings.mode",
     "lbl-autosend": "settings.guided_auto_send",
@@ -109,6 +110,9 @@ class SettingsView(VerticalScroll):
         with Horizontal(classes="switch-row"):
             yield Switch(c.guided_auto_send, id="set-autosend")
             yield Label(id="lbl-autosend", classes="switch-label")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.lean_orchestrator, id="set-lean")
+            yield Label(id="lbl-lean", classes="switch-label")
         yield Label(id="lbl-prompt", classes="field-label")
         yield TextArea(c.orchestrator_prompt, id="set-prompt", soft_wrap=True, tab_behavior="focus")
         with Horizontal(classes="settings-buttons"):
@@ -173,6 +177,7 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
         self.query_one("#set-updates", Switch).value = config.check_updates
         self.query_one("#set-share", Switch).value = config.share_context
+        self.query_one("#set-lean", Switch).value = config.lean_orchestrator
         for name, switch in self.saver_switches.items():
             switch.value = name in config.token_saver_agents
         self.query_one("#set-autosend", Switch).value = config.guided_auto_send
@@ -228,6 +233,7 @@ class SettingsView(VerticalScroll):
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
             "check_updates": self.query_one("#set-updates", Switch).value,
             "share_context": self.query_one("#set-share", Switch).value,
+            "lean_orchestrator": self.query_one("#set-lean", Switch).value,
             "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
             "guided_auto_send": self.query_one("#set-autosend", Switch).value,

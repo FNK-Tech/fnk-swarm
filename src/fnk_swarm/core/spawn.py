@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections.abc import Sequence
 from contextlib import suppress
@@ -34,6 +35,8 @@ _SEQUENCE = count()
 
 
 NAME_MAX = 64
+# Vira argumento do CLI: nunca pode começar com `-`.
+_MODEL = re.compile(r"[A-Za-z0-9][\w.:/@#\[\]-]{0,127}")
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,8 @@ class SpawnRequest:
     prompt: str | None = None  # None = criada parada
     agent: str | None = None  # None = agente padrão das configurações
     worktree: bool = True  # False = trabalha na pasta atual
+    model: str | None = None  # None = o padrão do CLI
+    mcp: tuple[str, ...] | None = None  # None = todos; () = nenhum
     id: str = field(default="", compare=False)  # identifica a resposta do app a quem pediu
 
 
@@ -114,7 +119,13 @@ def parse(raw: object) -> Request:
         raise ValueError("worktree must be true or false")
     if name is not None:
         name = " ".join(name.split())[:NAME_MAX].strip()  # uma linha só: vai na sidebar e na regra
-    return SpawnRequest(name, prompt, _text(raw, "agent"), worktree)
+    model, mcp = _text(raw, "model"), raw.get("mcp")
+    if model is not None and not _MODEL.fullmatch(model):
+        raise ValueError("--model must be a model name")
+    if mcp is not None and not (isinstance(mcp, list) and all(isinstance(m, str) and m.strip() for m in mcp)):
+        raise ValueError("--mcp must be all, none or server names separated by commas")
+    return SpawnRequest(name, prompt, _text(raw, "agent"), worktree, model,
+                        None if mcp is None else tuple(m.strip() for m in mcp))
 
 
 def _write(data_dir: Path, data: dict[str, object], owner: str | None) -> Path:
@@ -137,9 +148,11 @@ def enqueue(data_dir: Path, name: str, prompt: str, agent: str | None = None, *,
 
 
 def enqueue_new(data_dir: Path, *, name: str | None = None, prompt: str | None = None,
-                agent: str | None = None, worktree: bool = True, owner: str | None = None) -> Path:
+                agent: str | None = None, worktree: bool = True, model: str | None = None,
+                mcp: Sequence[str] | None = None, owner: str | None = None) -> Path:
     return _write(data_dir, {"type": "new", "name": name, "prompt": prompt, "agent": agent,
-                             "worktree": worktree}, owner)
+                             "worktree": worktree, "model": model,
+                             "mcp": None if mcp is None else list(mcp)}, owner)
 
 
 def enqueue_delete(data_dir: Path, numbers: Sequence[int], *, owner: str | None) -> Path:

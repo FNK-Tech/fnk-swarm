@@ -170,7 +170,9 @@ for line in sys.stdin:
 LIVE = AgentSpec("live", sys.executable, ("-c", LIVE_SCRIPT),
                  first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
                  autonomous_args=("--auto",), live_args=("--live",))
-FORKS = replace(LIVE, name="forks", fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"))
+FORKS = replace(LIVE, name="forks", fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
+                model_args=("--model", "{model}"), models=("haiku", "opus"), no_mcp_args=("--strict-mcp-config",),
+                lean_args=("--strict-mcp-config", "--tools", "Bash,Read"))
 MISSING = AgentSpec("ghost", "definitely-not-a-real-agent-xyz")
 AGENTS = (FAKE, MISSING)
 

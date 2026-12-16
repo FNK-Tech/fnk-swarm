@@ -29,6 +29,7 @@ SEED_TIMEOUT = 90.0
 LONG_TTL, SHORT_TTL = 55 * 60.0, 4 * 60.0
 RETRY_AFTER = 10 * 60.0  # semente que falhou: as sessões seguem sem ela por um tempo
 INSTRUCTIONS = ("CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md")
+BRIEF_FILE, BRIEF_CHARS = ".fnk-swarm/brief.md", 1600
 
 
 @dataclass
@@ -65,6 +66,19 @@ def instruction_excludes(folder: Path, copy: Path) -> list[str]:
             if (content := _read(copy / name)) is not None and content == _read(folder / name)]
 
 
+def project_brief(folder: Path) -> str:
+    """Resumo do projeto para quem roda sem as instruções dele: `.fnk-swarm/brief.md`, se existir, ou
+    o começo do primeiro arquivo de apresentação. Vazio se não houver nenhum."""
+    for name in (BRIEF_FILE, *INSTRUCTIONS, "README.md"):
+        text = (_read(folder / name) or b"").decode("utf-8", "replace").strip()
+        if text:
+            if len(text) <= BRIEF_CHARS:
+                return text
+            cut = text[:BRIEF_CHARS]
+            return cut[:cut.rfind("\n")].rstrip() if "\n" in cut else cut
+    return ""
+
+
 class SharedContext:
     """Cria, guarda e renova a semente. Todos os métodos rodam no loop do asyncio."""
 
@@ -75,13 +89,15 @@ class SharedContext:
         self._tasks: dict[tuple[str, ...], asyncio.Task[Seed | None]] = {}
 
     async def get(self, argv: Callable[[str], Sequence[str]], cwd: Path,
-                  env: Mapping[str, str] | None = None) -> Seed | None:
+                  env: Mapping[str, str] | None = None, model: str = "") -> Seed | None:
         """Semente válida para `cwd`, criada se preciso; None = siga sem ela.
+
+        O cache do provedor é separado por modelo: cada `model` tem a sua.
 
         `argv(sessão)` é a linha de comando de uma conversa nova. Quem chega durante a criação espera
         a mesma; um chamador cancelado não a interrompe.
         """
-        key = (str(cwd), await asyncio.to_thread(fingerprint, cwd))
+        key = (str(cwd), await asyncio.to_thread(fingerprint, cwd), model)
         seed = self._seeds.get(key)
         if seed is not None and seed.fresh:
             seed.used_at = time.monotonic()

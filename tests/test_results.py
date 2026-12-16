@@ -200,6 +200,7 @@ async def test_new_tells_the_number_and_wait_prints_the_result(board_app):
         code, text = await asyncio.to_thread(cli, "wait", "1")
         assert (code, text) == (0, "## 1 · api (live): done\nok\n")
         await app.panel_for(app.instances[0]).send("slow")
+        await until(lambda: record_of(app).state == "running")
         code, text = await asyncio.to_thread(cli, "wait", "--timeout", "0.2")
         assert code == 3 and "still running" in text
         assert (await asyncio.to_thread(cli, "wait", "7"))[0] == 2
