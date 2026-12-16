@@ -27,7 +27,7 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 ## Fase 2: implementação
 - [x] 1. Retorno das instâncias (`fnk-swarm result`)
 - [x] 2. `fnk-swarm wait`
-- [ ] 3. Não dividir tarefa pequena; `fnk-swarm send`
+- [x] 3. Não dividir tarefa pequena; `fnk-swarm send`
 - [ ] 4. Pausa e retomada no limite de uso
 - [ ] 5. Correções de cache
 - [ ] 6. Orquestrador enxuto (opção)

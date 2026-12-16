@@ -77,7 +77,7 @@ async def test_nothing_runs_on_open_and_rule_goes_with_first_message(recorder, m
         await app.workers.wait_for_complete()
         await pilot.pause()
         rule = default_orchestrator_prompt("pt", mode)
-        assert recorder.inputs == [ruled(rule, "oi", lang="pt")]
+        assert recorder.inputs == [ruled(rule, "oi", lang="pt", mode=mode)]
         # Na tela e no histórico, só o que o usuário digitou.
         assert [m.content for m in app.orchestrator.messages] == ["oi", "ok\n"]
         text = log_text(app.panel_for(app.orchestrator))

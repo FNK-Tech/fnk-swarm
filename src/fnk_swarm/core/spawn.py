@@ -1,13 +1,13 @@
-"""Fila local dos subcomandos `fnk-swarm new`, `delete` e `spawn`.
+"""Fila local dos subcomandos `fnk-swarm new`, `send`, `delete` e `spawn`.
 
 O Orquestrador (no modo autônomo) roda `fnk-swarm new --name X --prompt Y`; o comando grava um
 JSON em `user_data_dir("fnk-swarm")/spawn-queue/` e o TUI aberto consome a fila a cada segundo,
-na ordem. `type` diz o pedido: `new`, `delete` ou `spawn` (ausente = `spawn`, o formato antigo).
+na ordem. `type` diz o pedido: `new`, `send`, `delete` ou `spawn` (ausente = `spawn`, o formato antigo).
 Arquivo + `Path.replace` atômico: funciona igual em Linux, Windows e macOS, sem sockets nem sinais.
 
 A fila é uma só por usuário, mas pode haver vários apps abertos: `owner` é o id da execução do app
 que criou o agente (variável `OWNER_ENV`). Cada app só consome os seus pedidos e os `new`/`spawn`
-sem dono; os números do `delete` só fazem sentido no app de quem pediu, então ele exige dono.
+sem dono; os números do `delete` e do `send` só fazem sentido no app de quem pediu, então eles exigem dono.
 """
 
 from __future__ import annotations
@@ -54,7 +54,16 @@ class DeleteRequest:
     numbers: tuple[int, ...]
 
 
-Request = SpawnRequest | DeleteRequest
+@dataclass(frozen=True)
+class SendRequest:
+    """Mensagem para uma instância que já existe; ocupada, recebe depois da vez em curso."""
+
+    number: int
+    prompt: str
+    id: str = field(default="", compare=False)
+
+
+Request = SpawnRequest | DeleteRequest | SendRequest
 
 
 def _text(raw: dict, key: str) -> str | None:
@@ -78,6 +87,11 @@ def parse(raw: object) -> Request:
         if not isinstance(numbers, list) or not numbers or not all(type(n) is int and n > 0 for n in numbers):
             raise ValueError("delete needs instance numbers (1, 2, 3...)")
         return DeleteRequest(tuple(dict.fromkeys(numbers)))
+    if kind == "send":
+        number, prompt = raw.get("number"), _text(raw, "prompt")
+        if type(number) is not int or number <= 0 or prompt is None:
+            raise ValueError("send needs an instance number and a non-empty --prompt")
+        return SendRequest(number, prompt)
     if kind not in ("new", "spawn"):
         raise ValueError(f"unknown request type: {kind!r}")
     name, prompt = _text(raw, "name"), _text(raw, "prompt")
@@ -123,6 +137,12 @@ def enqueue_delete(data_dir: Path, numbers: Sequence[int], *, owner: str | None)
     return _write(data_dir, {"type": "delete", "numbers": list(numbers)}, owner)
 
 
+def enqueue_send(data_dir: Path, number: int, prompt: str, *, owner: str | None) -> Path:
+    if not owner:
+        raise ValueError("no FNK Swarm is running in this folder: instance numbers belong to one app.")
+    return _write(data_dir, {"type": "send", "number": number, "prompt": prompt}, owner)
+
+
 def _is_stale(path: Path) -> bool:
     try:
         return time.time() - path.stat().st_mtime > STALE_SECONDS
@@ -136,7 +156,7 @@ def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = Non
 
     Com `unowned=False`, os sem dono ficam na fila (o app está em segundo plano, sem terminal).
 
-    Inválidos e `delete` sem dono são descartados. Os de outro app não são tocados nem contam no
+    Inválidos e `delete`/`send` sem dono são descartados. Os de outro app não são tocados nem contam no
     limite; só saem quando velhos demais para o app ainda estar aberto (`STALE_SECONDS`).
     """
     queue = spawn_queue_dir(data_dir)
@@ -167,14 +187,14 @@ def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = Non
             request = parse(raw)
         except ValueError:
             pass
-        if isinstance(request, DeleteRequest) and sender is None:
+        if isinstance(request, (DeleteRequest, SendRequest)) and sender is None:
             request = None
         try:
             path.unlink()
         except OSError:
             continue  # outro leitor já pegou
         taken += 1
-        if isinstance(request, SpawnRequest):
+        if isinstance(request, (SpawnRequest, SendRequest)):
             request = replace(request, id=path.stem)
         if request:
             out.append(request)

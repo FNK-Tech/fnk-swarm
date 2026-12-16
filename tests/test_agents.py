@@ -92,6 +92,7 @@ def test_claude_spec_continues_session_and_unlocks_spawn(monkeypatch):
     nxt = claude.argv("ignored", session="abc-123", first_run=False, autonomous=True)
     assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools",
                        "Bash(fnk-swarm new:*)", "Bash(fnk-swarm delete:*)", "Bash(fnk-swarm spawn:*)",
+                       "Bash(fnk-swarm send:*)",
                        *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]
     guided = claude.argv("", session="abc-123", first_run=False, guided=True)
     assert guided[-len(READ_COMMANDS) - 1:] == ["--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]

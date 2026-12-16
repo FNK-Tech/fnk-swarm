@@ -244,7 +244,7 @@ class FnkSwarmApp(App[None]):
         self.apply_accent(config.accent)
         if config.language != old.language:
             self.relabel()
-        if not config.sends_automatically:
+        if old.sends_automatically and not config.sends_automatically:
             for session in self.instances:
                 self._discard_outbox(session, "guided.reason_disabled")
         autonomous = config.orchestrator_mode == "autonomous"
@@ -599,13 +599,33 @@ class FnkSwarmApp(App[None]):
         if session is None:
             session = await self.add_session(
                 title=block.name and block.name[:spawn.NAME_MAX].strip(), activate=False)
+        await self._deliver(session, block.text)
+
+    async def _deliver(self, session: Session, text: str) -> bool:
+        """Mensagem do Orquestrador para a instância; True se ela está ocupada e o texto vai esperar."""
         queue = self._outbox.setdefault(session.id, deque())
         waits = bool(queue) or not self._is_free(session)
-        queue.append(block.text)
+        queue.append(text)
         heading = t("guided.queued" if waits else "guided.sent", self.language, name=session.label)
-        self._note_orchestrator(f"{heading}\n{block.text}")
+        self._note_orchestrator(f"{heading}\n{text}")
         if not waits:
             await self._pump_outbox(session)
+        self._publish(session)  # já conta como trabalhando: um `wait` logo depois espera por ela
+        return waits
+
+    async def _send_by_command(self, request: spawn.SendRequest) -> None:
+        session = self.instance_by_number(request.number)
+        if session is None:
+            self._reply(request.id, f"there is no instance {request.number}.", ok=False)
+            return
+        waits = await self._deliver(session, request.prompt)
+        self._reply(request.id, f"{'queued for' if waits else 'sent to'} instance {session.number} · {session.title}")
+
+    def _idle_hint(self, created: Session) -> str:
+        """Lembra quem criou de que havia instâncias livres com contexto."""
+        idle = [f"{s.number} · {s.title}" for s in self.instances
+                if s is not created and s.runs and self._is_free(s)]
+        return f"\nIdle instances that keep their context (fnk-swarm send): {', '.join(idle)}" if idle else ""
 
     @staticmethod
     def _is_free(session: Session) -> bool:
@@ -655,12 +675,16 @@ class FnkSwarmApp(App[None]):
                         if not self.leaving:
                             await self._delete_by_command(number)
                     continue
+                if isinstance(request, spawn.SendRequest):
+                    if not self.leaving:
+                        await self._send_by_command(request)
+                    continue
                 session = await self.add_session(
                     SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
                     activate=False, worktree=request.worktree,
                 )
                 created.append(session)
-                self._reply(request.id, f"created instance {session.number} · {session.title}")
+                self._reply(request.id, f"created instance {session.number} · {session.title}{self._idle_hint(session)}")
         return created
 
     async def _delete_by_command(self, number: int) -> None:
@@ -1015,6 +1039,9 @@ def build_parser() -> argparse.ArgumentParser:
     new.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
     new.add_argument("--main", action="store_true",
                      help="work in the current folder instead of a new git worktree")
+    send = sub.add_parser("send", help="send another task to an instance, which keeps its context")
+    send.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
+    send.add_argument("--prompt", required=True, help="task sent to the agent")
     delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
     delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
                         help="instance number shown in the sidebar")
@@ -1118,6 +1145,12 @@ def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: b
     return print_reply(data_dir, path, f"new {name or 'instance'!r}")
 
 
+def run_send(number: int, prompt: str) -> int:
+    data_dir, owner = open_app()
+    path = spawn.enqueue_send(data_dir, number, prompt, owner=owner)
+    return print_reply(data_dir, path, f"message for instance {number}")
+
+
 def run_delete(numbers: Sequence[int]) -> int:
     data_dir = load_settings().data_dir
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
@@ -1172,12 +1205,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "delete", "result", "wait"):
+        if args.command in ("spawn", "new", "send", "delete", "result", "wait"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main)
                 elif args.command == "delete":
                     code = run_delete(args.numbers)
+                elif args.command == "send":
+                    code = run_send(args.number, args.prompt)
                 elif args.command == "result":
                     code = run_result(args.numbers, args.full)
                 elif args.command == "wait":

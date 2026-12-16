@@ -329,10 +329,11 @@ async def test_rule_lists_instances_and_is_resent_only_when_list_changes(recorde
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_old_autonomous_prompt_migrates(tmp_path, lang):
+@pytest.mark.parametrize(("version", "expected"), [(1, "fnk-swarm spawn"), (2, "fnk-swarm new")])
+def test_old_autonomous_prompt_migrates(tmp_path, lang, version, expected):
     path = tmp_path / "config.json"
-    old = LEGACY_PROMPTS[lang]["autonomous"][-1]
-    assert "fnk-swarm spawn" in old
+    old = LEGACY_PROMPTS[lang]["autonomous"][version]
+    assert expected in old
     raw = {**AppConfig(language=lang, orchestrator_mode="autonomous").to_dict(), "orchestrator_prompt": old}
     path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     assert load_config(path).orchestrator_prompt == default_orchestrator_prompt(lang, "autonomous")

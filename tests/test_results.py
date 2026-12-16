@@ -8,6 +8,7 @@ import os
 import threading
 import time
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 import pytest
 
@@ -204,3 +205,43 @@ async def test_new_tells_the_number_and_wait_prints_the_result(board_app):
         assert (await asyncio.to_thread(cli, "wait", "7"))[0] == 2
         app.panel_for(app.instances[0]).cancel_run()
         await until(lambda: record_of(app).state == "stopped")
+
+
+# ---------- send ----------
+
+
+async def test_send_reuses_the_instance_and_queues_when_busy(board_app):
+    app = board_app()
+    async with app.run_test(size=WIDE):
+        await asyncio.to_thread(cli, "new", "--name", "api", "--prompt", "oi")
+        await asyncio.to_thread(cli, "wait")
+        session = app.instances[0]
+        code, text = await asyncio.to_thread(cli, "send", "1", "--prompt", "recall")
+        assert (code, text) == (0, "sent to instance 1 · api\n")
+        assert (await asyncio.to_thread(cli, "wait", "1"))[0] == 0  # espera a 2ª vez, não a 1ª
+        assert session.runs == 2 and "oi" in app.panel_for(session).last_reply()  # mesma conversa
+        await app.panel_for(session).send("tools")
+        await until(lambda: session.is_busy)
+        code, text = await asyncio.to_thread(cli, "send", "1", "--prompt", "depois")
+        assert code == 0 and "queued for instance 1" in text
+        app.update_config(app.config.with_changes(language="pt"))  # salvar as Settings não descarta a fila
+        for step in (1, 2, 3):
+            (Path(os.environ["FAKE_STORE"]) / f"go-{step}").touch()
+        await until(lambda: session.runs == 4 and record_of(app).state == "ok")
+        assert "live: depois" in app.panel_for(session).last_reply()
+        code, text = await asyncio.to_thread(cli, "send", "8", "--prompt", "x")
+        assert code == 2 and "there is no instance 8" in text
+        code, text = await asyncio.to_thread(cli, "new", "--name", "web")
+        assert "created instance 2 · web\nIdle instances" in text and "1 · api" in text
+
+
+def test_send_validates_and_needs_an_owner(tmp_path):
+    for raw in ({"type": "send", "number": 1}, {"type": "send", "number": True, "prompt": "x"},
+                {"type": "send", "number": 0, "prompt": "x"}, {"type": "send", "number": 1, "prompt": " "}):
+        with pytest.raises(ValueError):
+            spawn.parse(raw)
+    with pytest.raises(ValueError):
+        spawn.enqueue_send(tmp_path, 1, "x", owner=None)
+    spawn.enqueue_send(tmp_path, 2, "x", owner="app")
+    assert spawn.drain(tmp_path, owner="other") == []
+    assert spawn.drain(tmp_path, owner="app") == [spawn.SendRequest(2, "x")]
