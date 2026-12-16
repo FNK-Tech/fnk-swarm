@@ -51,7 +51,7 @@ class Terminal:
         self.master, slave = os.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 130, 0, 0))
         self.before = termios.tcgetattr(slave)
-        self.proc = subprocess.Popen([sys.executable, "-m", "fnk_swarm"], cwd=swarm.cwd, env=swarm.env,
+        self.proc = subprocess.Popen([sys.executable, "-P", "-m", "fnk_swarm"], cwd=swarm.cwd, env=swarm.env,
                                      stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
         self.slave = slave
         os.set_blocking(self.master, False)
@@ -90,8 +90,8 @@ class Swarm:
         bin_dir, config = tmp_path / "bin", tmp_path / "config"
         for folder in (self.cwd, self.store, bin_dir, config):
             folder.mkdir()
-        # um módulo com nome da biblioteca padrão na pasta do projeto não pode ser importado
-        (self.cwd / "fcntl.py").write_text("raise SystemExit('sequestrado')", encoding="utf-8")
+        # um módulo da pasta do projeto não pode entrar no lugar de um nosso no processo de fundo
+        (self.cwd / "platformdirs.py").write_text("raise SystemExit('sequestrado')", encoding="utf-8")
         claude = bin_dir / "claude"
         claude.write_text(f"#!{sys.executable}\nimport sys; sys.argv.pop(1)\n{LIVE_SCRIPT}", encoding="utf-8")
         claude.chmod(0o755)
@@ -110,7 +110,7 @@ class Swarm:
         return terminal
 
     def cli(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, "-m", "fnk_swarm", *args], cwd=self.cwd, env=self.env,
+        return subprocess.run([sys.executable, "-P", "-m", "fnk_swarm", *args], cwd=self.cwd, env=self.env,
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
 
     @property
