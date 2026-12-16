@@ -172,6 +172,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrator",
         "orchestrator.instances": "Current instances (number · name, agent):",
         "orchestrator.no_instances": "There are no instances right now.",
+        "orchestrator.cmd_result": "To read an instance's last answer, run 'fnk-swarm result <number>' (a summary; add --full for the whole text). Never read agent transcripts (such as ~/.claude): this command replaces them.",
         "orchestrator.guided": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -182,7 +183,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "For every task, write a line with the recommended instance name (for example: Instance: auth-api) and then put the exact prompt alone inside its own ```text code block, with no explanations or comments inside the block.",
         "settings.guided_auto_send": "Guided: send messages to agents by itself",
-        "orchestrator.auto_send": "Automatic sending is on. This replaces any earlier instruction about how to deliver prompts, including the one about ```text blocks and the one saying the user creates and runs the instances. When the request calls for giving work to an instance, do not ask the user to copy anything: write the exact message alone in a code block whose opening line names the destination, and FNK Swarm delivers it when your answer ends. Open it with ```send 2 to send to existing instance number 2 (use only numbers from the list above), or with ```send new to create an instance, optionally followed by its name, as in ```send new auth-api. Put the opening and closing fences on their own lines, one block per message; if the message itself contains code blocks, use four backticks on the outer fences. Everything in such a block is really sent: for drafts, examples or questions to the user, do not use it. The instances do not see this conversation, and their answers do not come back to you: the user reads them in each terminal.",
+        "orchestrator.auto_send": "Automatic sending is on. This replaces any earlier instruction about how to deliver prompts, including the one about ```text blocks and the one saying the user creates and runs the instances. When the request calls for giving work to an instance, do not ask the user to copy anything: write the exact message alone in a code block whose opening line names the destination, and FNK Swarm delivers it when your answer ends. Open it with ```send 2 to send to existing instance number 2 (use only numbers from the list above), or with ```send new to create an instance, optionally followed by its name, as in ```send new auth-api. Put the opening and closing fences on their own lines, one block per message; if the message itself contains code blocks, use four backticks on the outer fences. Everything in such a block is really sent: for drafts, examples or questions to the user, do not use it. The instances do not see this conversation, and their answers do not come back by themselves: read them with 'fnk-swarm result'.",
         "guided.sent": "→ Sent to {name}:",
         "guided.queued": "→ Waiting for {name} to be free. Queued message:",
         "guided.from_orchestrator": "Message from the Orchestrator:",
@@ -344,6 +345,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orquestrador",
         "orchestrator.instances": "Instâncias atuais (número · nome, agente):",
         "orchestrator.no_instances": "Não há instâncias no momento.",
+        "orchestrator.cmd_result": "Para ler a última resposta de uma instância, rode 'fnk-swarm result <numero>' (um resumo; com --full, o texto inteiro). Nunca leia transcripts de agentes (como ~/.claude): este comando os substitui.",
         "orchestrator.guided": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -354,7 +356,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Para cada tarefa, escreva uma linha com o nome recomendado da instância (por exemplo: Instância: auth-api) e coloque o prompt exato, sozinho, dentro de um bloco de código ```text próprio, sem explicações ou comentários dentro do bloco.",
         "settings.guided_auto_send": "Guiado: enviar mensagens aos agentes sozinho",
-        "orchestrator.auto_send": "O envio automático está ligado. Isto substitui qualquer instrução anterior sobre como entregar os prompts, inclusive a dos blocos ```text e a de que o usuário cria e executa as instâncias. Quando o pedido exigir passar trabalho a uma instância, não peça ao usuário para copiar nada: escreva a mensagem exata, sozinha, num bloco de código cuja linha de abertura indica o destino, e o FNK Swarm a entrega quando a sua resposta terminar. Abra com ```send 2 para enviar à instância existente de número 2 (use só números da lista acima), ou com ```send new para criar uma instância, com o nome opcional em seguida, como em ```send new auth-api. Coloque as cercas de abertura e de fechamento em linhas próprias, um bloco por mensagem; se a própria mensagem tiver blocos de código, use quatro crases nas cercas de fora. Tudo o que estiver num bloco desses é enviado de verdade: para rascunhos, exemplos ou perguntas ao usuário, não o use. As instâncias não veem esta conversa, e as respostas delas não voltam para você: o usuário as lê em cada terminal.",
+        "orchestrator.auto_send": "O envio automático está ligado. Isto substitui qualquer instrução anterior sobre como entregar os prompts, inclusive a dos blocos ```text e a de que o usuário cria e executa as instâncias. Quando o pedido exigir passar trabalho a uma instância, não peça ao usuário para copiar nada: escreva a mensagem exata, sozinha, num bloco de código cuja linha de abertura indica o destino, e o FNK Swarm a entrega quando a sua resposta terminar. Abra com ```send 2 para enviar à instância existente de número 2 (use só números da lista acima), ou com ```send new para criar uma instância, com o nome opcional em seguida, como em ```send new auth-api. Coloque as cercas de abertura e de fechamento em linhas próprias, um bloco por mensagem; se a própria mensagem tiver blocos de código, use quatro crases nas cercas de fora. Tudo o que estiver num bloco desses é enviado de verdade: para rascunhos, exemplos ou perguntas ao usuário, não o use. As instâncias não veem esta conversa, e as respostas delas não voltam sozinhas: leia-as com 'fnk-swarm result'.",
         "guided.sent": "→ Enviado para {name}:",
         "guided.queued": "→ Aguardando {name} ficar livre. Mensagem na fila:",
         "guided.from_orchestrator": "Mensagem do Orquestrador:",
@@ -516,6 +518,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orquestador",
         "orchestrator.instances": "Instancias actuales (número · nombre, agente):",
         "orchestrator.no_instances": "No hay instancias en este momento.",
+        "orchestrator.cmd_result": "Para leer la última respuesta de una instancia, ejecuta 'fnk-swarm result <numero>' (un resumen; con --full, el texto completo). Nunca leas transcripciones de agentes (como ~/.claude): este comando las sustituye.",
         "orchestrator.guided": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -526,7 +529,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Para cada tarea, escribe una línea con el nombre recomendado de la instancia (por ejemplo: Instancia: auth-api) y luego coloca el prompt exacto, solo, dentro de su propio bloque de código ```text, sin explicaciones ni comentarios dentro del bloque.",
         "settings.guided_auto_send": "Guiado: enviar mensajes a los agentes solo",
-        "orchestrator.auto_send": "El envío automático está activado. Esto sustituye cualquier instrucción anterior sobre cómo entregar los prompts, incluida la de los bloques ```text y la de que el usuario crea y ejecuta las instancias. Cuando la petición requiera dar trabajo a una instancia, no pidas al usuario que copie nada: escribe el mensaje exacto, solo, en un bloque de código cuya línea de apertura indica el destino, y FNK Swarm lo entrega cuando termine tu respuesta. Ábrelo con ```send 2 para enviar a la instancia existente número 2 (usa solo números de la lista anterior), o con ```send new para crear una instancia, con el nombre opcional a continuación, como en ```send new auth-api. Pon las cercas de apertura y cierre en líneas propias, un bloque por mensaje; si el propio mensaje contiene bloques de código, usa cuatro comillas invertidas en las cercas exteriores. Todo lo que esté en un bloque así se envía de verdad: para borradores, ejemplos o preguntas al usuario, no lo uses. Las instancias no ven esta conversación y sus respuestas no vuelven a ti: el usuario las lee en cada terminal.",
+        "orchestrator.auto_send": "El envío automático está activado. Esto sustituye cualquier instrucción anterior sobre cómo entregar los prompts, incluida la de los bloques ```text y la de que el usuario crea y ejecuta las instancias. Cuando la petición requiera dar trabajo a una instancia, no pidas al usuario que copie nada: escribe el mensaje exacto, solo, en un bloque de código cuya línea de apertura indica el destino, y FNK Swarm lo entrega cuando termine tu respuesta. Ábrelo con ```send 2 para enviar a la instancia existente número 2 (usa solo números de la lista anterior), o con ```send new para crear una instancia, con el nombre opcional a continuación, como en ```send new auth-api. Pon las cercas de apertura y cierre en líneas propias, un bloque por mensaje; si el propio mensaje contiene bloques de código, usa cuatro comillas invertidas en las cercas exteriores. Todo lo que esté en un bloque así se envía de verdad: para borradores, ejemplos o preguntas al usuario, no lo uses. Las instancias no ven esta conversación y sus respuestas no vuelven solas: léelas con 'fnk-swarm result'.",
         "guided.sent": "→ Enviado a {name}:",
         "guided.queued": "→ Esperando a que {name} quede libre. Mensaje en cola:",
         "guided.from_orchestrator": "Mensaje del Orquestador:",
@@ -688,6 +691,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrateur",
         "orchestrator.instances": "Instances actuelles (numéro · nom, agent) :",
         "orchestrator.no_instances": "Il n'y a aucune instance pour le moment.",
+        "orchestrator.cmd_result": "Pour lire la dernière réponse d'une instance, exécute 'fnk-swarm result <numero>' (un résumé ; avec --full, le texte entier). Ne lis jamais les transcriptions des agents (comme ~/.claude) : cette commande les remplace.",
         "orchestrator.guided": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -698,7 +702,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Pour chaque tâche, écris une ligne avec le nom d'instance recommandé (par exemple : Instance : auth-api), puis place le prompt exact, seul, dans son propre bloc de code ```text, sans explication ni commentaire à l'intérieur du bloc.",
         "settings.guided_auto_send": "Guidé : envoyer seul les messages aux agents",
-        "orchestrator.auto_send": "L'envoi automatique est activé. Ceci remplace toute instruction précédente sur la façon de livrer les prompts, y compris celle des blocs ```text et celle qui dit que l'utilisateur crée et lance les instances. Quand la demande exige de confier du travail à une instance, ne demande pas à l'utilisateur de copier quoi que ce soit : écris le message exact, seul, dans un bloc de code dont la ligne d'ouverture indique la destination, et FNK Swarm le livre à la fin de ta réponse. Ouvre-le avec ```send 2 pour envoyer à l'instance existante numéro 2 (utilise uniquement les numéros de la liste ci-dessus), ou avec ```send new pour créer une instance, suivi éventuellement de son nom, comme dans ```send new auth-api. Place les clôtures d'ouverture et de fermeture sur leurs propres lignes, un bloc par message ; si le message contient lui-même des blocs de code, utilise quatre accents graves pour les clôtures extérieures. Tout ce qui se trouve dans un tel bloc est réellement envoyé : pour des brouillons, des exemples ou des questions à l'utilisateur, ne l'utilise pas. Les instances ne voient pas cette conversation et leurs réponses ne te reviennent pas : l'utilisateur les lit dans chaque terminal.",
+        "orchestrator.auto_send": "L'envoi automatique est activé. Ceci remplace toute instruction précédente sur la façon de livrer les prompts, y compris celle des blocs ```text et celle qui dit que l'utilisateur crée et lance les instances. Quand la demande exige de confier du travail à une instance, ne demande pas à l'utilisateur de copier quoi que ce soit : écris le message exact, seul, dans un bloc de code dont la ligne d'ouverture indique la destination, et FNK Swarm le livre à la fin de ta réponse. Ouvre-le avec ```send 2 pour envoyer à l'instance existante numéro 2 (utilise uniquement les numéros de la liste ci-dessus), ou avec ```send new pour créer une instance, suivi éventuellement de son nom, comme dans ```send new auth-api. Place les clôtures d'ouverture et de fermeture sur leurs propres lignes, un bloc par message ; si le message contient lui-même des blocs de code, utilise quatre accents graves pour les clôtures extérieures. Tout ce qui se trouve dans un tel bloc est réellement envoyé : pour des brouillons, des exemples ou des questions à l'utilisateur, ne l'utilise pas. Les instances ne voient pas cette conversation et leurs réponses ne reviennent pas toutes seules : lis-les avec 'fnk-swarm result'.",
         "guided.sent": "→ Envoyé à {name} :",
         "guided.queued": "→ En attente que {name} soit libre. Message en file :",
         "guided.from_orchestrator": "Message de l'Orchestrateur :",
@@ -860,6 +864,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrator",
         "orchestrator.instances": "Aktuelle Instanzen (Nummer · Name, Agent):",
         "orchestrator.no_instances": "Derzeit gibt es keine Instanzen.",
+        "orchestrator.cmd_result": "Um die letzte Antwort einer Instanz zu lesen, führe 'fnk-swarm result <nummer>' aus (eine Zusammenfassung; mit --full der ganze Text). Lies nie Transkripte von Agenten (wie ~/.claude): Dieser Befehl ersetzt sie.",
         "orchestrator.guided": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -870,7 +875,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Schreibe für jede Aufgabe eine Zeile mit dem empfohlenen Instanznamen (zum Beispiel: Instanz: auth-api) und setze danach den exakten Prompt allein in einen eigenen ```text-Codeblock, ohne Erklärungen oder Kommentare innerhalb des Blocks.",
         "settings.guided_auto_send": "Geführt: Nachrichten selbst an Agenten senden",
-        "orchestrator.auto_send": "Das automatische Senden ist eingeschaltet. Dies ersetzt jede frühere Anweisung, wie Prompts zu übergeben sind, auch die zu den ```text-Blöcken und die, dass der Benutzer die Instanzen anlegt und ausführt. Wenn die Anfrage verlangt, einer Instanz Arbeit zu geben, bitte den Benutzer nicht, etwas zu kopieren: Schreibe die exakte Nachricht allein in einen Codeblock, dessen Öffnungszeile das Ziel nennt; FNK Swarm stellt sie zu, sobald deine Antwort endet. Öffne ihn mit ```send 2, um an die bestehende Instanz Nummer 2 zu senden (verwende nur Nummern aus der obigen Liste), oder mit ```send new, um eine Instanz anzulegen, optional gefolgt von ihrem Namen, wie in ```send new auth-api. Setze die öffnende und die schließende Zeile jeweils allein in eine Zeile, ein Block pro Nachricht; enthält die Nachricht selbst Codeblöcke, verwende außen vier Backticks. Alles in einem solchen Block wird wirklich gesendet: Für Entwürfe, Beispiele oder Fragen an den Benutzer verwende ihn nicht. Die Instanzen sehen dieses Gespräch nicht, und ihre Antworten kommen nicht zu dir zurück: Der Benutzer liest sie in jedem Terminal.",
+        "orchestrator.auto_send": "Das automatische Senden ist eingeschaltet. Dies ersetzt jede frühere Anweisung, wie Prompts zu übergeben sind, auch die zu den ```text-Blöcken und die, dass der Benutzer die Instanzen anlegt und ausführt. Wenn die Anfrage verlangt, einer Instanz Arbeit zu geben, bitte den Benutzer nicht, etwas zu kopieren: Schreibe die exakte Nachricht allein in einen Codeblock, dessen Öffnungszeile das Ziel nennt; FNK Swarm stellt sie zu, sobald deine Antwort endet. Öffne ihn mit ```send 2, um an die bestehende Instanz Nummer 2 zu senden (verwende nur Nummern aus der obigen Liste), oder mit ```send new, um eine Instanz anzulegen, optional gefolgt von ihrem Namen, wie in ```send new auth-api. Setze die öffnende und die schließende Zeile jeweils allein in eine Zeile, ein Block pro Nachricht; enthält die Nachricht selbst Codeblöcke, verwende außen vier Backticks. Alles in einem solchen Block wird wirklich gesendet: Für Entwürfe, Beispiele oder Fragen an den Benutzer verwende ihn nicht. Die Instanzen sehen dieses Gespräch nicht, und ihre Antworten kommen nicht von selbst zurück: Lies sie mit 'fnk-swarm result'.",
         "guided.sent": "→ Gesendet an {name}:",
         "guided.queued": "→ Warten, bis {name} frei ist. Nachricht in der Warteschlange:",
         "guided.from_orchestrator": "Nachricht vom Orchestrator:",
@@ -1032,6 +1037,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Оркестратор",
         "orchestrator.instances": "Текущие экземпляры (номер · имя, агент):",
         "orchestrator.no_instances": "Сейчас экземпляров нет.",
+        "orchestrator.cmd_result": "Чтобы прочитать последний ответ экземпляра, выполни 'fnk-swarm result <номер>' (краткая версия; с --full весь текст). Никогда не читай журналы агентов (например, ~/.claude): эта команда их заменяет.",
         "orchestrator.guided": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -1042,7 +1048,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Для каждой задачи напиши строку с рекомендуемым именем экземпляра (например: Экземпляр: auth-api), а затем помести точный промпт отдельно в собственный блок кода ```text, без пояснений и комментариев внутри блока.",
         "settings.guided_auto_send": "Под контролем: сам отправляет сообщения агентам",
-        "orchestrator.auto_send": "Автоматическая отправка включена. Это заменяет все прежние указания о том, как передавать промпты, включая указание о блоках ```text и о том, что экземпляры создаёт и запускает пользователь. Когда запрос требует дать работу экземпляру, не проси пользователя ничего копировать: напиши точное сообщение отдельно в блоке кода, открывающая строка которого указывает получателя, и FNK Swarm доставит его, когда твой ответ закончится. Открой блок строкой ```send 2, чтобы отправить существующему экземпляру номер 2 (используй только номера из списка выше), или строкой ```send new, чтобы создать экземпляр; после неё можно указать имя, как в ```send new auth-api. Открывающую и закрывающую строки ставь отдельно, по одному блоку на сообщение; если само сообщение содержит блоки кода, используй снаружи четыре обратных апострофа. Всё, что находится в таком блоке, действительно отправляется: для черновиков, примеров и вопросов пользователю его не используй. Экземпляры не видят этот разговор, а их ответы к тебе не возвращаются: пользователь читает их в каждом терминале.",
+        "orchestrator.auto_send": "Автоматическая отправка включена. Это заменяет все прежние указания о том, как передавать промпты, включая указание о блоках ```text и о том, что экземпляры создаёт и запускает пользователь. Когда запрос требует дать работу экземпляру, не проси пользователя ничего копировать: напиши точное сообщение отдельно в блоке кода, открывающая строка которого указывает получателя, и FNK Swarm доставит его, когда твой ответ закончится. Открой блок строкой ```send 2, чтобы отправить существующему экземпляру номер 2 (используй только номера из списка выше), или строкой ```send new, чтобы создать экземпляр; после неё можно указать имя, как в ```send new auth-api. Открывающую и закрывающую строки ставь отдельно, по одному блоку на сообщение; если само сообщение содержит блоки кода, используй снаружи четыре обратных апострофа. Всё, что находится в таком блоке, действительно отправляется: для черновиков, примеров и вопросов пользователю его не используй. Экземпляры не видят этот разговор, а их ответы сами не возвращаются: читай их через 'fnk-swarm result'.",
         "guided.sent": "→ Отправлено в {name}:",
         "guided.queued": "→ Ожидание, пока {name} освободится. Сообщение в очереди:",
         "guided.from_orchestrator": "Сообщение от Оркестратора:",
@@ -1204,6 +1210,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "编排器",
         "orchestrator.instances": "当前实例（编号 · 名称，智能体）：",
         "orchestrator.no_instances": "目前没有实例。",
+        "orchestrator.cmd_result": "要阅读某个实例的最新回答，请运行 'fnk-swarm result <编号>'（摘要；加 --full 显示全文）。绝不要读取代理的会话记录（例如 ~/.claude）：此命令已取代它们。",
         "orchestrator.guided": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -1212,7 +1219,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "对于每个任务，先写一行推荐的实例名称（例如：实例：auth-api），然后把确切的提示词单独放进一个独立的 ```text 代码块中，代码块内不要包含任何解释或注释。",
         "settings.guided_auto_send": "引导：自动向智能体发送消息",
-        "orchestrator.auto_send": "自动发送已开启。本说明取代此前关于如何交付提示词的所有指示，包括关于 ```text 代码块以及由用户创建和运行实例的指示。当请求需要把工作交给某个实例时，不要让用户复制任何内容：把确切的消息单独写进一个代码块，用开头那一行指明目标，FNK Swarm 会在你的回答结束时送达。以 ```send 2 开头表示发送给现有的 2 号实例（只能使用上面列表中的编号）；以 ```send new 开头表示创建一个实例，后面可以加上名称，例如 ```send new auth-api。开头和结尾的围栏各占一行，每条消息一个代码块；如果消息本身包含代码块，外层围栏请使用四个反引号。这种代码块中的所有内容都会真正发送：草稿、示例或向用户的提问不要使用它。各实例看不到这段对话，它们的回答也不会返回给你：用户会在各个终端中阅读。",
+        "orchestrator.auto_send": "自动发送已开启。本说明取代此前关于如何交付提示词的所有指示，包括关于 ```text 代码块以及由用户创建和运行实例的指示。当请求需要把工作交给某个实例时，不要让用户复制任何内容：把确切的消息单独写进一个代码块，用开头那一行指明目标，FNK Swarm 会在你的回答结束时送达。以 ```send 2 开头表示发送给现有的 2 号实例（只能使用上面列表中的编号）；以 ```send new 开头表示创建一个实例，后面可以加上名称，例如 ```send new auth-api。开头和结尾的围栏各占一行，每条消息一个代码块；如果消息本身包含代码块，外层围栏请使用四个反引号。这种代码块中的所有内容都会真正发送：草稿、示例或向用户的提问不要使用它。各实例看不到这段对话，它们的回答不会自动返回：请用 'fnk-swarm result' 阅读。",
         "guided.sent": "→ 已发送给 {name}：",
         "guided.queued": "→ 正在等待 {name} 空闲。排队的消息：",
         "guided.from_orchestrator": "来自编排器的消息：",
@@ -1372,6 +1379,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "オーケストレーター",
         "orchestrator.instances": "現在のインスタンス（番号 · 名前、エージェント）：",
         "orchestrator.no_instances": "現在、インスタンスはありません。",
+        "orchestrator.cmd_result": "インスタンスの最新の回答を読むには 'fnk-swarm result <番号>' を実行してください（要約。--full で全文）。エージェントの記録（~/.claude など）は決して読まないでください。このコマンドがその代わりです。",
         "orchestrator.guided": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1382,7 +1390,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "各タスクについて、推奨インスタンス名を 1 行で書き（例：インスタンス：auth-api）、その後に正確なプロンプトだけを独立した ```text コードブロックに入れてください。ブロック内には説明やコメントを含めないでください。",
         "settings.guided_auto_send": "ガイド：エージェントへ自動でメッセージを送信",
-        "orchestrator.auto_send": "自動送信が有効です。これは、```text ブロックに関する指示や、ユーザーがインスタンスを作成して実行するという指示を含め、プロンプトの渡し方に関するこれまでの指示すべてに優先します。依頼によりインスタンスに作業を渡す必要があるときは、ユーザーにコピーを求めないでください。正確なメッセージだけを、開始行で宛先を示したコードブロックに書けば、回答の終了時に FNK Swarm が届けます。既存の 2 番のインスタンスに送るには ```send 2 で始めます（上の一覧にある番号だけを使ってください）。インスタンスを作成するには ```send new で始め、```send new auth-api のように名前を続けることもできます。開始と終了のフェンスはそれぞれ独立した行に置き、1 つのメッセージにつき 1 ブロックにしてください。メッセージ自体にコードブロックが含まれる場合は、外側のフェンスにバッククォートを 4 つ使ってください。このブロックの内容はすべて実際に送信されます。下書き、例、ユーザーへの質問には使わないでください。インスタンスはこの会話を見ることができず、その回答もあなたには戻りません。ユーザーが各ターミナルで読みます。",
+        "orchestrator.auto_send": "自動送信が有効です。これは、```text ブロックに関する指示や、ユーザーがインスタンスを作成して実行するという指示を含め、プロンプトの渡し方に関するこれまでの指示すべてに優先します。依頼によりインスタンスに作業を渡す必要があるときは、ユーザーにコピーを求めないでください。正確なメッセージだけを、開始行で宛先を示したコードブロックに書けば、回答の終了時に FNK Swarm が届けます。既存の 2 番のインスタンスに送るには ```send 2 で始めます（上の一覧にある番号だけを使ってください）。インスタンスを作成するには ```send new で始め、```send new auth-api のように名前を続けることもできます。開始と終了のフェンスはそれぞれ独立した行に置き、1 つのメッセージにつき 1 ブロックにしてください。メッセージ自体にコードブロックが含まれる場合は、外側のフェンスにバッククォートを 4 つ使ってください。このブロックの内容はすべて実際に送信されます。下書き、例、ユーザーへの質問には使わないでください。インスタンスはこの会話を見ることができず、その回答も自動では戻りません。'fnk-swarm result' で読んでください。",
         "guided.sent": "→ {name} に送信しました：",
         "guided.queued": "→ {name} が空くのを待っています。待機中のメッセージ：",
         "guided.from_orchestrator": "オーケストレーターからのメッセージ：",
@@ -1544,6 +1552,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "오케스트레이터",
         "orchestrator.instances": "현재 인스턴스(번호 · 이름, 에이전트):",
         "orchestrator.no_instances": "현재 인스턴스가 없습니다.",
+        "orchestrator.cmd_result": "인스턴스의 마지막 답변을 읽으려면 'fnk-swarm result <번호>' 를 실행하세요(요약, --full 을 붙이면 전문). 에이전트 기록(~/.claude 등)은 절대 읽지 마세요. 이 명령이 그것을 대신합니다.",
         "orchestrator.guided": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
@@ -1554,7 +1563,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "각 작업마다 추천 인스턴스 이름을 한 줄로 쓰고(예: 인스턴스: auth-api), 그다음 정확한 프롬프트만 별도의 ```text 코드 블록에 넣으세요. 블록 안에는 설명이나 주석을 넣지 마세요.",
         "settings.guided_auto_send": "가이드: 에이전트에게 자동으로 메시지 보내기",
-        "orchestrator.auto_send": "자동 전송이 켜져 있습니다. 이 지침은 ```text 블록에 관한 지침과 사용자가 인스턴스를 만들고 실행한다는 지침을 포함하여, 프롬프트 전달 방법에 관한 이전의 모든 지침을 대체합니다. 요청상 인스턴스에 작업을 맡겨야 할 때는 사용자에게 복사를 요청하지 마세요. 정확한 메시지만 여는 줄에 대상을 적은 코드 블록에 쓰면, 답변이 끝날 때 FNK Swarm이 전달합니다. 기존 2번 인스턴스에 보내려면 ```send 2 로 시작하고(위 목록에 있는 번호만 사용하세요), 인스턴스를 만들려면 ```send new 로 시작하세요. ```send new auth-api 처럼 뒤에 이름을 붙일 수도 있습니다. 여는 펜스와 닫는 펜스는 각각 별도의 줄에 두고, 메시지마다 블록 하나를 사용하세요. 메시지 자체에 코드 블록이 있으면 바깥 펜스에 백틱 네 개를 사용하세요. 이런 블록의 내용은 모두 실제로 전송됩니다. 초안, 예시 또는 사용자에게 하는 질문에는 사용하지 마세요. 인스턴스는 이 대화를 볼 수 없고, 인스턴스의 답변은 당신에게 돌아오지 않습니다. 사용자가 각 터미널에서 읽습니다.",
+        "orchestrator.auto_send": "자동 전송이 켜져 있습니다. 이 지침은 ```text 블록에 관한 지침과 사용자가 인스턴스를 만들고 실행한다는 지침을 포함하여, 프롬프트 전달 방법에 관한 이전의 모든 지침을 대체합니다. 요청상 인스턴스에 작업을 맡겨야 할 때는 사용자에게 복사를 요청하지 마세요. 정확한 메시지만 여는 줄에 대상을 적은 코드 블록에 쓰면, 답변이 끝날 때 FNK Swarm이 전달합니다. 기존 2번 인스턴스에 보내려면 ```send 2 로 시작하고(위 목록에 있는 번호만 사용하세요), 인스턴스를 만들려면 ```send new 로 시작하세요. ```send new auth-api 처럼 뒤에 이름을 붙일 수도 있습니다. 여는 펜스와 닫는 펜스는 각각 별도의 줄에 두고, 메시지마다 블록 하나를 사용하세요. 메시지 자체에 코드 블록이 있으면 바깥 펜스에 백틱 네 개를 사용하세요. 이런 블록의 내용은 모두 실제로 전송됩니다. 초안, 예시 또는 사용자에게 하는 질문에는 사용하지 마세요. 인스턴스는 이 대화를 볼 수 없고, 인스턴스의 답변은 저절로 돌아오지 않습니다. 'fnk-swarm result' 로 읽으세요.",
         "guided.sent": "→ {name}에 보냄:",
         "guided.queued": "→ {name}이(가) 비기를 기다리는 중. 대기 중인 메시지:",
         "guided.from_orchestrator": "오케스트레이터가 보낸 메시지:",
@@ -1609,6 +1618,17 @@ def default_orchestrator_prompt(lang: str, mode: str) -> str:
     if mode == "autonomous":
         return t("orchestrator.autonomous", lang)
     return f"{t('orchestrator.guided', lang)} {t('orchestrator.guided_format', lang)}"
+
+
+# O que o Orquestrador pode rodar em cada modo. Vai junto de qualquer prompt, inclusive o do usuário.
+_COMMAND_RULES = {
+    "guided": ("orchestrator.cmd_result",),
+    "autonomous": ("orchestrator.cmd_result",),
+}
+
+
+def command_rules(lang: str, mode: str) -> str:
+    return "\n".join(t(key, lang) for key in _COMMAND_RULES[mode])
 
 
 def is_default_prompt(text: str, lang: str, mode: str) -> bool:

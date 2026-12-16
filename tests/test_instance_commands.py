@@ -11,7 +11,7 @@ from textual.widgets import Input
 from fnk_swarm.app import FnkSwarmApp, main
 from fnk_swarm.core import spawn
 from fnk_swarm.core.config import AppConfig, Settings, load_config
-from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt, t
+from fnk_swarm.core.i18n import command_rules, LANGUAGES, default_orchestrator_prompt, t
 from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
 from fnk_swarm.core.models import Session, SessionKind, SessionStatus
 from fnk_swarm.core.paths import spawn_queue_dir
@@ -308,7 +308,7 @@ async def test_rule_lists_instances_and_is_resent_only_when_list_changes(recorde
     header = t("orchestrator.instances", "en")
 
     def rule(*rows: str) -> str:
-        return "RULE\n\n" + ("\n".join([header, *rows]) if rows else t("orchestrator.no_instances", "en"))
+        return f"RULE\n\n{command_rules('en', 'guided')}\n\n" + ("\n".join([header, *rows]) if rows else t("orchestrator.no_instances", "en"))
 
     async with app.run_test(size=WIDE) as pilot:
         orch = app.panel_for(app.orchestrator)

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from uuid import uuid4
 
+from fnk_swarm.core.results import TurnResult
 from fnk_swarm.core.worktree import Worktree
 
 
@@ -54,6 +55,7 @@ class Session:
     runs: int = 0  # quantas tarefas já foram enviadas ao agente
     # Pasta e branch próprias da instância; None = trabalha na pasta atual do app.
     worktree: Worktree | None = None
+    result: TurnResult | None = None  # fim da última vez; None durante a primeira
     # Só instâncias: fixo enquanto a instância existir (`fnk-swarm delete <número>`).
     number: int | None = None
 

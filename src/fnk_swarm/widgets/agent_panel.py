@@ -34,6 +34,7 @@ from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, Agent
 from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
+from fnk_swarm.core.results import TurnResult, read_usage
 from fnk_swarm.core.slash import parse_local
 from fnk_swarm.core.stream import (
     Step,
@@ -549,6 +550,7 @@ class AgentPanel(Vertical):
         session.messages.append(message)
         reply = Reply(self, message)
         final = SessionStatus.ERROR
+        previous, stopped = session.result, False
         try:
             run = self._run_live if self.spec.live_args else self._run_once
             if await run(prompt, reply, first_run):
@@ -564,13 +566,18 @@ class AgentPanel(Vertical):
                 if not field.text:
                     field.set_text(prompt)
         except asyncio.CancelledError:
-            final = SessionStatus.READY
+            final, stopped = SessionStatus.READY, True
             self._error(tr(self, "terminal.stopped"))
             self._retire_live()
             raise
         finally:
             self._live_reply = None
             reply.close()
+            ok = final is SessionStatus.READY
+            if stopped or session.result is previous or ok != (session.result.status == "ok"):
+                # CLI sem stream-json, vez interrompida ou processo que morreu sem `result`.
+                text = message.content.strip() or ("" if ok else self.transcript[-1])
+                session.result = TurnResult("stopped" if stopped else "ok" if ok else "error", text)
             self._set_status(final)
             self._stop_activity()
             if self._next_agent is not None and self.session.id in self.app.sessions:
@@ -588,7 +595,8 @@ class AgentPanel(Vertical):
         """Um processo por tarefa: o fim da vez é o fim do processo."""
         session = self.session
         message, rules = self._compose_message(prompt)
-        run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous}
+        run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous,
+               "guided": self.rule is not None}
         argv = self.spec.argv(message, **run)
         self._note(tr(self, "terminal.starting", agent=session.agent))
         # Com `prompt_via == "arg"` a linha de comando leva a mensagem: a tela mostra só o pedido.
@@ -663,7 +671,7 @@ class AgentPanel(Vertical):
         """Envia a mensagem e espera o fim da vez, reaproveitando o processo quando dá."""
         session = self.session
         self._live_reply = reply
-        run = {"session": session.agent_session, "autonomous": self.autonomous}
+        run = {"session": session.agent_session, "autonomous": self.autonomous, "guided": self.rule is not None}
         key = self.spec.argv("", first_run=False, **run)
         if self._live is not None and (not self._live.running or self._live_key != key):
             await self._stop_live()
@@ -726,8 +734,11 @@ class AgentPanel(Vertical):
                 self._settle_steps(agent)
         elif kind == "result":
             self._settle_steps(turn_end=True)
+            failed = bool(event.get("is_error"))
+            self.session.result = TurnResult("error" if failed else "ok", result_text(event), read_usage(event))
             if turn is None:
                 self._close_extra()
+                self.post_message(self.StatusChanged(self.session))  # há resultado novo fora de uma vez
             else:
                 self._live_reply = None  # o que vier agora já é de outra vez
 

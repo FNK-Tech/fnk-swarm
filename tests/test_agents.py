@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from fnk_swarm.core import agents
-from fnk_swarm.core.agents import AgentError, AgentProcess, detect_agents, resolve_argv, run_agent
+from fnk_swarm.core.agents import (
+    READ_COMMANDS,
+    AgentError,
+    AgentProcess,
+    detect_agents,
+    resolve_argv,
+    run_agent,
+)
 
 
 def test_resolve_argv_uses_absolute_path_of_python():
@@ -84,7 +91,10 @@ def test_claude_spec_continues_session_and_unlocks_spawn(monkeypatch):
     assert first[1:] == ["-p", "--session-id", "abc-123", *live]  # prompt vai pelo stdin
     nxt = claude.argv("ignored", session="abc-123", first_run=False, autonomous=True)
     assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools",
-                       "Bash(fnk-swarm new:*)", "Bash(fnk-swarm delete:*)", "Bash(fnk-swarm spawn:*)"]
+                       "Bash(fnk-swarm new:*)", "Bash(fnk-swarm delete:*)", "Bash(fnk-swarm spawn:*)",
+                       *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]
+    guided = claude.argv("", session="abc-123", first_run=False, guided=True)
+    assert guided[-len(READ_COMMANDS) - 1:] == ["--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]
 
 
 def test_arg_mode_and_unknown_agents(monkeypatch):

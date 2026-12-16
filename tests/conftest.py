@@ -134,7 +134,10 @@ for line in sys.stdin:
         continue
     emit(type="command_lifecycle", state="completed", command_uuid=uid)
     origin = {"origin": {"kind": "task-notification"}}
-    emit(type="result", is_error=False, subtype="success", result="ok", **ids, **(origin if folding else {}))
+    count = len(store.read_text(encoding="utf-8").splitlines())
+    spent = {"total_cost_usd": count / 4, "usage": {"input_tokens": 2, "output_tokens": 5,
+             "cache_creation_input_tokens": 10, "cache_read_input_tokens": 100}}
+    emit(type="result", is_error=False, subtype="success", result="ok", **spent, **ids, **(origin if folding else {}))
     folding = "fold" in prompt
     if "bg" in prompt or folding:
         emit(type="system", subtype="init")

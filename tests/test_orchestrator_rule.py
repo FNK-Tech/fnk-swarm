@@ -10,7 +10,7 @@ import pytest
 
 from fnk_swarm.app import FnkSwarmApp
 from fnk_swarm.core.agents import AgentSpec
-from fnk_swarm.core.i18n import default_orchestrator_prompt, t
+from fnk_swarm.core.i18n import command_rules, default_orchestrator_prompt, t
 from fnk_swarm.core.models import SessionStatus
 from fnk_swarm.core.prompts import with_rule
 
@@ -55,9 +55,9 @@ def recorder(tmp_path) -> Recorder:
     return Recorder(tmp_path / "calls.jsonl")
 
 
-def ruled(rule: str, request: str, saver: str = "", lang: str = "en") -> str:
+def ruled(rule: str, request: str, saver: str = "", lang: str = "en", mode: str = "guided") -> str:
     """Mensagem esperada do Orquestrador sem nenhuma instância aberta."""
-    return with_rule(f"{rule}\n\n{t('orchestrator.no_instances', lang)}", request, saver)
+    return with_rule(f"{rule}\n\n{command_rules(lang, mode)}\n\n{t('orchestrator.no_instances', lang)}", request, saver)
 
 
 async def send(app, pilot, text: str, panel=None) -> None:

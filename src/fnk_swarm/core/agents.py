@@ -54,29 +54,41 @@ class AgentSpec:
     # Continuação da conversa por sessão ("{session}" vira o UUID da sessão).
     first_run_args: tuple[str, ...] = ()
     next_run_args: tuple[str, ...] = ()
-    # Extras só para o Orquestrador no modo autônomo (liberar `fnk-swarm spawn`).
+    # Extras só para o Orquestrador: no modo autônomo (criar, apagar e ler instâncias)...
     autonomous_args: tuple[str, ...] = ()
+    # ...e no guiado (só ler).
+    guided_args: tuple[str, ...] = ()
     # Um processo por sessão, vivo entre mensagens: argumentos que ligam o stream-json nos dois
     # sentidos. Vazio = um processo por tarefa.
     live_args: tuple[str, ...] = ()
 
     def argv(self, prompt: str, *, session: str = "", first_run: bool = True,
-             autonomous: bool = False) -> list[str]:
+             autonomous: bool = False, guided: bool = False) -> list[str]:
         """Linha de comando de uma tarefa (o prompt entra aqui só se `prompt_via == "arg"`)."""
         session_args = self.first_run_args if first_run else self.next_run_args
         args = [*self.args, *(a.replace("{session}", session) for a in session_args), *self.live_args]
         if autonomous:
             args.extend(self.autonomous_args)
+        elif guided:
+            args.extend(self.guided_args)
         if self.prompt_via == "arg":
             args.append(prompt)
         return resolve_argv(self.command, args)
+
+
+# Subcomandos que só leem o estado das instâncias.
+READ_COMMANDS = ("result",)
+
+
+def _allow(*commands: str) -> tuple[str, ...]:
+    return ("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in commands))
 
 
 KNOWN_AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
-        autonomous_args=("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in ("new", "delete", "spawn"))),
+        autonomous_args=_allow("new", "delete", "spawn", *READ_COMMANDS), guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
     ),
     AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),

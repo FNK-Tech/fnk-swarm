@@ -10,6 +10,7 @@ import subprocess
 import sys
 from collections import deque
 from collections.abc import Sequence
+from contextlib import suppress
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,7 +24,7 @@ from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher, Input, Label, TextArea
 from textual.worker import Worker, WorkerState
 
-from fnk_swarm.core import background, spawn, update, worktree as git_worktree
+from fnk_swarm.core import background, results, spawn, update, worktree as git_worktree
 from fnk_swarm import __version__
 from fnk_swarm.core.agents import (
     KNOWN_AGENTS,
@@ -34,7 +35,7 @@ from fnk_swarm.core.agents import (
     spec_for,
 )
 from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
-from fnk_swarm.core.i18n import t
+from fnk_swarm.core.i18n import command_rules, t
 from fnk_swarm.core.models import Message, Role, Session, SessionKind, SessionStatus, instance_name
 from fnk_swarm.core.prompts import SendBlock, extract_sends
 from fnk_swarm.styles import MAIN_CSS
@@ -279,9 +280,15 @@ class FnkSwarmApp(App[None]):
         self.sidebar.focus_session(None)
         if self.config.auto_start_orchestrator and not self.agents_missing:
             await self.start_orchestrator()
-        if self.poll_spawn:
+        if self.poll_spawn and self.settings.data_dir is not None:
+            with suppress(OSError):  # sem a pasta, só o `fnk-swarm result` deixa de funcionar
+                results.open_board(self.settings.data_dir, self.app_id)
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
         self._start_update_check()
+
+    def on_unmount(self) -> None:
+        if self.poll_spawn and self.settings.data_dir is not None:
+            results.close_board(self.settings.data_dir, self.app_id)
 
     def _start_update_check(self) -> None:
         if self.check_updates and self.config.check_updates and not self.update_ready:
@@ -408,7 +415,8 @@ class FnkSwarmApp(App[None]):
         rows = [f"- {s.number} · {s.title} ({s.agent})" for s in self.instances]
         listing = ("\n".join([t("orchestrator.instances", self.language), *rows]) if rows
                    else t("orchestrator.no_instances", self.language))
-        parts = [self.config.orchestrator_prompt, listing]
+        parts = [self.config.orchestrator_prompt, command_rules(self.language, self.config.orchestrator_mode),
+                 listing]
         if self.config.sends_automatically:  # por último: prevalece sobre a instrução dos blocos ```text
             parts.append(t("orchestrator.auto_send", self.language))
         return "\n\n".join(parts)
@@ -455,6 +463,7 @@ class FnkSwarmApp(App[None]):
             self.run_worker(self._prepare_workspace(session, panel, worktree, prompt), group="worktree")
         elif prompt:
             await panel.send(prompt)
+        self._publish(session)
         return session
 
     def _show_number(self, session: Session) -> None:
@@ -498,6 +507,7 @@ class FnkSwarmApp(App[None]):
             await panel.send(prompt)
         else:
             await self._pump_outbox(session)
+        self._publish(session)
 
     async def _discard_worktree(self, session: Session, runs: Sequence[Worker],
                                 by_command: bool = False) -> None:
@@ -522,6 +532,21 @@ class FnkSwarmApp(App[None]):
     def _note_orchestrator(self, text: str) -> None:
         if self.orchestrator is not None:
             self.panel_for(self.orchestrator)._note(text)
+
+    # ---------- resultados (`fnk-swarm result`) ----------
+
+    def _publish(self, session: Session) -> None:
+        """Grava o estado da instância para os comandos que o Orquestrador roda."""
+        data_dir = self.settings.data_dir
+        if session.number is None or data_dir is None or not self.poll_spawn or session.id not in self.sessions:
+            return
+        waiting = not self._is_free(session) or bool(self._outbox.get(session.id))
+        result = session.result
+        with suppress(OSError):  # disco cheio ou arquivo preso: o agente segue
+            results.publish(data_dir, self.app_id, results.Record(
+                session.number, session.title, session.agent,
+                "running" if waiting else result.status if result else "idle",
+                session.runs, result.text if result else "", dict(result.usage) if result else {}))
 
     # ---------- envio automático (modo guiado) ----------
 
@@ -720,6 +745,7 @@ class FnkSwarmApp(App[None]):
         if event.session.id == self.active_id and self.view == "diff":
             self._sync_workspace()
         await self._on_turn_end(event.session)
+        self._publish(event.session)
 
     @on(AgentPanel.LocalCommand)
     async def _on_local_command(self, event: AgentPanel.LocalCommand) -> None:
@@ -803,6 +829,7 @@ class FnkSwarmApp(App[None]):
         self.sidebar.update_session(session)
         self.panel_for(session).relabel()
         self._show_number(session)
+        self._publish(session)
         self.notify(t("notify.renamed", self.language, name=name))
 
     def action_copy_reply(self) -> None:
@@ -869,6 +896,8 @@ class FnkSwarmApp(App[None]):
         self._discard_outbox(session, "guided.reason_deleted")
         self._ended.pop(session_id, None)
         self._stopped.pop(session_id, None)
+        if session.number is not None and self.settings.data_dir is not None:
+            results.withdraw(self.settings.data_dir, self.app_id, session.number)
         panel = self.panel_for(session)
         runs = [w for w in self.workers if w.node is panel and w.group == "run"]
         panel.cancel_run()
@@ -969,6 +998,10 @@ def build_parser() -> argparse.ArgumentParser:
     delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
     delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
                         help="instance number shown in the sidebar")
+    result = sub.add_parser("result", help="print the last answer of an instance")
+    result.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
+                        help="instance number shown in the sidebar")
+    result.add_argument("--full", action="store_true", help="the whole text instead of a summary")
     sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
@@ -1058,6 +1091,30 @@ def run_delete(numbers: Sequence[int]) -> int:
     return 0
 
 
+def open_app() -> tuple[Path, str]:
+    """(pasta de dados, id do app) de quem responde aos comandos que leem as instâncias."""
+    data_dir = load_settings().data_dir
+    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
+        raise ConfigError("diretório de dados indefinido")
+    owner = queue_owner(data_dir)
+    if not owner or not results.is_open(data_dir, owner):
+        raise ValueError("no FNK Swarm is running in this folder.")
+    return data_dir, owner
+
+
+def run_result(numbers: Sequence[int], full: bool) -> int:
+    data_dir, owner = open_app()
+    code = 0
+    for number in dict.fromkeys(numbers):
+        record = results.read(data_dir, owner, number)
+        if record is None:
+            print(f"fnk-swarm: there is no instance {number}.", file=sys.stderr)
+            code = 2
+        else:
+            print(results.render(record, full=full))
+    return code
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
     args = build_parser().parse_args(argv)
@@ -1066,12 +1123,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "delete"):
+        if args.command in ("spawn", "new", "delete", "result"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main)
                 elif args.command == "delete":
                     code = run_delete(args.numbers)
+                elif args.command == "result":
+                    code = run_result(args.numbers, args.full)
                 else:
                     code = run_spawn(args.name, args.prompt, args.agent)
                 raise SystemExit(code)

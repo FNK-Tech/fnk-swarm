@@ -25,7 +25,7 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
   chrome-devtools (97 chamadas). `--disable-slash-commands` desliga todas; `skillOverrides` em `--settings`, uma a uma.
 
 ## Fase 2: implementação
-- [ ] 1. Retorno das instâncias (`fnk-swarm result`)
+- [x] 1. Retorno das instâncias (`fnk-swarm result`)
 - [ ] 2. `fnk-swarm wait`
 - [ ] 3. Não dividir tarefa pequena; `fnk-swarm send`
 - [ ] 4. Pausa e retomada no limite de uso
