@@ -40,3 +40,15 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 
 ## Entrega
 - [ ] Benchmark final 3x por cenário, limpeza e relatório
+
+## Retomada (parado em 16/12/2026 pelo limite de uso)
+- Itens 1, 2, 3, 4, 5 e 8 commitados, suíte verde (908). **O item 5 só rodou com o agente falso**: validar primeiro
+  com o Claude real (`bench.py run --label depois --repeat 1 --task small`).
+- `scripts/bench.py` ainda não conta a semente: somar o custo dela como sessão própria e descontá-lo da 1ª vez
+  de quem bifurca (o `total_cost_usd` do fork inclui o da semente). Sem isso, o "depois" sai errado.
+- Faltam: itens 6, 7 e 9; Fase 3 (proposta do CLAUDE.md); CLAUDE.md e os 9 READMEs com os comandos novos
+  (CLAUDE.md só com aprovação do dono); linha de base 2x a mais e o benchmark final 3x por cenário.
+- Itens 6 e 7: com a semente, desligar skills obriga a começar fora do cache comum (~$0,16 contra ~$0,02). Medir antes.
+- Linha de base parcial em `~/.cache/fnk-swarm-bench/runs/antes` (1x): small $0,445 sozinho e $1,099 swarm;
+  medium $0,595 sozinho e $1,852 swarm.
+- No fim, remover o worktree `~/.cache/fnk-swarm-bench/code-base`.
