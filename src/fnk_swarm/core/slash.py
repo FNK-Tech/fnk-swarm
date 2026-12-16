@@ -50,14 +50,25 @@ class SlashEntry:
         return self.origin is SlashOrigin.LOCAL
 
 
+# Só entra aqui o que `FnkSwarmApp` sabe executar (`_on_local_command`).
 LOCAL_COMMANDS = tuple(
-    SlashEntry(name, origin=SlashOrigin.LOCAL, accepts_args=False, description_key=f"slash.{name}")
-    for name in ("clear", "diff", "skills", "reload", "help")
+    SlashEntry(name, origin=SlashOrigin.LOCAL, accepts_args=args, description_key=f"slash.{name}")
+    for name, args in (("new", True), ("delete", True), ("diff", False), ("help", False))
 )
 CLAUDE_NATIVE = tuple(
     SlashEntry(name, origin=SlashOrigin.NATIVE, description_key=f"slash.{name}")
     for name in ("compact", "model")
 )
+
+
+def parse_local(text: str) -> tuple[str, str] | None:
+    """(nome, argumentos) se `text` é, inteiro, um comando da TUI; None = vai para o agente."""
+    match = re.fullmatch(r"/([a-z]+)(?:[ \t]+([^\n]*))?", text.strip())
+    entry = next((e for e in LOCAL_COMMANDS if match and e.name == match[1]), None)
+    if match is None or entry is None:
+        return None
+    args = (match[2] or "").strip()
+    return None if args and not entry.accepts_args else (entry.name, args)
 
 
 # --- Frontmatter -------------------------------------------------------------------------

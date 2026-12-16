@@ -37,7 +37,7 @@ def test_cli_outside_an_agent(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
     monkeypatch.delenv(spawn.OWNER_ENV, raising=False)
     assert run_cli("delete", "3") == 2
-    assert "only works inside an agent" in capsys.readouterr().err
+    assert "no FNK Swarm is running in this folder" in capsys.readouterr().err
     assert not spawn_queue_dir(tmp_path).exists()
     assert run_cli("new", "--name", "solto") == 0  # qualquer app pode pegar
     assert spawn.drain(tmp_path, owner="app-9") == [spawn.SpawnRequest("solto")]

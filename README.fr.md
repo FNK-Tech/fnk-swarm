@@ -105,7 +105,7 @@ fnk-swarm --version
 > Si la commande est introuvable, ouvrez un nouveau terminal : l'installation de uv vient
 > peut-être de mettre à jour votre `PATH`. Vous pouvez aussi lancer `uv tool update-shell`.
 
-**Mises à jour :** installé par le script ou depuis `git+https`, FNK Swarm vérifie une fois par jour si le dépôt a un nouveau commit et affiche `↑ mise à jour` dans le pied de page. Quittez l'app et lancez `fnk-swarm update`. Désactivable dans les Paramètres.
+**Mises à jour :** installé par le script ou depuis `git+https`, FNK Swarm vérifie une fois par jour si le dépôt a un nouveau commit et affiche `↑ mise à jour` dans le pied de page. Lancez `fnk-swarm update`, puis `fnk-swarm stop` dans les dossiers ouverts pour changer de version (cela arrête leurs agents). Désactivable dans les Paramètres.
 
 ## Utilisation et raccourcis clavier
 
@@ -129,13 +129,22 @@ Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestr
 ```bash
 fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
 Les instances sont numérotées dans la barre latérale, et vous pouvez citer ce numéro dans vos demandes.
-`delete` ne fonctionne que s'il est appelé par un agent ouvert par FNK Swarm, et il conserve tout worktree
+`delete` agit sur l'app du dossier où il est lancé, et il conserve tout worktree
 contenant du travail en attente. En mode Guidé, l'option d'envoi automatique des Paramètres permet à
 l'Orchestrateur d'envoyer lui-même les messages aux instances, avec le texte complet à l'écran. Les étapes
 de Claude Code (outils et fichiers) s'affichent en direct.
+
+**Arrière-plan (Linux, WSL et macOS).** `q`, `Ctrl+C` ou fermer la fenêtre ne fait que déconnecter le
+terminal : l'Orchestrateur et les instances continuent de travailler. Lancez `fnk-swarm` dans le même
+dossier pour revenir, avec l'historique et tout ce qui a été fait entre-temps. Une instance ne s'arrête
+qu'avec `d` ou `delete` ; `fnk-swarm stop` arrête tout dans le dossier. Redémarrer l'ordinateur arrête tout
+aussi. Sous Windows natif, fermer l'app arrête encore les agents. WSL éteint une distro inactive peu après
+la fermeture de la dernière fenêtre : pour l'éviter, mettez `instanceIdleTimeout=-1` sous `[general]` et
+`vmIdleTimeout=-1` sous `[wsl2]` dans `%UserProfile%\.wslconfig`, puis lancez `wsl --shutdown` une fois.
 
 Le badge de l'en-tête indique le mode du clavier :
 
@@ -147,7 +156,7 @@ Le badge de l'en-tête indique le mode du clavier :
 | `n` | Nouvelle instance : demande le nom, prérempli avec le prochain `instance N`, et l'agent (`Tab` pour changer de CLI) |
 | `Ctrl+N` | Nouvelle instance depuis n'importe où, même pendant la saisie |
 | `N` | Nouvelle instance avec nom (facultatif), prompt et agent |
-| `i` / `Enter` | Commencer à saisir une tâche (INSERT) ; `Enter` envoie et `Ctrl+J` ajoute un saut de ligne |
+| `i` / `Enter` | Commencer à saisir une tâche (INSERT) ; `Enter` envoie et `Ctrl+J` ajoute un saut de ligne ; `/` suggère des commandes et `@` des fichiers (flèches, `Tab` ou `Enter`) |
 | `r` | Renommer l'instance active (l'agent garde son contexte) |
 | `d` | Supprimer l'agent sélectionné (avec confirmation ; l'Orchestrateur reste) |
 | `y` | Copier la dernière réponse complète |
@@ -156,10 +165,10 @@ Le badge de l'en-tête indique le mode du clavier :
 | `Esc` | Quitter le champ de texte → arrêter l'agent en cours → revenir à la barre latérale |
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Session suivante / précédente |
 | `Ctrl+B` | Afficher ou masquer la barre latérale |
-| `Ctrl+W` | Fermer la session |
-| `,` | Paramètres : langue, couleur d'accent, agent par défaut, économie de tokens par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
+| `Ctrl+W` | `d` sur la session active : supprimer l'instance, avec confirmation |
+| `,` | Paramètres : langue, couleur d'accent, couleur des réponses, agent par défaut, économie de tokens par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
 | `?` | Aide |
-| `q` / `Ctrl+Q` | Quitter |
+| `q` / `Ctrl+Q` | Fermer l'écran ; les agents continuent en arrière-plan |
 
 La copie utilise le protocole de presse-papiers du terminal (OSC 52). Windows Terminal, iTerm2,
 kitty, WezTerm et la plupart des terminaux modernes le prennent en charge. Dans tmux, activez

@@ -73,7 +73,7 @@ async def test_numbers_are_stable_and_gap_is_filled_in_place():
         assert app.active_session is new
         await pilot.press("ctrl+pageup", "ctrl+pageup")
         assert app.active_session is app.orchestrator
-        await pilot.press("ctrl+pagedown", "ctrl+pagedown", "ctrl+w")
+        await pilot.press("ctrl+pagedown", "ctrl+pagedown", "ctrl+w", "enter")
         await pilot.pause()
         assert new.id not in app.sessions and app.active_session is third
 

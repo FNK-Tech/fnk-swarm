@@ -117,8 +117,8 @@ def enqueue_new(data_dir: Path, *, name: str | None = None, prompt: str | None =
 
 def enqueue_delete(data_dir: Path, numbers: Sequence[int], *, owner: str | None) -> Path:
     if not owner:
-        raise ValueError("delete only works inside an agent started by FNK Swarm: instance numbers "
-                         "belong to one open app. Use the 'd' key in the app instead.")
+        raise ValueError("no FNK Swarm is running in this folder: instance numbers belong to one app. "
+                         "Run delete in the folder where you opened it, or use the 'd' key in the app.")
     return _write(data_dir, {"type": "delete", "numbers": list(numbers)}, owner)
 
 
@@ -129,8 +129,11 @@ def _is_stale(path: Path) -> bool:
         return False
 
 
-def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = None) -> list[Request]:
+def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = None,
+          unowned: bool = True) -> list[Request]:
     """Lê e remove até `limit` pedidos de `owner` ou sem dono, do mais antigo ao mais novo.
+
+    Com `unowned=False`, os sem dono ficam na fila (o app está em segundo plano, sem terminal).
 
     Inválidos e `delete` sem dono são descartados. Os de outro app não são tocados nem contam no
     limite; só saem quando velhos demais para o app ainda estar aberto (`STALE_SECONDS`).
@@ -156,6 +159,8 @@ def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = Non
             if _is_stale(path):
                 with suppress(OSError):
                     path.unlink()
+            continue
+        if isinstance(raw, dict) and sender is None and not unowned:
             continue
         try:
             request = parse(raw)

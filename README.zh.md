@@ -99,7 +99,7 @@ fnk-swarm --version
 > 如果找不到命令，请打开一个新终端：安装 uv 时可能刚刚更新了你的 `PATH`。也可以运行
 > `uv tool update-shell`。
 
-**更新：** 通过脚本或 `git+https` 安装时，FNK Swarm 每天检查一次仓库是否有新提交，并在底栏显示 `↑ 可更新`。退出应用后运行 `fnk-swarm update`。可在设置中关闭。
+**更新：** 通过脚本或 `git+https` 安装时，FNK Swarm 每天检查一次仓库是否有新提交，并在底栏显示 `↑ 可更新`。运行 `fnk-swarm update`，再在已打开的文件夹中运行 `fnk-swarm stop` 以切换版本（会结束其中的智能体）。可在设置中关闭。
 
 ## 使用方法与快捷键
 
@@ -121,11 +121,18 @@ fnk-swarm
 ```bash
 fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
-实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 只有由 FNK Swarm 打开的智能体调用时才有效，
+实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 作用于运行它的文件夹中的应用，
 并会保留仍有未完成工作的 worktree。在引导模式下，设置中的自动发送选项可让编排器自行向实例发送消息，
 并在屏幕上显示完整内容。Claude Code 的步骤（工具和文件）会实时显示。
+
+**后台运行（Linux、WSL 和 macOS）。** `q`、`Ctrl+C` 或关闭窗口只会断开终端：编排器和实例会继续工作。在同一文件夹
+运行 `fnk-swarm` 即可返回，历史记录和关闭期间完成的内容都在。只有 `d` 或 `delete` 会结束实例；`fnk-swarm stop`
+会结束该文件夹中的一切。重启电脑也会结束。在原生 Windows 上，关闭应用仍会结束智能体。WSL 会在最后一个窗口关闭后
+不久关闭空闲的发行版：如需避免，请在 `%UserProfile%\.wslconfig` 的 `[general]` 下设置 `instanceIdleTimeout=-1`，
+在 `[wsl2]` 下设置 `vmIdleTimeout=-1`，然后运行一次 `wsl --shutdown`。
 
 标题栏中的徽标显示键盘模式：
 
@@ -137,7 +144,7 @@ fnk-swarm delete 2
 | `n` | 新建实例：询问名称，并预填下一个 `instance N`，并可选择智能体（按 `Tab` 切换 CLI） |
 | `Ctrl+N` | 在任何地方新建实例，输入时也可以 |
 | `N` | 带名称（可选）、提示词和智能体新建实例 |
-| `i` / `Enter` | 开始输入任务（INSERT）；`Enter` 发送，`Ctrl+J` 换行 |
+| `i` / `Enter` | 开始输入任务（INSERT）；`Enter` 发送，`Ctrl+J` 换行；`/` 提示命令，`@` 提示文件（方向键、`Tab` 或 `Enter`） |
 | `r` | 重命名当前实例（智能体保留上下文） |
 | `d` | 删除所选智能体（需确认；编排器不可删除） |
 | `y` | 复制最后一条完整回复 |
@@ -146,10 +153,10 @@ fnk-swarm delete 2
 | `Esc` | 离开文本框 → 停止正在运行的智能体 → 返回侧边栏 |
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 下一个 / 上一个会话 |
 | `Ctrl+B` | 显示或隐藏侧边栏 |
-| `Ctrl+W` | 关闭会话 |
-| `,` | 设置：语言、强调色、默认智能体、按智能体节省 token、编排器模式和提示词（`Ctrl+S` 保存） |
+| `Ctrl+W` | 对当前会话执行 `d`：确认后删除实例 |
+| `,` | 设置：语言、强调色、回复颜色、默认智能体、按智能体节省 token、编排器模式和提示词（`Ctrl+S` 保存） |
 | `?` | 帮助 |
-| `q` / `Ctrl+Q` | 退出 |
+| `q` / `Ctrl+Q` | 关闭界面；智能体继续在后台运行 |
 
 复制功能使用终端剪贴板协议（OSC 52）。Windows Terminal、iTerm2、kitty、WezTerm 和大多数现代
 终端都支持。在 tmux 中请启用 `set -g set-clipboard on`。

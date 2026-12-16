@@ -103,7 +103,7 @@ fnk-swarm --version
 > Se o comando não for encontrado, abra um terminal novo: a instalação do uv pode ter acabado de
 > atualizar o seu `PATH`. Você também pode rodar `uv tool update-shell`.
 
-**Atualizações:** instalado pelo script ou por `git+https`, o FNK Swarm confere uma vez por dia se o repositório tem commit novo e mostra `↑ atualizar` no rodapé. Feche o app e rode `fnk-swarm update`. Desligue em Configurações.
+**Atualizações:** instalado pelo script ou por `git+https`, o FNK Swarm confere uma vez por dia se o repositório tem commit novo e mostra `↑ atualizar` no rodapé. Rode `fnk-swarm update` e depois `fnk-swarm stop` nas pastas abertas, para trocar de versão (isso encerra os agentes delas). Desligue em Configurações.
 
 ## Uso e atalhos de teclado
 
@@ -127,13 +127,22 @@ Para enfileirar uma instância a partir de um script ou do Orquestrador:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
-As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` só funciona
-quando chamado por um agente aberto pelo FNK Swarm, e mantém o worktree que tiver trabalho pendente.
+As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` vale
+para o app da pasta em que é rodado, e mantém o worktree que tiver trabalho pendente.
 No modo Guiado, a opção de envio automático em Configurações faz o Orquestrador mandar as mensagens
 às instâncias sozinho, com o texto completo na tela. Os passos do Claude Code (ferramentas e arquivos)
 aparecem ao vivo.
+
+**Segundo plano (Linux, WSL e macOS).** `q`, `Ctrl+C` ou fechar a janela só desconecta o terminal: o
+Orquestrador e as instâncias continuam trabalhando. Rode `fnk-swarm` na mesma pasta para voltar, com o
+histórico e o que foi feito enquanto estava fechado. Uma instância só termina com `d` ou `delete`;
+`fnk-swarm stop` encerra tudo na pasta. Reiniciar o computador também encerra. No Windows nativo, fechar
+o app ainda encerra os agentes. O WSL desliga a distro ociosa pouco depois de a última janela fechar: para
+evitar, ponha `instanceIdleTimeout=-1` em `[general]` e `vmIdleTimeout=-1` em `[wsl2]` no
+`%UserProfile%\.wslconfig` e rode `wsl --shutdown` uma vez.
 
 O badge no cabeçalho mostra o modo do teclado:
 
@@ -145,7 +154,7 @@ O badge no cabeçalho mostra o modo do teclado:
 | `n` | Nova instância: pede o nome, já preenchido com o próximo `instance N`, e o agente (`Tab` troca o CLI) |
 | `Ctrl+N` | Nova instância de qualquer lugar, até enquanto você digita |
 | `N` | Nova instância com nome (opcional), prompt e agente |
-| `i` / `Enter` | Começar a digitar uma tarefa (INSERT); `Enter` envia e `Ctrl+J` quebra a linha |
+| `i` / `Enter` | Começar a digitar uma tarefa (INSERT); `Enter` envia e `Ctrl+J` quebra a linha; `/` sugere comandos e `@` arquivos (setas, `Tab` ou `Enter`) |
 | `r` | Renomear a instância ativa (o agente mantém o contexto) |
 | `d` | Deletar o agente selecionado (pede confirmação; o Orquestrador fica) |
 | `y` | Copiar a última resposta inteira |
@@ -154,10 +163,10 @@ O badge no cabeçalho mostra o modo do teclado:
 | `Esc` | Sair do campo de texto → parar o agente em execução → voltar para a sidebar |
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Próxima / sessão anterior |
 | `Ctrl+B` | Mostrar ou esconder a sidebar |
-| `Ctrl+W` | Fechar a sessão |
-| `,` | Configurações: idioma, cor de acento, agente padrão, economia de tokens por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
+| `Ctrl+W` | `d` na sessão ativa: apagar a instância, com confirmação |
+| `,` | Configurações: idioma, cor de acento, cor das respostas, agente padrão, economia de tokens por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
 | `?` | Ajuda |
-| `q` / `Ctrl+Q` | Sair |
+| `q` / `Ctrl+Q` | Fechar a tela; os agentes continuam em segundo plano |
 
 A cópia usa o protocolo de área de transferência do terminal (OSC 52). Windows Terminal, iTerm2,
 kitty, WezTerm e a maioria dos terminais modernos têm suporte. No tmux, ative

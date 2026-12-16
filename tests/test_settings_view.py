@@ -97,6 +97,7 @@ async def test_restore_resets_every_field_only_after_save(tmp_path, monkeypatch,
         view.query_one("#set-language", Select).value = "pt"
         view.query_one("#set-theme", Select).value = "custom"
         view.query_one("#set-accent", Input).value = "#FF5500"
+        view.query_one("#set-response", Input).value = "#00E58A"
         view.query_one("#set-agent", Select).value = "ghost"
         view.query_one("#set-autostart", Switch).value = False
         view.query_one("#set-updates", Switch).value = False

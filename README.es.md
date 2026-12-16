@@ -103,7 +103,7 @@ fnk-swarm --version
 > Si no se encuentra el comando, abre una terminal nueva: la instalación de uv puede haber
 > actualizado tu `PATH`. También puedes ejecutar `uv tool update-shell`.
 
-**Actualizaciones:** instalado con el script o desde `git+https`, FNK Swarm comprueba una vez al día si el repositorio tiene un commit nuevo y muestra `↑ actualizar` en el pie. Cierra la app y ejecuta `fnk-swarm update`. Se desactiva en Configuración.
+**Actualizaciones:** instalado con el script o desde `git+https`, FNK Swarm comprueba una vez al día si el repositorio tiene un commit nuevo y muestra `↑ actualizar` en el pie. Ejecuta `fnk-swarm update` y luego `fnk-swarm stop` en las carpetas abiertas para cambiar de versión (cierra sus agentes). Se desactiva en Configuración.
 
 ## Uso y atajos de teclado
 
@@ -127,13 +127,22 @@ Para poner en cola una instancia desde un script o desde el Orquestador:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
 Las instancias están numeradas en la barra lateral y puedes citar el número en tus peticiones. `delete`
-solo funciona si lo llama un agente abierto por FNK Swarm, y conserva el worktree con trabajo pendiente.
+actúa sobre la app de la carpeta en la que se ejecuta, y conserva el worktree con trabajo pendiente.
 En el modo Guiado, la opción de envío automático en Ajustes permite que el Orquestador envíe los mensajes
 a las instancias por sí mismo, con el texto completo en pantalla. Los pasos de Claude Code (herramientas
 y archivos) se muestran en vivo.
+
+**Segundo plano (Linux, WSL y macOS).** `q`, `Ctrl+C` o cerrar la ventana solo desconecta la terminal: el
+Orquestador y las instancias siguen trabajando. Ejecuta `fnk-swarm` en la misma carpeta para volver, con el
+historial y lo hecho mientras estaba cerrado. Una instancia solo termina con `d` o `delete`;
+`fnk-swarm stop` cierra todo en la carpeta. Reiniciar el equipo también lo cierra. En Windows nativo,
+cerrar la app todavía termina los agentes. WSL apaga la distro inactiva poco después de cerrar la última
+ventana: para evitarlo, pon `instanceIdleTimeout=-1` en `[general]` y `vmIdleTimeout=-1` en `[wsl2]` en
+`%UserProfile%\.wslconfig` y ejecuta `wsl --shutdown` una vez.
 
 La insignia del encabezado muestra el modo del teclado:
 
@@ -145,7 +154,7 @@ La insignia del encabezado muestra el modo del teclado:
 | `n` | Nueva instancia: pide el nombre, ya relleno con el siguiente `instance N`, y el agente (`Tab` cambia el CLI) |
 | `Ctrl+N` | Nueva instancia desde cualquier lugar, incluso mientras escribes |
 | `N` | Nueva instancia con nombre (opcional), prompt y agente |
-| `i` / `Enter` | Empezar a escribir una tarea (INSERT); `Enter` envía y `Ctrl+J` añade un salto de línea |
+| `i` / `Enter` | Empezar a escribir una tarea (INSERT); `Enter` envía y `Ctrl+J` añade un salto de línea; `/` sugiere comandos y `@` archivos (flechas, `Tab` o `Enter`) |
 | `r` | Renombrar la instancia activa (el agente conserva el contexto) |
 | `d` | Eliminar el agente seleccionado (pide confirmación; el Orquestador se queda) |
 | `y` | Copiar la última respuesta completa |
@@ -154,10 +163,10 @@ La insignia del encabezado muestra el modo del teclado:
 | `Esc` | Salir del campo de texto → detener el agente en ejecución → volver a la barra lateral |
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Sesión siguiente / anterior |
 | `Ctrl+B` | Mostrar u ocultar la barra lateral |
-| `Ctrl+W` | Cerrar la sesión |
-| `,` | Ajustes: idioma, color de acento, agente por defecto, ahorro de tokens por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
+| `Ctrl+W` | `d` en la sesión activa: eliminar la instancia, con confirmación |
+| `,` | Ajustes: idioma, color de acento, color de las respuestas, agente por defecto, ahorro de tokens por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
 | `?` | Ayuda |
-| `q` / `Ctrl+Q` | Salir |
+| `q` / `Ctrl+Q` | Cerrar la pantalla; los agentes siguen en segundo plano |
 
 La copia usa el protocolo de portapapeles de la terminal (OSC 52). Windows Terminal, iTerm2, kitty,
 WezTerm y la mayoría de las terminales modernas lo admiten. En tmux, activa

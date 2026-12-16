@@ -301,8 +301,8 @@ AgentPanel #output > .task {
     margin-top: 1;
 }
 
+/* A cor do texto vem da config (`response_color`), aplicada por AgentPanel. */
 AgentPanel #output > .response {
-    color: $text-soft;
     padding-left: 2;
     border-left: outer $primary;
 }
@@ -348,6 +348,14 @@ AgentPanel #activity {
     height: 1;
     padding: 0 2;
     background: $background;
+}
+
+/* Menu de `/` e `@`: a altura acompanha o número de sugestões (widgets/suggestions.py). */
+AgentPanel #suggestions {
+    width: 100%;
+    height: 1;
+    padding: 0 2;
+    background: $surface;
 }
 
 /* Campo de várias linhas: cresce com o texto até um terço da tela e depois rola por dentro. */

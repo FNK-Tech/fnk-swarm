@@ -102,7 +102,7 @@ fnk-swarm --version
 > If the command is not found, open a new terminal: installing uv may have just updated your
 > `PATH`. You can also run `uv tool update-shell`.
 
-**Updates:** when installed by the script or from `git+https`, FNK Swarm checks once a day whether the repository has a new commit and shows `↑ update` in the footer. Quit the app and run `fnk-swarm update`. Turn it off in Settings.
+**Updates:** when installed by the script or from `git+https`, FNK Swarm checks once a day whether the repository has a new commit and shows `↑ update` in the footer. Run `fnk-swarm update`, then `fnk-swarm stop` in the open folders to switch versions (it ends their agents). Turn it off in Settings.
 
 ## Usage & Keyboard Shortcuts
 
@@ -126,12 +126,21 @@ To queue an instance from a script or from the Orchestrator:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
-Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` only
-works when called by an agent opened by FNK Swarm, and it keeps any worktree with pending work. In
+Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` applies
+to the app of the folder you run it in, and it keeps any worktree with pending work. In
 Guided mode, the automatic sending option in Settings lets the Orchestrator send messages to the
 instances on its own, with the full text on screen. Claude Code steps (tools and files) show up live.
+
+**Background (Linux, WSL and macOS).** `q`, `Ctrl+C` or closing the window only disconnects the terminal:
+the Orchestrator and the instances keep working. Run `fnk-swarm` in the same folder to come back, with the
+history and everything done while it was closed. An instance only ends with `d` or `delete`;
+`fnk-swarm stop` ends everything in the folder. Restarting the computer ends it too. On native Windows,
+closing the app still ends the agents. WSL shuts an idle distro down shortly after its last window closes:
+to avoid that, set `instanceIdleTimeout=-1` under `[general]` and `vmIdleTimeout=-1` under `[wsl2]` in
+`%UserProfile%\.wslconfig` and run `wsl --shutdown` once.
 
 The bottom badge shows the keyboard mode:
 
@@ -143,7 +152,7 @@ The bottom badge shows the keyboard mode:
 | `n` | New instance: asks for a name, with the next `instance N` pre-filled, and the agent (`Tab` to change the CLI) |
 | `Ctrl+N` | New instance from anywhere, even while typing |
 | `N` | New instance with a name (optional), a prompt and an agent |
-| `i` / `Enter` | Start typing a task (INSERT); `Enter` sends and `Ctrl+J` adds a line break |
+| `i` / `Enter` | Start typing a task (INSERT); `Enter` sends and `Ctrl+J` adds a line break; `/` suggests commands and `@` files (arrows, `Tab` or `Enter`) |
 | `r` | Rename the active instance (the agent keeps its context) |
 | `d` | Delete the selected agent (asks first; the Orchestrator stays) |
 | `y` | Copy the last full reply |
@@ -152,10 +161,10 @@ The bottom badge shows the keyboard mode:
 | `Esc` | Leave the text field → stop the running agent → back to the sidebar |
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Next / previous session |
 | `Ctrl+B` | Show or hide the sidebar |
-| `Ctrl+W` | Close the session |
-| `,` | Settings: language, accent color, default agent, token saving per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
+| `Ctrl+W` | `d` on the active session: delete the instance, with confirmation |
+| `,` | Settings: language, accent color, reply color, default agent, token saving per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
 | `?` | Help |
-| `q` / `Ctrl+Q` | Quit |
+| `q` / `Ctrl+Q` | Close the screen; agents keep running in the background |
 
 Copying uses the terminal clipboard protocol (OSC 52). It is supported by Windows Terminal,
 iTerm2, kitty, WezTerm and most modern terminals. In tmux, enable `set -g set-clipboard on`.

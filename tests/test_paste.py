@@ -275,6 +275,8 @@ async def test_global_shortcuts_work_from_the_field():
         await press("escape")
         assert not field.has_focus and field.text == "a\nb"
         await press("ctrl+w")
+        await pilot.press("enter")
+        await pilot.pause()
         assert list(app.sessions) == sessions[:1]
 
 
@@ -283,7 +285,7 @@ async def test_late_repaint_of_a_closed_session_does_not_crash():
     async with app.run_test(size=WIDE) as pilot:
         await new_instance(pilot)
         field = app.active_panel().prompt_input
-        await pilot.press("ctrl+w")
+        await pilot.press("ctrl+w", "enter")
         await pilot.pause()
         assert not field.is_attached
         assert len(field.render_lines(Region(0, 0, 20, 3))) == 3

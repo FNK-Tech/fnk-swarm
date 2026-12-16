@@ -1,4 +1,4 @@
-"""Aba Settings: idioma, preset de cor, agente padrão, economia de tokens por agente, Orquestrador (início automático,
+"""Aba Settings: idioma, preset de cor, cor das respostas, agente padrão, economia de tokens por agente, Orquestrador (início automático,
 modo, envio automático e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
 
 Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
@@ -34,6 +34,7 @@ FIELD_LABELS = {
     "lbl-language": "settings.language",
     "lbl-theme": "settings.theme",
     "lbl-accent": "settings.custom_accent",
+    "lbl-response": "settings.response_color",
     "lbl-agent": "settings.default_agent",
     "lbl-autostart": "settings.auto_start",
     "lbl-updates": "settings.check_updates",
@@ -83,6 +84,8 @@ class SettingsView(VerticalScroll):
         yield Select(self._theme_options(), value=c.theme_preset, allow_blank=False, id="set-theme")
         yield Label(id="lbl-accent", classes="field-label")
         yield Input(c.custom_accent, id="set-accent", max_length=7)
+        yield Label(id="lbl-response", classes="field-label")
+        yield Input(c.response_color, id="set-response", max_length=7)
         yield Label(id="lbl-agent", classes="field-label")
         yield Select(self._agent_options(c.default_agent), value=c.default_agent, allow_blank=False,
                      id="set-agent")
@@ -162,6 +165,7 @@ class SettingsView(VerticalScroll):
             agent.set_options(self._agent_options(config.default_agent))
             agent.value = config.default_agent
         self.query_one("#set-accent", Input).value = config.custom_accent
+        self.query_one("#set-response", Input).value = config.response_color
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
         self.query_one("#set-updates", Switch).value = config.check_updates
         for name, switch in self.saver_switches.items():
@@ -197,7 +201,7 @@ class SettingsView(VerticalScroll):
         self.action_save()
 
     def collect(self) -> AppConfig | None:
-        """Config dos campos; None (com aviso) se o acento personalizado for inválido."""
+        """Config dos campos; None (com aviso) se uma cor for inválida."""
         accent = self.query_one("#set-accent", Input).value.strip()
         preset = str(self.query_one("#set-theme", Select).value)
         if not is_hex_color(accent):
@@ -205,10 +209,15 @@ class SettingsView(VerticalScroll):
                 self.notify(tr(self, "notify.invalid_accent"), severity="error")
                 return None
             accent = self.config.custom_accent
+        response = self.query_one("#set-response", Input).value.strip()
+        if not is_hex_color(response):
+            self.notify(tr(self, "notify.invalid_response_color"), severity="error")
+            return None
         return AppConfig.from_dict({
             "language": self.query_one("#set-language", Select).value,
             "theme_preset": preset,
             "custom_accent": accent,
+            "response_color": response,
             "default_agent": self.query_one("#set-agent", Select).value,
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
             "check_updates": self.query_one("#set-updates", Switch).value,

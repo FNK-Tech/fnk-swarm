@@ -139,7 +139,7 @@ async def test_next_name_fills_gaps():
         await pilot.press("alt+up")  # instance 2
         await pilot.pause()
         assert app.active_session.title == "instance 2"
-        await pilot.press("ctrl+w")
+        await pilot.press("ctrl+w", "enter")
         await pilot.pause()
         assert app.next_instance_name() == "instance 2"
 
@@ -511,9 +511,9 @@ async def test_close_last_session_returns_to_empty_state():
         await new_instance(pilot)
         await pilot.press("escape")
         await new_instance(pilot)
-        await pilot.press("ctrl+w")
+        await pilot.press("ctrl+w", "enter")
         await pilot.pause()
-        await pilot.press("ctrl+w")
+        await pilot.press("ctrl+w", "enter")
         await pilot.pause()
         assert app.sessions == {}
         assert app.query_one("#workspace").current == "empty"

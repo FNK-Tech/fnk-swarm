@@ -81,9 +81,17 @@
 
 ## Fase 0.9.5: `/`, `@` e barra de status
 - [x] Núcleo: descoberta de skills/comandos e de arquivos (branch `feat/autocomplete-nucleo`, sem tela)
-- [ ] Menu `/` e `@` no campo de tarefa; `/clear` abre conversa nova
+- [x] Menu `/` e `@` no campo de tarefa, com `/new`, `/delete`, `/diff` e `/help` executados pelo app
+- [x] Cor da resposta do agente configurável (`response_color`)
+- [ ] `/clear` abre conversa nova; menu também no modal `N`
 - [ ] Barra de status acima do campo (modelo, tokens, custo, turnos, tempo)
 - [ ] Confirmar se `opencode run` executa `/skill` recebida pelo stdin
+
+## Fase 0.9.6: segundo plano (Linux, WSL, macOS)
+- [x] Processo de fundo por pasta; fechar a tela desconecta e reabrir reconecta, com o histórico
+- [x] `fnk-swarm stop`; `fnk-swarm delete` de um terminal avulso; `Ctrl+W` confirma
+- [ ] Windows nativo (hoje fechar o app ainda encerra os agentes)
+- [ ] Guardar as sessões em disco para sobreviver a reinício da máquina
 
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)

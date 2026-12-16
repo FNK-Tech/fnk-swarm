@@ -56,7 +56,7 @@ def found(agent: str, cwd: Path, home: Path) -> dict[str, SlashEntry]:
     return {entry.name: entry for entry in entries}
 
 
-LOCAL = ["clear", "diff", "skills", "reload", "help"]
+LOCAL = ["new", "delete", "diff", "help"]
 
 
 @pytest.mark.parametrize("agent", ["codex", "gemini", "aider", "outro"])
@@ -129,8 +129,8 @@ def test_skills_turned_off_in_settings_are_hidden(home, repo):
 
 
 def test_local_command_beats_cli(home, repo):
-    write(home / ".claude/skills/clear/SKILL.md", doc("outra"))
-    assert found("claude", repo, home)["clear"].is_local
+    write(home / ".claude/skills/new/SKILL.md", doc("outra"))
+    assert found("claude", repo, home)["new"].is_local
 
 
 def test_opencode_folders_and_names(home, repo):
@@ -298,13 +298,13 @@ def test_merge_with_cli_list(home, repo):
     entries = discover("claude", repo, home)
     merged = merge_cli_commands(
         entries,
-        ["viva", "viva", "clear", "compact", "nova", "org:skill", "usage", "color", "__interno"],
+        ["viva", "viva", "new", "compact", "nova", "org:skill", "usage", "color", "__interno"],
         skills=["viva", "nova", "org:skill"],
         terminal_commands=["color"],
     )
     assert [e.name for e in merged] == [*LOCAL, "compact", "nova", "org:skill", "usage", "viva"]
     by_name = {entry.name: entry for entry in merged}
-    assert by_name["clear"].is_local
+    assert by_name["new"].is_local
     assert by_name["viva"].description == "do disco" and by_name["viva"].path
     assert by_name["nova"].origin is SlashOrigin.SKILL
     assert by_name["org:skill"].origin is SlashOrigin.PLUGIN

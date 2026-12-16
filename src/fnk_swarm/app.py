@@ -12,6 +12,7 @@ from collections import deque
 from collections.abc import Sequence
 from itertools import count
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from textual import events, on
@@ -22,7 +23,7 @@ from textual.screen import ModalScreen
 from textual.widgets import ContentSwitcher, Input, Label, TextArea
 from textual.worker import Worker, WorkerState
 
-from fnk_swarm.core import spawn, update, worktree as git_worktree
+from fnk_swarm.core import background, spawn, update, worktree as git_worktree
 from fnk_swarm import __version__
 from fnk_swarm.core.agents import (
     KNOWN_AGENTS,
@@ -51,6 +52,9 @@ from fnk_swarm.widgets import (
     Sidebar,
     StatusBar,
 )
+
+if TYPE_CHECKING:
+    from fnk_swarm.background_host import Host
 
 # ---------- Breakpoints ----------
 
@@ -160,6 +164,8 @@ class FnkSwarmApp(App[None]):
         self.cwd = cwd
         self.check_updates = check_updates  # só o `main()` liga: testes nunca consultam a rede
         self.update_ready = False
+        # Só no processo de fundo: sair da tela é desconectar o terminal, não encerrar o app.
+        self.host: Host | None = None
         self.sessions: dict[str, Session] = {}  # na ordem da sidebar
         self.app_id = uuid4().hex  # desta execução: separa os pedidos de cada app na fila única
         self._drain_lock = asyncio.Lock()
@@ -242,6 +248,7 @@ class FnkSwarmApp(App[None]):
                 self._discard_outbox(session, "guided.reason_disabled")
         autonomous = config.orchestrator_mode == "autonomous"
         for panel in self.query(AgentPanel):
+            panel.recolor()
             panel.autonomous = autonomous and panel.session.kind is SessionKind.ORCHESTRATOR
         # O Orquestrador usa sempre o agente padrão; as instâncias ficam com o agente delas.
         if self.orchestrator is not None:
@@ -274,8 +281,11 @@ class FnkSwarmApp(App[None]):
             await self.start_orchestrator()
         if self.poll_spawn:
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
-        if self.check_updates and self.config.check_updates:
-            self.run_worker(self.check_for_update(), group="update", exit_on_error=False)
+        self._start_update_check()
+
+    def _start_update_check(self) -> None:
+        if self.check_updates and self.config.check_updates and not self.update_ready:
+            self.run_worker(self.check_for_update(), group="update", exclusive=True, exit_on_error=False)
 
     async def check_for_update(self, **kwargs) -> bool:
         """Consulta o repositório numa thread (não trava a UI); avisa uma vez se houver commit novo."""
@@ -285,6 +295,31 @@ class FnkSwarmApp(App[None]):
         self.query_one(StatusBar).show_update()
         self.notify(t("notify.update_available", self.language), timeout=15)
         return True
+
+    # ---------- segundo plano ----------
+
+    @property
+    def worth_keeping(self) -> bool:
+        """Há o que manter vivo sem terminal? Um Orquestrador nunca usado não conta."""
+        return any(s.kind is SessionKind.INSTANCE or s.messages for s in self.sessions.values())
+
+    def on_reattach(self) -> None:
+        """Um terminal voltou: ele não tem nada na tela, então tudo é redesenhado."""
+        self.refresh(layout=True)
+        self._start_update_check()
+
+    async def action_quit(self) -> None:
+        if self.host is not None:
+            self.host.detach()
+        else:
+            await super().action_quit()
+
+    async def action_help_quit(self) -> None:
+        """`Ctrl+C` sem nada selecionado para copiar."""
+        if self.host is not None:
+            self.host.detach()  # nada se perde: não precisa perguntar
+        else:
+            super().action_help_quit()
 
     # ---------- responsividade ----------
 
@@ -581,7 +616,9 @@ class FnkSwarmApp(App[None]):
             return []  # o que sobrar fica para a próxima volta, depois do que já está em curso
         created = []
         async with self._drain_lock:
-            for request in spawn.drain(self.settings.data_dir, owner=self.app_id):
+            # Sem terminal, não pega pedidos sem dono: podem ser para um app aberto em outra pasta.
+            unowned = self.host is None or self.host.attached
+            for request in spawn.drain(self.settings.data_dir, owner=self.app_id, unowned=unowned):
                 if isinstance(request, spawn.DeleteRequest):
                     for number in request.numbers:
                         if not self.leaving:
@@ -684,6 +721,22 @@ class FnkSwarmApp(App[None]):
             self._sync_workspace()
         await self._on_turn_end(event.session)
 
+    @on(AgentPanel.LocalCommand)
+    async def _on_local_command(self, event: AgentPanel.LocalCommand) -> None:
+        if event.name == "new":
+            await self.add_session(title=event.args[:spawn.NAME_MAX].strip() or None, focus_input=True)
+        elif event.name == "delete":
+            numbers = event.args.split()
+            if not numbers or not all(re.fullmatch(r"[0-9]{1,6}", n) for n in numbers):
+                self.notify(t("slash.delete_usage", self.language), severity="warning")
+                return
+            for number in dict.fromkeys(map(int, numbers)):
+                await self._delete_by_command(number)
+        elif event.name == "diff":
+            self.query_one(FolderTabs).select("diff")
+        elif event.name == "help":
+            self.action_help()
+
     @on(SettingsView.Saved)
     def _on_settings_saved(self, event: SettingsView.Saved) -> None:
         self.update_config(event.config)
@@ -692,6 +745,10 @@ class FnkSwarmApp(App[None]):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if isinstance(self.screen, ModalScreen) and action in _GLOBAL_ACTIONS:
             return False
+        if action == "switch_view":  # com o menu de sugestões aberto, Tab completa
+            panel = self.active_panel()
+            if panel is not None and panel.suggestions.is_open:
+                return False
         return True
 
     # ---------- ações ----------
@@ -796,9 +853,9 @@ class FnkSwarmApp(App[None]):
             self._focus_workspace()
         self._refresh_chrome()
 
-    async def action_close_session(self) -> None:
-        if self.active_id:
-            await self.remove_session(self.active_id)
+    def action_close_session(self) -> None:
+        """`Ctrl+W`: o mesmo que `d`, na sessão ativa. Nada encerra uma instância sem confirmação."""
+        self._confirm_delete(self.active_session)
 
     async def remove_session(self, session_id: str, *, by_command: bool = False) -> None:
         """Para o agente (se RUNNING), tira painel e item da sidebar e ativa a vizinha.
@@ -829,7 +886,9 @@ class FnkSwarmApp(App[None]):
 
     def action_delete_agent(self) -> None:
         """`d`: deleta a instância selecionada na sidebar (ou a ativa), após confirmação."""
-        session = self.sidebar.highlighted_session() or self.active_session
+        self._confirm_delete(self.sidebar.highlighted_session() or self.active_session)
+
+    def _confirm_delete(self, session: Session | None) -> None:
         if session is None:
             return
         if session.kind is SessionKind.ORCHESTRATOR:
@@ -910,6 +969,7 @@ def build_parser() -> argparse.ArgumentParser:
     delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
     delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
                         help="instance number shown in the sidebar")
+    sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
 
@@ -931,12 +991,39 @@ def run_update() -> int:
     if code != 0:  # no Windows o .exe em uso pode travar a troca: rode de novo com o app fechado
         print(f"fnk-swarm: update failed (code {code}). Close FNK Swarm and run: {manual}",
               file=sys.stderr)
+    elif background.SUPPORTED:
+        print("fnk-swarm: sessions already running keep the old version. To switch, run "
+              "`fnk-swarm stop` in their folders (it ends their agents) and open them again.")
     return code
 
 
-def queue_owner() -> str | None:
-    """Id do app que iniciou este agente; None num terminal avulso."""
-    return os.environ.get(spawn.OWNER_ENV, "").strip() or None
+def run_stop() -> int:
+    """`fnk-swarm stop`: encerra o processo de fundo desta pasta e os agentes dele."""
+    if os.environ.get(spawn.OWNER_ENV):
+        print("fnk-swarm: stop can't be used by an agent.", file=sys.stderr)
+        return 2
+    settings = load_settings()
+    running = (background.SUPPORTED and settings.data_dir is not None
+               and background.stop(background.endpoint(settings.data_dir, Path.cwd())))
+    print("stopped" if running else "fnk-swarm: nothing is running in this folder")
+    return 0
+
+
+def run_attached(data_dir: Path, cwd: Path) -> int:
+    """Conecta este terminal ao processo de fundo da pasta, subindo-o se preciso."""
+    from fnk_swarm.attach import attach  # usa termios: não existe no Windows
+
+    message = attach(background.connect_or_start(background.endpoint(data_dir, cwd)))
+    if not message:
+        print("fnk-swarm: connection lost. Run fnk-swarm again to reconnect.", file=sys.stderr)
+        return 1
+    print(message)
+    return 0
+
+
+def queue_owner(data_dir: Path) -> str | None:
+    """Id do app que iniciou este agente ou, num terminal avulso, do que roda nesta pasta."""
+    return os.environ.get(spawn.OWNER_ENV, "").strip() or background.owner_of(data_dir, Path.cwd())
 
 
 def run_spawn(name: str, prompt: str, agent: str | None) -> int:
@@ -945,7 +1032,7 @@ def run_spawn(name: str, prompt: str, agent: str | None) -> int:
         raise ConfigError("diretório de dados indefinido")
     if agent and find_executable(agent) is None and agent not in {s.name for s in KNOWN_AGENTS}:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
-    path = spawn.enqueue(settings.data_dir, name, prompt, agent, owner=queue_owner())
+    path = spawn.enqueue(settings.data_dir, name, prompt, agent, owner=queue_owner(settings.data_dir))
     print(f"queued {name!r} -> {path.name}")
     return 0
 
@@ -955,7 +1042,7 @@ def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: b
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
         raise ConfigError("diretório de dados indefinido")
     path = spawn.enqueue_new(data_dir, name=name, prompt=prompt, agent=agent, worktree=worktree,
-                             owner=queue_owner())
+                             owner=queue_owner(data_dir))
     if agent and find_executable(agent.strip()) is None:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
     print(f"queued new {name or 'instance'!r} -> {path.name}")
@@ -966,7 +1053,7 @@ def run_delete(numbers: Sequence[int]) -> int:
     data_dir = load_settings().data_dir
     if data_dir is None:  # pragma: no cover - load_settings sempre resolve
         raise ConfigError("diretório de dados indefinido")
-    path = spawn.enqueue_delete(data_dir, numbers, owner=queue_owner())
+    path = spawn.enqueue_delete(data_dir, numbers, owner=queue_owner(data_dir))
     print(f"queued delete {', '.join(map(str, numbers))} -> {path.name}")
     return 0
 
@@ -977,6 +1064,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         if args.command == "update":
             raise SystemExit(run_update())
+        if args.command == "stop":
+            raise SystemExit(run_stop())
         if args.command in ("spawn", "new", "delete"):
             try:
                 if args.command == "new":
@@ -991,8 +1080,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                 raise SystemExit(2) from exc
         cwd = Path.cwd()  # agentes e Orquestrador rodam na pasta de onde o usuário chamou
         settings = load_settings(cwd)
+        if (background.SUPPORTED and settings.data_dir is not None
+                and sys.stdin.isatty() and sys.stdout.isatty()):
+            raise SystemExit(run_attached(settings.data_dir, cwd))
         app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=cwd, check_updates=True)
-    except ConfigError as exc:
+    except (ConfigError, background.BackgroundError) as exc:
         print(f"fnk-swarm: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc
     app.run()

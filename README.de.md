@@ -106,7 +106,7 @@ fnk-swarm --version
 > Wird der Befehl nicht gefunden, öffne ein neues Terminal: Die uv-Installation hat eventuell
 > gerade deinen `PATH` geändert. Du kannst auch `uv tool update-shell` ausführen.
 
-**Updates:** Per Skript oder über `git+https` installiert, prüft FNK Swarm einmal am Tag, ob das Repository einen neuen Commit hat, und zeigt `↑ Update` in der Fußzeile. App beenden und `fnk-swarm update` ausführen. Abschaltbar in den Einstellungen.
+**Updates:** Per Skript oder über `git+https` installiert, prüft FNK Swarm einmal am Tag, ob das Repository einen neuen Commit hat, und zeigt `↑ Update` in der Fußzeile. `fnk-swarm update` ausführen und danach `fnk-swarm stop` in den offenen Ordnern, um die Version zu wechseln (das beendet deren Agenten). Abschaltbar in den Einstellungen.
 
 ## Nutzung und Tastenkürzel
 
@@ -130,13 +130,22 @@ Um eine Instanz aus einem Skript oder vom Orchestrator aus einzureihen:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--main]
 fnk-swarm delete 2
+fnk-swarm stop
 ```
 
 Die Instanzen sind in der Seitenleiste nummeriert, und du kannst die Nummer in deinen Aufträgen nennen.
-`delete` funktioniert nur, wenn ein von FNK Swarm gestarteter Agent es aufruft, und behält Worktrees mit
+`delete` gilt für die App des Ordners, in dem du es ausführst, und behält Worktrees mit
 offener Arbeit. Im geführten Modus lässt die Option zum automatischen Senden in den Einstellungen den
 Orchestrator Nachrichten selbst an die Instanzen schicken, mit dem vollständigen Text auf dem Bildschirm.
 Die Schritte von Claude Code (Werkzeuge und Dateien) erscheinen live.
+
+**Hintergrund (Linux, WSL und macOS).** `q`, `Ctrl+C` oder das Schließen des Fensters trennt nur das
+Terminal: Orchestrator und Instanzen arbeiten weiter. Starte `fnk-swarm` im selben Ordner, um
+zurückzukehren, mit dem Verlauf und allem, was inzwischen passiert ist. Eine Instanz endet nur mit `d` oder
+`delete`; `fnk-swarm stop` beendet alles im Ordner. Ein Neustart des Rechners ebenso. Unter nativem Windows
+beendet das Schließen der App die Agenten weiterhin. WSL fährt eine untätige Distro kurz nach dem letzten
+Fenster herunter: Setze dagegen `instanceIdleTimeout=-1` unter `[general]` und `vmIdleTimeout=-1` unter
+`[wsl2]` in `%UserProfile%\.wslconfig` und führe einmal `wsl --shutdown` aus.
 
 Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 
@@ -148,7 +157,7 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 | `n` | Neue Instanz: fragt nach dem Namen, vorbelegt mit dem nächsten `instance N`, und dem Agenten (`Tab` wechselt das CLI) |
 | `Ctrl+N` | Neue Instanz von überall, auch während der Eingabe |
 | `N` | Neue Instanz mit Name (optional), Prompt und Agent |
-| `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT); `Enter` sendet, `Ctrl+J` fügt einen Zeilenumbruch ein |
+| `i` / `Enter` | Mit der Eingabe einer Aufgabe beginnen (INSERT); `Enter` sendet, `Ctrl+J` fügt einen Zeilenumbruch ein; `/` schlägt Befehle vor, `@` Dateien (Pfeiltasten, `Tab` oder `Enter`) |
 | `r` | Aktive Instanz umbenennen (der Agent behält seinen Kontext) |
 | `d` | Ausgewählten Agenten löschen (mit Rückfrage; der Orchestrator bleibt) |
 | `y` | Letzte vollständige Antwort kopieren |
@@ -157,10 +166,10 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 | `Esc` | Textfeld verlassen → laufenden Agenten stoppen → zurück zur Seitenleiste |
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Nächste / vorherige Sitzung |
 | `Ctrl+B` | Seitenleiste ein- oder ausblenden |
-| `Ctrl+W` | Sitzung schließen |
-| `,` | Einstellungen: Sprache, Akzentfarbe, Standardagent, Token-Sparen je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
+| `Ctrl+W` | `d` für die aktive Sitzung: Instanz löschen, mit Bestätigung |
+| `,` | Einstellungen: Sprache, Akzentfarbe, Antwortfarbe, Standardagent, Token-Sparen je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
 | `?` | Hilfe |
-| `q` / `Ctrl+Q` | Beenden |
+| `q` / `Ctrl+Q` | Ansicht schließen; die Agenten laufen im Hintergrund weiter |
 
 Das Kopieren nutzt das Zwischenablage-Protokoll des Terminals (OSC 52). Windows Terminal, iTerm2,
 kitty, WezTerm und die meisten modernen Terminals unterstützen es. In tmux aktiviere

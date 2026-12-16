@@ -49,6 +49,8 @@ THEME_PRESETS: dict[str, str] = {
     "arctic-white": "#FFFFFF",
 }
 DEFAULT_ACCENT = THEME_PRESETS["fnk-orange"]
+# Laranja claro: se distingue do pedido (branco), dos passos (cinza) e dos destaques (acento).
+DEFAULT_RESPONSE_COLOR = "#FFCC80"
 DEFAULT_AGENT = "claude"
 
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -112,6 +114,7 @@ class AppConfig:
     language: Language = DEFAULT_LANGUAGE
     theme_preset: ThemePreset = "fnk-orange"
     custom_accent: str = DEFAULT_ACCENT
+    response_color: str = DEFAULT_RESPONSE_COLOR  # texto das respostas dos agentes
     default_agent: str = DEFAULT_AGENT
     auto_start_orchestrator: bool = True
     check_updates: bool = True
@@ -169,6 +172,7 @@ class AppConfig:
         language = raw.get("language")
         preset = raw.get("theme_preset")
         accent = raw.get("custom_accent")
+        response = raw.get("response_color")
         agent = raw.get("default_agent")
         auto = raw.get("auto_start_orchestrator")
         updates = raw.get("check_updates")
@@ -179,6 +183,7 @@ class AppConfig:
             language=language if language in LANGUAGES else d.language,
             theme_preset=preset if preset in THEME_PRESET_NAMES else d.theme_preset,
             custom_accent=accent.upper() if is_hex_color(accent) else d.custom_accent,
+            response_color=response.upper() if is_hex_color(response) else d.response_color,
             default_agent=agent.strip() if isinstance(agent, str) and agent.strip() else d.default_agent,
             auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
             check_updates=updates if isinstance(updates, bool) else d.check_updates,

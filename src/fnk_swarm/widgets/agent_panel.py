@@ -28,12 +28,13 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message as TextualMessage
 from textual.widget import Widget
-from textual.widgets import Label, Static
+from textual.widgets import Label, Static, TextArea
 
 from fnk_swarm.core.agents import AgentError, AgentNotFound, AgentProcess, AgentSpec
 from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
+from fnk_swarm.core.slash import parse_local
 from fnk_swarm.core.stream import (
     Step,
     StepState,
@@ -43,10 +44,11 @@ from fnk_swarm.core.stream import (
     tool_outcomes,
 )
 from fnk_swarm.styles.theme import TOKENS, secondary_for
-from fnk_swarm.widgets._tr import accent_of, tr
+from fnk_swarm.widgets._tr import accent_of, response_color_of, tr
 from fnk_swarm.widgets.banner import SessionLogo
 from fnk_swarm.widgets.prompt_area import PromptArea
 from fnk_swarm.widgets.steps import ActivityLine, StepLine
+from fnk_swarm.widgets.suggestions import Suggestions
 
 MAX_COPY_KEYS = 9
 MAX_ERROR = 300
@@ -176,7 +178,7 @@ class Reply:
         self.message = message
         self.widget: Static | None = None  # trecho atual; só aparece quando há texto
         self._last: Static | None = None  # último trecho mostrado (a barra de cópia vem depois)
-        self._body = Text(style=TOKENS["text-soft"])
+        self._body = Text()  # a cor é do widget: muda ao vivo nas Settings
         self._slot = -1
 
     def add(self, text: str) -> None:
@@ -187,6 +189,7 @@ class Reply:
             self._body.append(("\n" if self.widget is not None or self._body.plain else "") + line)
         if self.widget is None:
             self.widget = self._last = Static(self._body, classes="response")
+            self.widget.styles.color = response_color_of(self.panel)
             self._slot = len(self.panel.transcript)
             self.panel._mount(self.widget, self._body.plain)
         else:
@@ -207,7 +210,7 @@ class Reply:
     def split(self) -> None:
         """O próximo texto começa outro trecho, depois do que entrar na tela agora."""
         self.widget = None
-        self._body = Text(style=TOKENS["text-soft"])
+        self._body = Text()
 
     def close(self) -> None:
         """Fim da resposta: a barra de cópia, se ela trouxe blocos de código."""
@@ -225,6 +228,14 @@ class AgentPanel(Vertical):
         def __init__(self, session: Session) -> None:
             super().__init__()
             self.session = session
+
+    class LocalCommand(TextualMessage):
+        """`/new`, `/delete`... enviados no campo: quem executa é o app, não o agente."""
+
+        def __init__(self, name: str, args: str) -> None:
+            super().__init__()
+            self.name = name
+            self.args = args
 
     def __init__(
         self,
@@ -268,7 +279,9 @@ class AgentPanel(Vertical):
         with OutputView(id="output"):
             yield SessionLogo()  # primeiro filho: antes do "pronto" e do prompt inicial
         yield ActivityLine()
-        yield PromptArea(id="prompt")
+        area = PromptArea(id="prompt")
+        yield Suggestions(area, lambda: (self.session.agent, self.cwd or Path.cwd()))
+        yield area
 
     def on_mount(self) -> None:
         self._ticker = self.set_interval(1, self._tick, pause=True)
@@ -288,6 +301,11 @@ class AgentPanel(Vertical):
         for bar in self.query(CopyBar):
             bar.relabel()
         self.activity.refresh()
+        self.suggestions.sync()
+
+    @property
+    def suggestions(self) -> Suggestions:
+        return self.query_one(Suggestions)
 
     @property
     def activity(self) -> ActivityLine:
@@ -308,6 +326,11 @@ class AgentPanel(Vertical):
     def plain_text(self) -> str:
         return "\n".join(self.transcript)
 
+    def recolor(self) -> None:
+        """Aplica a cor de resposta atual ao que já está na tela."""
+        for reply in self.query(".response"):
+            reply.styles.color = response_color_of(self)
+
     # ---------- foco (INSERT / NORMAL) ----------
 
     # Blur/Focus de descendentes chegam em qualquer ordem quando o foco troca entre a saída e o
@@ -321,6 +344,12 @@ class AgentPanel(Vertical):
 
     def sync_mode(self) -> None:
         self.header.set_insert(self.prompt_input.has_focus)
+        self.suggestions.sync()
+
+    @on(TextArea.Changed, "#prompt")
+    @on(TextArea.SelectionChanged, "#prompt")
+    def _sync_suggestions(self) -> None:
+        self.suggestions.sync()
 
     def focus_input(self) -> None:
         """Entra no modo INSERT."""
@@ -487,7 +516,10 @@ class AgentPanel(Vertical):
     @on(PromptArea.Submitted, "#prompt")
     async def _on_submit(self, event: PromptArea.Submitted) -> None:
         event.stop()
-        if await self.send(event.value):
+        if command := parse_local(event.value):
+            event.area.set_text("")
+            self.post_message(self.LocalCommand(*command))
+        elif await self.send(event.value):
             event.area.set_text("")
 
     def cancel_run(self) -> bool:

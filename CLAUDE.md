@@ -12,7 +12,8 @@ edite só o `CLAUDE.md`.
 uv sync                      # instala dependências (runtime + dev)
 uv run fnk-swarm             # abre a TUI (entrada: fnk_swarm.app:main; ou uv run python -m fnk_swarm)
 uv run fnk-swarm new [--name X] [--prompt Y] [--agent Z] [--main]   # enfileira uma instância (`spawn`: forma antiga)
-uv run fnk-swarm delete <número>...   # só de dentro de um agente aberto pelo app
+uv run fnk-swarm delete <número>...   # no app da pasta atual (ou no que abriu o agente)
+uv run fnk-swarm stop        # encerra o processo de fundo da pasta, com os agentes
 uv run textual run --dev src/fnk_swarm/app.py   # com o console de devtools (`uv run textual console`)
 uv run pytest -q             # testes (Textual pilot + agente falso em Python, sem terminal real)
 uv run fnk-swarm --version   # -V / --help também; saem antes de abrir o Textual
@@ -66,6 +67,8 @@ src/fnk_swarm/
 ├── __main__.py        # python -m fnk_swarm
 ├── app.py             # main() + CLI `spawn` + FnkSwarmApp: sessões, foco, bindings,
 │                      # breakpoints, idioma (relabel), acento ao vivo, fila de spawn
+├── background_host.py # processo de fundo: roda o app sem terminal (SocketDriver + Host)
+├── attach.py          # cliente: repassa teclado e tela pelo socket (termios, só POSIX)
 ├── core/              # SEM imports de Textual: testável e reaproveitável
 │   ├── i18n.py        # 9 idiomas, t(key, lang, **kw), prompts padrão do Orquestrador
 │   ├── legacy_prompts.py # padrões antigos do prompt do Orquestrador (só para migrar config.json)
@@ -79,6 +82,9 @@ src/fnk_swarm/
 │   ├── stream.py      # eventos JSON do Claude -> passos (ferramenta, alvo, resumo)
 │   ├── worktree.py    # git worktree por instância: create/remove sem --force
 │   ├── spawn.py       # fila de arquivos de `new`/`delete`/`spawn`, com o dono (app) de cada pedido
+│   ├── background.py  # processo de fundo por pasta: caminhos, trava, protocolo, subir/parar
+│   ├── slash.py       # autocomplete de `/`: descoberta, filtro, `parse_local` (comandos da TUI)
+│   ├── mentions.py    # autocomplete de `@` (arquivos) e gatilho sob o cursor
 │   ├── update.py      # aviso de atualização: commit do direct_url.json × git ls-remote
 │   └── storage.py     # histórico SQLite (sessões + mensagens); ainda não plugado na UI
 ├── widgets/           # um widget por arquivo
@@ -88,6 +94,7 @@ src/fnk_swarm/
 │   ├── banner.py      # empty state: lockup FNK + instrução inicial (+ aviso sem agentes)
 │   ├── agent_panel.py # aba Terminal: cabeçalho INSERT/NORMAL, saída selecionável, Copy: [ Prompt N ], Input
 │   ├── prompt_area.py # PromptArea: campo de tarefa de várias linhas (painel e modal `N`)
+│   ├── suggestions.py # menu de `/` e `@` acima do campo da sessão
 │   ├── steps.py       # linha de cada ferramenta e linha de atividade viva
 │   ├── views.py       # aba Diff (mock até ler `git diff` real)
 │   ├── settings_view.py # aba Settings: Select, Switch, Input, TextArea, Button
@@ -97,6 +104,23 @@ src/fnk_swarm/
     ├── theme.py       # PALETTE/TOKENS + make_theme(accent) (fonte única das cores)
     └── main.tcss      # layout e estilo; hex só no bloco de variáveis do topo
 ```
+
+### Segundo plano (Linux, WSL, macOS)
+
+- `fnk-swarm` num terminal **não roda o app nele**: conecta (`attach.py`) ao processo de fundo da pasta,
+  subindo-o se preciso (`python -P -m fnk_swarm.background_host`, sessão própria). O app é o mesmo
+  `FnkSwarmApp`, com `SocketDriver`; `app.host` só existe ali. No Windows, com stdin/stdout redirecionados
+  e nos testes com `run_test()`, o app roda no próprio processo, como antes (`app.host is None`).
+- `q`, `Ctrl+C` (sem seleção) e fechar a janela **desconectam**; agentes, fila e envio automático seguem.
+  Só `d`, `Ctrl+W` (= `d` na sessão ativa, com confirmação), `/delete` e `fnk-swarm delete` encerram uma
+  instância; `fnk-swarm stop`, tudo. Sem instância e com o Orquestrador nunca usado
+  (`worth_keeping`), desconectar encerra o processo.
+- `<user_data_dir>/run/` (0700): `.lock` (flock enquanto vive: fonte da verdade), `.sock`, `.json` (id do app).
+  Um terminal por vez, o mais novo assume. Sem terminal, o app não consome pedidos `new` sem dono.
+- O estado vive na memória do processo: reiniciar a máquina (ou o WSL desligar a distro) o perde.
+- O log (`logs/background-*.log`) nunca recebe o traceback do Textual, que mostra variáveis locais.
+- Mudou o protocolo do socket? Suba `core/background.py::PROTOCOL` (o `STOP` tem de seguir valendo).
+- `_exception` e `_xterm_parser` do Textual são internos: confira ao atualizar a dependência.
 
 ### Como um agente roda
 
@@ -168,6 +192,14 @@ src/fnk_swarm/
   consome a fila a cada 1 s (`drain_spawn_queue`) sem roubar o foco. Cada app só consome pedidos com o seu `FNK_SWARM_APP_ID`
   (ou `new`/`spawn` sem dono); `delete` sem dono é recusado; restos de outros apps expiram em 24 h.
   O agente filho recebe `FNK_SWARM_DATA_DIR` (mesma fila) e o diretório do venv no fim do PATH.
+
+### Autocomplete (`/` e `@`)
+
+- `widgets/suggestions.py` liga o núcleo ao `PromptArea` da aba Terminal (via `key_hook`); o disco é lido
+  numa thread a cada abertura do menu. Setas navegam, `Tab`/`Enter` completam, `Esc` fecha só o menu; `Enter`
+  com o item já escrito por inteiro envia. Com o menu aberto, `Tab` não troca de aba (`check_action`).
+- `LOCAL_COMMANDS` (`/new [nome]`, `/delete N…`, `/diff`, `/help`) são executados pelo app
+  (`_on_local_command`), nunca enviados ao agente. Comando novo: entra nos dois lugares e em `slash.<nome>`.
 
 ### Regras
 
@@ -243,6 +275,7 @@ src/fnk_swarm/
 | `language` | `en` `pt` `es` `fr` `de` `ru` `zh` `ja` `ko` | `"en"` |
 | `theme_preset` | `fnk-orange` (`#FF9900`), `terminal-green` (`#00E58A`), `arctic-white` (`#FFFFFF`), `custom` | `"fnk-orange"` |
 | `custom_accent` | hex `#RRGGBB` validado (usado com `custom`) | `"#FF9900"` |
+| `response_color` | hex `#RRGGBB`: texto das respostas dos agentes | `"#FFCC80"` |
 | `default_agent` | nome do CLI (`claude`, `opencode`, … ou outro binário no PATH) | `"claude"` |
 | `auto_start_orchestrator` | bool (abre a sessão do Orquestrador, parada, ao iniciar) | `true` |
 | `check_updates` | bool (aviso `↑` no rodapé quando o repo tem commit novo) | `true` |
@@ -272,14 +305,14 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 | `$primary` | `#FF9900` | **acento** (muda com o preset): borda do painel, aba ativa, badges, teclas, cursor, RUNNING |
 | `$secondary` | `#CC7A00` | acento secundário = acento 20 % em direção ao preto: abas inativas, ERROR |
 | `$text` | `#FFFFFF` | branco puro: logo, títulos, itens ativos, READY |
-| `$text-soft` | `#E6EDF3` | texto de leitura, saída dos agentes |
+| `$text-soft` | `#E6EDF3` | texto de leitura (a resposta dos agentes usa `response_color`) |
 | `$text-muted` | `#8B949E` | hints, subtítulos, itens inativos, IDLE |
 
 - Aliases com o mesmo hex: `$white` (= `$text`) e `$ink` (= `$background`, texto sobre acento).
   Tons intermediários só por transparência: `$text-muted 18%` (realce) e `$text-muted 35%`
   (divisores e bordas sem foco).
-- **Hex permitidos no código**: as 7 da paleta + os acentos dos presets de `config.py`
-  (`#00E58A`). `tests/test_theme.py` falha com qualquer outro hex em `src/` e valida os presets.
+- **Hex permitidos no código**: as 7 da paleta + os acentos dos presets (`#00E58A`) e a cor de resposta
+  padrão (`#FFCC80`), em `config.py`. `tests/test_theme.py` falha com qualquer outro hex em `src/` e valida os presets.
   O verde existe **só** como preset de acento escolhido pelo usuário; o padrão é laranja.
 - **Acento ao vivo** (`FnkSwarmApp.apply_accent`): registra `make_theme(accent)` (markup de
   `Content`) e reinjeta o `main.tcss` com as linhas `$primary`/`$secondary` trocadas
@@ -358,7 +391,7 @@ Paleta **estrita** de 7 cores, declaradas no topo de `main.tcss` e em `theme.py:
 - Escrita de arquivos compartilhados (config, fila): arquivo `.tmp` + `Path.replace` (atômico).
 - Agentes (`core/agents.py`): `shutil.which()` (pega `.exe`/`.cmd` via PATHEXT) e
   `asyncio.create_subprocess_exec`. Proibido `tmux`, `pty`, `fcntl`, `termios`, `os.fork`,
-  sinais POSIX e `shell=True`. O filho recebe `PYTHONIOENCODING=utf-8`/`PYTHONUTF8=1`; saída
+  sinais POSIX e `shell=True` (exceção: `attach.py` e `background_host.py`, que o Windows nunca importa). O filho recebe `PYTHONIOENCODING=utf-8`/`PYTHONUTF8=1`; saída
   decodificada em UTF-8 com `errors="replace"`. Em `.cmd`/`.bat` no Windows, **argumentos** com
   `" % ^ & | < > !` são recusados (por isso o prompt vai pelo stdin).
 - Largura visual: `rich.cells.cell_len`, nunca `len()` (ver Internacionalização).
@@ -378,9 +411,9 @@ com nome opcional + prompt + agente (`Tab` alterna os campos) · `d` deleta o ag
 `q` sair. Na área de saída: `Enter` também entra no INSERT.
 
 Em qualquer lugar: `Ctrl+N` nova instância (prioridade, funciona até dentro do Input) ·
-`Tab` alterna Terminal → Diff → Settings · `Ctrl+B` sidebar · `Ctrl+W` fecha a sessão ·
+`Tab` alterna Terminal → Diff → Settings (ou completa a sugestão de `/` e `@`) · `Ctrl+B` sidebar · `Ctrl+W` deleta a sessão ativa (confirma) ·
 `Ctrl+PgDn`/`Ctrl+PgUp` (ou `Alt+↓`/`Alt+↑`) troca de sessão · `Esc` sai do campo de texto →
-para o agente → volta para a sidebar · `Ctrl+Q` sair. Na aba Settings: `Ctrl+S` salva.
+para o agente → volta para a sidebar · `Ctrl+Q` (e `q`, `Ctrl+C`) fecha a tela; os agentes seguem. Na aba Settings: `Ctrl+S` salva.
 `Enter` na sidebar abre a sessão (sem entrar no Input). `Tab` tem prioridade, então para mover
 o foco use `Shift+Tab` ou `Esc`. `Ctrl+W` tem prioridade sobre o "apagar palavra" do Input
 (use `Ctrl+Backspace`). Não existe mais o atalho `l`: idioma só na aba Settings.

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from fnk_swarm.core.config import THEME_PRESET_NAMES, THEME_PRESETS, AppConfig, is_hex_color
+from fnk_swarm.core.config import DEFAULT_RESPONSE_COLOR, THEME_PRESET_NAMES, THEME_PRESETS, AppConfig, is_hex_color
 from fnk_swarm.styles import MAIN_CSS, TOKENS
 from fnk_swarm.styles.theme import PALETTE, make_theme, secondary_for
 
@@ -20,8 +20,8 @@ SPEC = {
     "text-muted": "#8B949E",
 }
 PRESETS = {"fnk-orange": "#FF9900", "terminal-green": "#00E58A", "arctic-white": "#FFFFFF"}
-# Únicos hex aceitos no código: a paleta + os acentos dos presets de config.py.
-ALLOWED = set(SPEC.values()) | set(PRESETS.values())
+# Únicos hex aceitos no código: a paleta + os acentos dos presets e a cor de resposta padrão, de config.py.
+ALLOWED = set(SPEC.values()) | set(PRESETS.values()) | {DEFAULT_RESPONSE_COLOR}
 
 _VAR = re.compile(r"^\$([\w-]+):\s*(#[0-9A-Fa-f]{6});", re.M)
 _HEX = re.compile(r"#[0-9A-Fa-f]{3,8}\b")

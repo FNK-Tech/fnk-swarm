@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from textual.dom import DOMNode
 
+from fnk_swarm.core.config import DEFAULT_RESPONSE_COLOR
 from fnk_swarm.core.i18n import DEFAULT_LANGUAGE, t
 from fnk_swarm.styles.theme import PALETTE
 
@@ -20,6 +21,13 @@ def accent_of(node: DOMNode) -> str:
         return getattr(node.app, "accent", PALETTE["primary"])
     except Exception:
         return PALETTE["primary"]
+
+
+def response_color_of(node: DOMNode) -> str:
+    try:
+        return node.app.config.response_color
+    except Exception:
+        return DEFAULT_RESPONSE_COLOR
 
 
 def tr(node: DOMNode, key: str, **kwargs: object) -> str:
