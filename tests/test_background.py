@@ -76,6 +76,14 @@ class Terminal:
             os.write(self.master, char.encode("utf-8"))
             time.sleep(0.01)
 
+    def type_task(self, text: str) -> None:
+        """Entra no INSERT e envia; espera o foco inicial assentar (uma letra cedo demais seria atalho)."""
+        time.sleep(0.5)
+        self.keys("i")
+        time.sleep(0.3)
+        self.expect("INSERT")
+        self.keys(text + "\r")
+
     def wait_exit(self) -> int:
         wait(lambda: self.read() is not None and self.proc.poll() is not None, "cliente sair")
         self.read()
@@ -149,6 +157,8 @@ def test_work_goes_on_while_closed_and_reopening_shows_it(swarm):
     first.expect("NEW INSTANCE")
     first.keys("\r")
     first.expect("Task for instance 1")
+    first.expect("INSERT")
+    time.sleep(0.5)
     first.keys("tools please\r")
     first.expect("before")
     agent, host = agent_pid(first), swarm.pid
@@ -170,9 +180,7 @@ def test_work_goes_on_while_closed_and_reopening_shows_it(swarm):
     assert "tools please" in text and "before" in text  # o histórico e o que veio depois
     assert swarm.pid == host and alive(agent)
 
-    again.keys("i")
-    again.expect("INSERT")
-    again.keys("recall\r")  # mesma conversa, mesmo processo do agente
+    again.type_task("recall")  # mesma conversa, mesmo processo do agente
     again.expect("recall: ")
     again.keys("\x1b")
     time.sleep(0.4)
@@ -193,7 +201,7 @@ def test_work_goes_on_while_closed_and_reopening_shows_it(swarm):
 def test_orchestrator_survives_a_closed_window(swarm):
     first = swarm.open()
     first.expect("Orchestrator is ready")
-    first.keys("ihello there\r")
+    first.type_task("hello there")
     agent = agent_pid(first)
     first.proc.send_signal(signal.SIGKILL)  # a janela sumiu, sem `q`
     first.proc.wait()
