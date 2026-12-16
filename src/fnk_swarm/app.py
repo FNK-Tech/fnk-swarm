@@ -9,8 +9,8 @@ import re
 import subprocess
 import sys
 import time
-from collections import deque
-from collections.abc import Sequence
+from collections import Counter, deque
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from itertools import count
 from pathlib import Path
@@ -174,7 +174,9 @@ class FnkSwarmApp(App[None]):
         self.sessions: dict[str, Session] = {}  # na ordem da sidebar
         self.app_id = uuid4().hex  # desta execução: separa os pedidos de cada app na fila única
         self._drain_lock = asyncio.Lock()
-        self.shared = SharedContext()
+        self.shared = SharedContext(self._on_seed)
+        self._shared_cost = results.Spent("shared context", {}, 0.0)
+        self._closed_cost = results.Spent("deleted instances", {}, 0.0)
         # Envio automático do modo guiado: mensagens à espera de cada instância (id -> textos).
         self._outbox: dict[str, deque[str]] = {}
         self._ended: dict[str, Message] = {}  # id -> última resposta cujo fim já foi tratado
@@ -563,23 +565,36 @@ class FnkSwarmApp(App[None]):
     def _publish(self, session: Session) -> None:
         """Grava o estado da instância para os comandos que o Orquestrador roda."""
         data_dir = self.settings.data_dir
-        if session.number is None or data_dir is None or not self.poll_spawn or session.id not in self.sessions:
+        if data_dir is None or not self.poll_spawn or session.id not in self.sessions:
             return
         waiting = not self._is_free(session) or bool(self._outbox.get(session.id))
         result = session.result
         with suppress(OSError):  # disco cheio ou arquivo preso: o agente segue
             results.publish(data_dir, self.app_id, results.Record(
-                session.number, session.title, session.agent,
+                session.number or 0, session.title, session.agent,
                 "limit" if session.status is SessionStatus.PAUSED else "running" if waiting
                 else result.status if result else "idle",
                 session.runs, result.text if result else "", dict(result.usage) if result else {},
-                result.resets_at if result else None))
+                result.resets_at if result else None, dict(session.usage), session.cost))
 
     def _reply(self, request_id: str, text: str, *, ok: bool = True) -> None:
         """Conta o desfecho a quem pôs o pedido na fila e está esperando."""
         if self.settings.data_dir is not None and results.is_open(self.settings.data_dir, self.app_id):
             with suppress(OSError):
                 results.reply(self.settings.data_dir, self.app_id, request_id, text, ok=ok)
+
+    def _publish_others(self) -> None:
+        if self.settings.data_dir is not None and results.is_open(self.settings.data_dir, self.app_id):
+            with suppress(OSError):
+                results.publish_others(self.settings.data_dir, self.app_id, [self._shared_cost, self._closed_cost])
+
+    @staticmethod
+    def _add_cost(spent: results.Spent, usage: Mapping[str, int], cost: float) -> results.Spent:
+        return results.Spent(spent.name, dict(Counter(spent.usage) + Counter(usage)), spent.cost + cost)
+
+    def _on_seed(self, seed: Seed) -> None:
+        self._shared_cost = self._add_cost(self._shared_cost, seed.usage, seed.cost)
+        self._publish_others()
 
     # ---------- limite de uso ----------
 
@@ -1010,6 +1025,8 @@ class FnkSwarmApp(App[None]):
         self._stopped.pop(session_id, None)
         if session.number is not None and self.settings.data_dir is not None:
             results.withdraw(self.settings.data_dir, self.app_id, session.number)
+            self._closed_cost = self._add_cost(self._closed_cost, session.usage, session.cost)
+            self._publish_others()
         panel = self.panel_for(session)
         runs = [w for w in self.workers if w.node is panel and w.group == "run"]
         panel.cancel_run()
@@ -1136,6 +1153,7 @@ def build_parser() -> argparse.ArgumentParser:
                       help="instance numbers (default: all)")
     wait.add_argument("--timeout", type=wait_seconds, default=WAIT_SECONDS, metavar="S",
                       help=f"give up after this many seconds (default: {WAIT_SECONDS:.0f})")
+    sub.add_parser("cost", help="tokens and cost (at API prices) of each session of the running FNK Swarm")
     sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
@@ -1284,6 +1302,12 @@ def run_wait(numbers: Sequence[int], timeout: float) -> int:
     return 0 if all(states.values()) else 2
 
 
+def run_cost() -> int:
+    rows = results.read_costs(*open_app())
+    print(results.render_costs(rows) if rows else "nothing spent yet (only Claude Code reports its usage).")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
     args = build_parser().parse_args(argv)
@@ -1292,7 +1316,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait"):
+        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait", "cost"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main)
@@ -1302,6 +1326,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                     code = run_send(args.number, args.prompt)
                 elif args.command == "resume":
                     code = run_resume(args.number)
+                elif args.command == "cost":
+                    code = run_cost()
                 elif args.command == "result":
                     code = run_result(args.numbers, args.full)
                 elif args.command == "wait":

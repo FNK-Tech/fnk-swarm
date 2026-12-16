@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
+from rich.cells import cell_len
+
 from fnk_swarm.core.limits import clock
 from fnk_swarm.core.paths import ensure_data_dir, results_dir
 
@@ -49,7 +51,7 @@ def read_usage(event: Mapping[str, Any]) -> dict[str, int]:
 
 @dataclass(frozen=True)
 class Record:
-    """O que o app publica de uma instância."""
+    """O que o app publica de uma instância (número 0: o Orquestrador, só para o custo)."""
 
     number: int
     name: str
@@ -59,6 +61,8 @@ class Record:
     text: str = ""
     usage: Mapping[str, int] = field(default_factory=dict)  # da última vez
     resets_at: float | None = None
+    total_usage: Mapping[str, int] = field(default_factory=dict)  # de todas as vezes
+    cost: float = 0.0
     updated_at: float = field(default_factory=time.time)
 
     @classmethod
@@ -136,7 +140,9 @@ def read(data_dir: Path, app_id: str, number: int) -> Record | None:
 
 
 def read_all(data_dir: Path, app_id: str) -> list[Record]:
-    numbers = sorted(int(p.stem) for p in _folder(data_dir, app_id).glob("*.json") if p.stem.isdecimal())
+    """As instâncias, por número."""
+    numbers = sorted(int(p.stem) for p in _folder(data_dir, app_id).glob("*.json")
+                     if p.stem.isdecimal() and int(p.stem))
     return [r for n in numbers if (r := read(data_dir, app_id, n))]
 
 
@@ -177,6 +183,44 @@ def wait(data_dir: Path, app_id: str, numbers: Sequence[int] = (), *, timeout: f
         if time.monotonic() >= limit:
             return states, False
         time.sleep(min(poll, max(0.01, limit - time.monotonic())))
+
+
+@dataclass(frozen=True)
+class Spent:
+    """Gasto sem instância aberta: contexto comum e instâncias já apagadas."""
+
+    name: str
+    usage: Mapping[str, int]
+    cost: float
+
+
+def publish_others(data_dir: Path, app_id: str, spent: Sequence[Spent]) -> None:
+    write_json(_folder(data_dir, app_id) / "others.json", [asdict(s) for s in spent])
+
+
+def read_costs(data_dir: Path, app_id: str) -> list[Spent]:
+    """Orquestrador, instâncias abertas e o resto, nesta ordem; quem não gastou fica fora."""
+    records = [read(data_dir, app_id, 0), *read_all(data_dir, app_id)]
+    rows = [Spent(f"{r.number} · {r.name}" if r.number else r.name, r.total_usage, r.cost) for r in records if r]
+    with suppress(OSError, ValueError, TypeError):
+        raw = json.loads((_folder(data_dir, app_id) / "others.json").read_text(encoding="utf-8"))
+        rows += [Spent(**item) for item in raw]
+    return [r for r in rows if r.cost or any(r.usage.values())]
+
+
+def render_costs(rows: Sequence[Spent]) -> str:
+    """Tabela alinhada pela largura visual (nomes podem ser CJK)."""
+    total = Spent("total", {k: sum(r.usage.get(k, 0) for r in rows) for k in USAGE_FIELDS},
+                  sum(r.cost for r in rows))
+    table = [["session", "input", "output", "cache write", "cache read", "cost"]]
+    table += [[r.name, *(f"{r.usage.get(k, 0):,}" for k in USAGE_FIELDS), f"${r.cost:.2f}"] for r in (*rows, total)]
+    widths = [max(cell_len(line[i]) for line in table) for i in range(len(table[0]))]
+    lines = []
+    for name, *numbers in table:
+        cells = [name + " " * (widths[0] - cell_len(name)),
+                 *(n.rjust(w) for n, w in zip(numbers, widths[1:], strict=True))]
+        lines.append("  ".join(cells))
+    return "\n".join(lines)
 
 
 def shorten(text: str, number: int, limit: int = SUMMARY_CHARS) -> str:

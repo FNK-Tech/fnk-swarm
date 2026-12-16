@@ -16,7 +16,7 @@ que retoma a mesma conversa (`--session-id` na primeira vez, `--resume` depois).
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from uuid import uuid4
 
@@ -88,6 +88,7 @@ class SessionHeader(Horizontal):
     def relabel(self) -> None:
         self.query_one("#session-info", Label).update(
             tr(self, "session.info", title=self.session.title, agent=self.session.agent)
+            + (f"  •  ${self.session.cost:.2f}" if self.session.cost else "")
         )
         self.set_insert(self.insert)
 
@@ -270,6 +271,7 @@ class AgentPanel(Vertical):
         self._live: LiveAgent | None = None  # processo vivo entre mensagens (`spec.live_args`)
         self._live_key: list[str] = []  # argumentos com que ele subiu: mudou, reinicia
         self._limit = LimitWatch()
+        self._spent = 0.0  # último `total_cost_usd` do agente: ele soma toda a conversa
         self._conversation = ""  # `agent_session` que o agente confirmou conhecer
         self._live_reply: Reply | None = None  # resposta à mensagem em curso
         self._extra: Reply | None = None  # resposta de uma vez que o agente começou sozinho
@@ -697,6 +699,8 @@ class AgentPanel(Vertical):
             if self._live_stops:  # o processo parado ainda pode estar gravando a conversa
                 await asyncio.wait(self._live_stops)
             argv = self.spec.argv("", first_run=not resume, seed=seed.id if seed else "", **run)
+            if not resume:
+                self._spent = seed.cost if seed else 0.0  # o custo da semente vem somado, mas não é desta sessão
             self._note(tr(self, "terminal.starting", agent=session.agent))
             self._note(f"$ {display_command(argv)}")
             self._raw_lines = []
@@ -762,12 +766,21 @@ class AgentPanel(Vertical):
 
     def _read_result(self, event: Event) -> TurnResult:
         text, usage = result_text(event), read_usage(event)
+        self._count(usage, event.get("total_cost_usd"))
         if not event.get("is_error"):
             self._limit.clear()
             return TurnResult("ok", text, usage)
         if self._limit.hit(text):
             return TurnResult("limit", text, usage, self._limit.resets_at(text))
         return TurnResult("error", text, usage)
+
+    def _count(self, usage: Mapping[str, int], total: object) -> None:
+        self.session.usage.update(usage)
+        if type(total) in (int, float) and total > 0:
+            # Menor que antes = o agente recomeçou a conta.
+            self.session.cost += total - self._spent if total >= self._spent else total
+            self._spent = total
+            self.header.relabel()
 
     def resume_text(self) -> str:
         """O que mandar para retomar depois do limite: sem conversa no agente, o próprio pedido."""

@@ -29,10 +29,10 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 - [x] 2. `fnk-swarm wait`
 - [x] 3. Não dividir tarefa pequena; `fnk-swarm send`
 - [x] 4. Pausa e retomada no limite de uso
-- [ ] 5. Correções de cache
+- [x] 5. Correções de cache
 - [ ] 6. Orquestrador enxuto (opção)
 - [ ] 7. Perfis por instância
-- [ ] 8. Custo visível (`fnk-swarm cost`)
+- [x] 8. Custo visível (`fnk-swarm cost`)
 - [ ] 9. Modelo por instância
 
 ## Fase 3
