@@ -88,14 +88,19 @@ CHECKS = {
 
 
 def turn_rows(events: list[tuple[str, int, dict[str, Any]]]) -> list[dict[str, Any]]:
-    """(sessão, vez, evento) -> uma linha por `result`. O custo do evento é acumulado no processo."""
+    """(sessão, vez, evento) -> uma linha por `result`. O custo do evento é acumulado na conversa.
+
+    Um evento `fork` (posto por `run_swarm`) diz de que sessão esta partiu: o CLI soma o custo dela.
+    """
     rows: list[dict[str, Any]] = []
     spent: dict[str, float] = defaultdict(float)
     calls: dict[tuple[str, int], set[str]] = defaultdict(set)
     tools: dict[tuple[str, int], int] = defaultdict(int)
     first: dict[tuple[str, int], dict[str, int]] = {}
     for who, turn, event in events:
-        if event.get("type") == "assistant":
+        if event.get("type") == "fork":
+            spent[who] = spent[event["of"]]
+        elif event.get("type") == "assistant":
             message = event.get("message") or {}
             usage = message.get("usage") or {}
             calls[who, turn].add(str(message.get("id")))
@@ -195,16 +200,34 @@ async def run_swarm(repo: Path, work: Path, prompts: list[str], events: list, ti
     """Devolve a última resposta de cada sessão."""
     from fnk_swarm.app import FnkSwarmApp
     from fnk_swarm.core.config import AppConfig, Settings
+    from fnk_swarm.core.live import LiveAgent
     from fnk_swarm.core.paths import spawn_queue_dir
-    from fnk_swarm.widgets.agent_panel import AgentPanel
 
-    original = AgentPanel._on_agent_event
+    original = LiveAgent.__init__
+    names: dict[str, str] = {}
 
-    def record(self: AgentPanel, event: dict, turn: object) -> None:
-        events.append((self.session.label, self.session.runs, event))
-        original(self, event, turn)
+    def name_of(conversation: str) -> str:
+        label = next((s.label for s in app.sessions.values() if s.agent_session == conversation), None)
+        return names.setdefault(conversation, label or "contexto comum")
 
-    AgentPanel._on_agent_event = record
+    def record(self: LiveAgent, argv: list[str], **kwargs: Any) -> None:
+        argv = list(argv)
+        flag = "--session-id" if "--session-id" in argv else "--resume"
+        conversation = argv[argv.index(flag) + 1]
+        if "--fork-session" in argv:
+            events.append((name_of(conversation), 1, {"type": "fork",
+                                                      "of": name_of(argv[argv.index("--resume") + 1])}))
+        forward = kwargs.pop("on_event")
+
+        def on_event(event: dict, turn: object) -> None:
+            who = name_of(conversation)
+            done = sum(w == who and e.get("type") == "result" for w, _, e in events)
+            events.append((who, done + 1, event))
+            forward(event, turn)
+
+        original(self, argv, on_event=on_event, **kwargs)
+
+    LiveAgent.__init__ = record
     settings = AppConfig.from_dict({"language": "pt", "orchestrator_mode": "autonomous",
                                     "token_saver_agents": ["claude"], **config})
     data = work / "data"
@@ -232,7 +255,7 @@ async def run_swarm(repo: Path, work: Path, prompts: list[str], events: list, ti
             for session in app.sessions.values():
                 replies[session.label] = app.panel_for(session).last_reply()
     finally:
-        AgentPanel._on_agent_event = original
+        LiveAgent.__init__ = original
     return replies
 
 

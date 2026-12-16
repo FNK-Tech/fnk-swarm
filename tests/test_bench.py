@@ -44,6 +44,15 @@ def test_turns_split_the_accumulated_cost_and_count_unique_calls(bench):
     assert total["cache_read_input_tokens"] == 401 and round(total["cost"], 3) == 0.7
 
 
+def test_fork_does_not_pay_again_for_the_shared_context(bench):
+    def result(cost):
+        return {"type": "result", "usage": usage(1, 1, 1, 1), "total_cost_usd": cost}
+
+    rows = bench.turn_rows([("comum", 1, result(0.3)), ("a", 1, {"type": "fork", "of": "comum"}),
+                            ("a", 1, result(0.35)), ("a", 2, result(0.45))])
+    assert [round(r["cost"], 2) for r in rows] == [0.3, 0.05, 0.1]
+
+
 def test_summary_averages_the_repetitions(bench):
     def run(cost, checks):
         row = {"session": "s", "turn": 1, **usage(1, 2, 3, 4), "cost": cost, "calls": 1, "tools": 0}
