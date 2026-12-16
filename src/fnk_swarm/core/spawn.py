@@ -17,7 +17,7 @@ import os
 import time
 from collections.abc import Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from itertools import count
 from pathlib import Path
 from uuid import uuid4
@@ -44,6 +44,7 @@ class SpawnRequest:
     prompt: str | None = None  # None = criada parada
     agent: str | None = None  # None = agente padrão das configurações
     worktree: bool = True  # False = trabalha na pasta atual
+    id: str = field(default="", compare=False)  # identifica a resposta do app a quem pediu
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,8 @@ def drain(data_dir: Path, limit: int = MAX_PER_DRAIN, *, owner: str | None = Non
         except OSError:
             continue  # outro leitor já pegou
         taken += 1
+        if isinstance(request, SpawnRequest):
+            request = replace(request, id=path.stem)
         if request:
             out.append(request)
     return out

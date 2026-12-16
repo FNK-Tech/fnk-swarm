@@ -548,6 +548,12 @@ class FnkSwarmApp(App[None]):
                 "running" if waiting else result.status if result else "idle",
                 session.runs, result.text if result else "", dict(result.usage) if result else {}))
 
+    def _reply(self, request_id: str, text: str, *, ok: bool = True) -> None:
+        """Conta o desfecho a quem pôs o pedido na fila e está esperando."""
+        if self.settings.data_dir is not None and results.is_open(self.settings.data_dir, self.app_id):
+            with suppress(OSError):
+                results.reply(self.settings.data_dir, self.app_id, request_id, text, ok=ok)
+
     # ---------- envio automático (modo guiado) ----------
 
     def _warn_orchestrator(self, text: str) -> None:
@@ -649,10 +655,12 @@ class FnkSwarmApp(App[None]):
                         if not self.leaving:
                             await self._delete_by_command(number)
                     continue
-                created.append(await self.add_session(
+                session = await self.add_session(
                     SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
                     activate=False, worktree=request.worktree,
-                ))
+                )
+                created.append(session)
+                self._reply(request.id, f"created instance {session.number} · {session.title}")
         return created
 
     async def _delete_by_command(self, number: int) -> None:
@@ -970,11 +978,23 @@ class FnkSwarmApp(App[None]):
 
 # ---------- linha de comando ----------
 
+WAIT_SECONDS = 570.0  # abaixo dos 10 minutos que o Bash do Claude Code aceita no máximo
+
 
 def instance_number(text: str) -> int:
     if not re.fullmatch(r"[0-9]{1,6}", text) or int(text) == 0:
         raise argparse.ArgumentTypeError(f"{text!r} is not an instance number (1, 2, 3...)")
     return int(text)
+
+
+def wait_seconds(text: str) -> float:
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = -1.0
+    if not 0 <= seconds <= 24 * 60 * 60:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds")
+    return seconds
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1002,6 +1022,11 @@ def build_parser() -> argparse.ArgumentParser:
     result.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
                         help="instance number shown in the sidebar")
     result.add_argument("--full", action="store_true", help="the whole text instead of a summary")
+    wait = sub.add_parser("wait", help="wait for instances to finish and print their results")
+    wait.add_argument("numbers", nargs="*", type=instance_number, metavar="number",
+                      help="instance numbers (default: all)")
+    wait.add_argument("--timeout", type=wait_seconds, default=WAIT_SECONDS, metavar="S",
+                      help=f"give up after this many seconds (default: {WAIT_SECONDS:.0f})")
     sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
@@ -1059,6 +1084,19 @@ def queue_owner(data_dir: Path) -> str | None:
     return os.environ.get(spawn.OWNER_ENV, "").strip() or background.owner_of(data_dir, Path.cwd())
 
 
+def print_reply(data_dir: Path, path: Path, queued: str) -> int:
+    """Desfecho do pedido, se o app que o atende está aberto; senão, só avisa que entrou na fila."""
+    owner = queue_owner(data_dir)
+    answer = (results.wait_reply(data_dir, owner, path.stem)
+              if owner and results.is_open(data_dir, owner) else None)
+    if answer is None:
+        print(f"queued {queued} -> {path.name}")
+        return 0
+    ok, text = answer
+    print(text if ok else f"fnk-swarm: {text}", file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 2
+
+
 def run_spawn(name: str, prompt: str, agent: str | None) -> int:
     settings = load_settings()
     if settings.data_dir is None:  # pragma: no cover - load_settings sempre resolve
@@ -1066,8 +1104,7 @@ def run_spawn(name: str, prompt: str, agent: str | None) -> int:
     if agent and find_executable(agent) is None and agent not in {s.name for s in KNOWN_AGENTS}:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
     path = spawn.enqueue(settings.data_dir, name, prompt, agent, owner=queue_owner(settings.data_dir))
-    print(f"queued {name!r} -> {path.name}")
-    return 0
+    return print_reply(settings.data_dir, path, repr(name))
 
 
 def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: bool) -> int:
@@ -1078,8 +1115,7 @@ def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: b
                              owner=queue_owner(data_dir))
     if agent and find_executable(agent.strip()) is None:
         print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
-    print(f"queued new {name or 'instance'!r} -> {path.name}")
-    return 0
+    return print_reply(data_dir, path, f"new {name or 'instance'!r}")
 
 
 def run_delete(numbers: Sequence[int]) -> int:
@@ -1115,6 +1151,19 @@ def run_result(numbers: Sequence[int], full: bool) -> int:
     return code
 
 
+def run_wait(numbers: Sequence[int], timeout: float) -> int:
+    data_dir, owner = open_app()
+    states, finished = results.wait(data_dir, owner, numbers, timeout=timeout)
+    if not states:
+        print("there are no instances.")
+    for number, record in states.items():
+        print(results.render(record) if record else f"## {number}: there is no such instance")
+    if not finished:
+        print(f"fnk-swarm: still running after {timeout:.0f} s. Run wait again to keep waiting.", file=sys.stderr)
+        return 3
+    return 0 if all(states.values()) else 2
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
     args = build_parser().parse_args(argv)
@@ -1123,7 +1172,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "delete", "result"):
+        if args.command in ("spawn", "new", "delete", "result", "wait"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main)
@@ -1131,6 +1180,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                     code = run_delete(args.numbers)
                 elif args.command == "result":
                     code = run_result(args.numbers, args.full)
+                elif args.command == "wait":
+                    code = run_wait(args.numbers, args.timeout)
                 else:
                     code = run_spawn(args.name, args.prompt, args.agent)
                 raise SystemExit(code)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import threading
 import time
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -144,3 +145,62 @@ def test_usage_ignores_invalid_values():
     assert results.read_usage({"usage": {"input_tokens": 3, "output_tokens": "x"}}) == {
         "input_tokens": 3, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
     assert sum(results.read_usage({}).values()) == 0
+
+
+# ---------- wait ----------
+
+
+def publish(data, number: int, state: str, text: str = "") -> None:
+    results.publish(data, "app", Record(number, f"n{number}", "claude", state, text=text))
+
+
+def test_wait_blocks_until_every_target_finishes(tmp_path):
+    results.open_board(tmp_path, "app")
+    for number in (1, 2, 3):
+        publish(tmp_path, number, "running")
+
+    def work() -> None:
+        time.sleep(0.15)
+        publish(tmp_path, 1, "ok", "um")
+        time.sleep(0.15)
+        publish(tmp_path, 2, "error", "dois")
+
+    thread = threading.Thread(target=work)
+    thread.start()
+    states, finished = results.wait(tmp_path, "app", [1, 2, 1, 9], timeout=10, poll=0.02)
+    thread.join()
+    assert finished and list(states) == [1, 2, 9] and states[9] is None
+    assert (states[1].text, states[2].state) == ("um", "error")
+    states, finished = results.wait(tmp_path, "app", timeout=0.1, poll=0.02)  # todas: a 3 ainda roda
+    assert not finished and list(states) == [1, 2, 3]
+
+
+def test_wait_ends_if_the_app_closes(tmp_path):
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    threading.Timer(0.1, results.close_board, (tmp_path, "app")).start()
+    with pytest.raises(ValueError, match="closed"):
+        results.wait(tmp_path, "app", timeout=10, poll=0.02)
+
+
+@pytest.mark.parametrize("value", ["-1", "x", "nan", "inf"])
+def test_wait_rejects_bad_timeouts(value):
+    assert cli("wait", "--timeout", value)[0] == 2
+
+
+async def test_new_tells_the_number_and_wait_prints_the_result(board_app):
+    """O caminho do Orquestrador: `new` responde com o número e `wait` espera por ele."""
+    app = board_app()
+    async with app.run_test(size=WIDE):
+        # Numa thread, como um processo à parte; o app consome a fila enquanto isso.
+        code, text = await asyncio.to_thread(cli, "new", "--name", "api", "--prompt", "oi")
+        assert (code, text) == (0, "created instance 1 · api\n")
+        assert record_of(app) is not None  # já publicada: o `wait` seguinte não passa direto
+        code, text = await asyncio.to_thread(cli, "wait", "1")
+        assert (code, text) == (0, "## 1 · api (live): done\nok\n")
+        await app.panel_for(app.instances[0]).send("slow")
+        code, text = await asyncio.to_thread(cli, "wait", "--timeout", "0.2")
+        assert code == 3 and "still running" in text
+        assert (await asyncio.to_thread(cli, "wait", "7"))[0] == 2
+        app.panel_for(app.instances[0]).cancel_run()
+        await until(lambda: record_of(app).state == "stopped")

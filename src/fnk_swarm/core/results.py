@@ -11,7 +11,7 @@ import json
 import re
 import shutil
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -127,6 +127,45 @@ def read(data_dir: Path, app_id: str, number: int) -> Record | None:
 def read_all(data_dir: Path, app_id: str) -> list[Record]:
     numbers = sorted(int(p.stem) for p in _folder(data_dir, app_id).glob("*.json") if p.stem.isdecimal())
     return [r for n in numbers if (r := read(data_dir, app_id, n))]
+
+
+def reply(data_dir: Path, app_id: str, request_id: str, text: str, *, ok: bool = True) -> None:
+    """Resposta do app a um pedido da fila (ex.: o número da instância criada)."""
+    write_json(_folder(data_dir, app_id) / f"reply-{request_id}.json", {"ok": ok, "text": text})
+
+
+def wait_reply(data_dir: Path, app_id: str, request_id: str, timeout: float = 15.0) -> tuple[bool, str] | None:
+    """Espera e consome a resposta; None se o app não respondeu a tempo."""
+    path = _folder(data_dir, app_id) / f"reply-{request_id}.json"
+    limit = time.monotonic() + timeout
+    while time.monotonic() < limit and is_open(data_dir, app_id):
+        with suppress(OSError, ValueError, KeyError, TypeError):
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            answer = bool(raw["ok"]), str(raw["text"])
+            path.unlink(missing_ok=True)
+            return answer
+        time.sleep(0.1)
+    return None
+
+
+def wait(data_dir: Path, app_id: str, numbers: Sequence[int] = (), *, timeout: float,
+         poll: float = 0.5) -> tuple[dict[int, Record | None], bool]:
+    """Espera as instâncias (todas, sem `numbers`) saírem de `running`.
+
+    Devolve o último estado de cada uma (None = não existe) e se todas terminaram. Levanta
+    ValueError se o app fechar no meio.
+    """
+    limit = time.monotonic() + timeout
+    targets = list(dict.fromkeys(numbers)) or [r.number for r in read_all(data_dir, app_id)]
+    while True:
+        if not is_open(data_dir, app_id):
+            raise ValueError("FNK Swarm was closed.")
+        states = {n: read(data_dir, app_id, n) for n in targets}
+        if not any(r is not None and r.state == "running" for r in states.values()):
+            return states, True
+        if time.monotonic() >= limit:
+            return states, False
+        time.sleep(min(poll, max(0.01, limit - time.monotonic())))
 
 
 def shorten(text: str, number: int, limit: int = SUMMARY_CHARS) -> str:

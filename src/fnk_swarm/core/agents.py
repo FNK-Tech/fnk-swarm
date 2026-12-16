@@ -77,7 +77,7 @@ class AgentSpec:
 
 
 # Subcomandos que só leem o estado das instâncias.
-READ_COMMANDS = ("result",)
+READ_COMMANDS = ("result", "wait")
 
 
 def _allow(*commands: str) -> tuple[str, ...]:

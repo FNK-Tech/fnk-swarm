@@ -173,6 +173,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Current instances (number · name, agent):",
         "orchestrator.no_instances": "There are no instances right now.",
         "orchestrator.cmd_result": "To read an instance's last answer, run 'fnk-swarm result <number>' (a summary; add --full for the whole text). Never read agent transcripts (such as ~/.claude): this command replaces them.",
+        "orchestrator.cmd_wait": "To wait for instances, run 'fnk-swarm wait <numbers>' once (no numbers: all of them) with a shell timeout of 600000 ms: it blocks until they finish and already prints their results. Never check progress in a loop.",
         "orchestrator.guided": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -346,6 +347,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Instâncias atuais (número · nome, agente):",
         "orchestrator.no_instances": "Não há instâncias no momento.",
         "orchestrator.cmd_result": "Para ler a última resposta de uma instância, rode 'fnk-swarm result <numero>' (um resumo; com --full, o texto inteiro). Nunca leia transcripts de agentes (como ~/.claude): este comando os substitui.",
+        "orchestrator.cmd_wait": "Para esperar instâncias, rode 'fnk-swarm wait <numeros>' uma vez (sem números: todas), com timeout de 600000 ms no shell: ele bloqueia até terminarem e já mostra os resultados. Nunca confira o andamento em laço.",
         "orchestrator.guided": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -519,6 +521,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Instancias actuales (número · nombre, agente):",
         "orchestrator.no_instances": "No hay instancias en este momento.",
         "orchestrator.cmd_result": "Para leer la última respuesta de una instancia, ejecuta 'fnk-swarm result <numero>' (un resumen; con --full, el texto completo). Nunca leas transcripciones de agentes (como ~/.claude): este comando las sustituye.",
+        "orchestrator.cmd_wait": "Para esperar instancias, ejecuta 'fnk-swarm wait <numeros>' una vez (sin números: todas), con un timeout de 600000 ms en el shell: bloquea hasta que terminen y ya muestra los resultados. Nunca compruebes el avance en bucle.",
         "orchestrator.guided": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -692,6 +695,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Instances actuelles (numéro · nom, agent) :",
         "orchestrator.no_instances": "Il n'y a aucune instance pour le moment.",
         "orchestrator.cmd_result": "Pour lire la dernière réponse d'une instance, exécute 'fnk-swarm result <numero>' (un résumé ; avec --full, le texte entier). Ne lis jamais les transcriptions des agents (comme ~/.claude) : cette commande les remplace.",
+        "orchestrator.cmd_wait": "Pour attendre des instances, exécute 'fnk-swarm wait <numeros>' une seule fois (sans numéro : toutes), avec un délai de 600000 ms dans le shell : la commande bloque jusqu'à la fin et affiche déjà les résultats. Ne vérifie jamais l'avancement en boucle.",
         "orchestrator.guided": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -865,6 +869,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Aktuelle Instanzen (Nummer · Name, Agent):",
         "orchestrator.no_instances": "Derzeit gibt es keine Instanzen.",
         "orchestrator.cmd_result": "Um die letzte Antwort einer Instanz zu lesen, führe 'fnk-swarm result <nummer>' aus (eine Zusammenfassung; mit --full der ganze Text). Lies nie Transkripte von Agenten (wie ~/.claude): Dieser Befehl ersetzt sie.",
+        "orchestrator.cmd_wait": "Um auf Instanzen zu warten, führe einmal 'fnk-swarm wait <nummern>' aus (ohne Nummern: alle), mit einem Shell-Timeout von 600000 ms: Der Befehl blockiert, bis sie fertig sind, und zeigt gleich die Ergebnisse. Prüfe den Fortschritt nie in einer Schleife.",
         "orchestrator.guided": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -1038,6 +1043,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "Текущие экземпляры (номер · имя, агент):",
         "orchestrator.no_instances": "Сейчас экземпляров нет.",
         "orchestrator.cmd_result": "Чтобы прочитать последний ответ экземпляра, выполни 'fnk-swarm result <номер>' (краткая версия; с --full весь текст). Никогда не читай журналы агентов (например, ~/.claude): эта команда их заменяет.",
+        "orchestrator.cmd_wait": "Чтобы дождаться экземпляров, выполни один раз 'fnk-swarm wait <номера>' (без номеров: все) с тайм-аутом оболочки 600000 мс: команда ждёт их завершения и сразу выводит результаты. Никогда не проверяй ход работы в цикле.",
         "orchestrator.guided": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -1211,6 +1217,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "当前实例（编号 · 名称，智能体）：",
         "orchestrator.no_instances": "目前没有实例。",
         "orchestrator.cmd_result": "要阅读某个实例的最新回答，请运行 'fnk-swarm result <编号>'（摘要；加 --full 显示全文）。绝不要读取代理的会话记录（例如 ~/.claude）：此命令已取代它们。",
+        "orchestrator.cmd_wait": "要等待实例，请只运行一次 'fnk-swarm wait <编号>'（不写编号则等待全部），并把 shell 超时设为 600000 毫秒：它会阻塞到实例完成，并直接显示结果。绝不要循环检查进度。",
         "orchestrator.guided": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -1380,6 +1387,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "現在のインスタンス（番号 · 名前、エージェント）：",
         "orchestrator.no_instances": "現在、インスタンスはありません。",
         "orchestrator.cmd_result": "インスタンスの最新の回答を読むには 'fnk-swarm result <番号>' を実行してください（要約。--full で全文）。エージェントの記録（~/.claude など）は決して読まないでください。このコマンドがその代わりです。",
+        "orchestrator.cmd_wait": "インスタンスを待つには 'fnk-swarm wait <番号>' を 1 回だけ実行してください（番号なしで全部）。シェルのタイムアウトは 600000 ms にします。終わるまで待ち、そのまま結果を表示します。進み具合をループで確認しないでください。",
         "orchestrator.guided": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1553,6 +1561,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.instances": "현재 인스턴스(번호 · 이름, 에이전트):",
         "orchestrator.no_instances": "현재 인스턴스가 없습니다.",
         "orchestrator.cmd_result": "인스턴스의 마지막 답변을 읽으려면 'fnk-swarm result <번호>' 를 실행하세요(요약, --full 을 붙이면 전문). 에이전트 기록(~/.claude 등)은 절대 읽지 마세요. 이 명령이 그것을 대신합니다.",
+        "orchestrator.cmd_wait": "인스턴스를 기다리려면 'fnk-swarm wait <번호>' 를 한 번만 실행하세요(번호가 없으면 전체). 셸 제한 시간은 600000 ms 로 두세요. 끝날 때까지 기다렸다가 결과까지 보여 줍니다. 진행 상황을 반복해서 확인하지 마세요.",
         "orchestrator.guided": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
@@ -1622,8 +1631,8 @@ def default_orchestrator_prompt(lang: str, mode: str) -> str:
 
 # O que o Orquestrador pode rodar em cada modo. Vai junto de qualquer prompt, inclusive o do usuário.
 _COMMAND_RULES = {
-    "guided": ("orchestrator.cmd_result",),
-    "autonomous": ("orchestrator.cmd_result",),
+    "guided": ("orchestrator.cmd_result", "orchestrator.cmd_wait"),
+    "autonomous": ("orchestrator.cmd_result", "orchestrator.cmd_wait"),
 }
 
 
