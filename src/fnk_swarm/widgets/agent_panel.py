@@ -16,7 +16,7 @@ que retoma a mesma conversa (`--session-id` na primeira vez, `--resume` depois).
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
@@ -36,6 +36,7 @@ from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
 from fnk_swarm.core.results import TurnResult, read_usage
+from fnk_swarm.core.shared import Seed
 from fnk_swarm.core.slash import parse_local
 from fnk_swarm.core.stream import (
     Step,
@@ -249,6 +250,8 @@ class AgentPanel(Vertical):
         autonomous: bool = False,
         rule: Callable[[], str] | None = None,
         saver: Callable[[str], str] | None = None,
+        seed: Callable[[AgentSpec], Awaitable[Seed | None]] | None = None,
+        forget_seed: Callable[[Seed], None] = lambda seed: None,
     ) -> None:
         super().__init__(id=f"panel-{session.id}")
         self.session = session
@@ -258,6 +261,9 @@ class AgentPanel(Vertical):
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
         self.rule = rule  # só o Orquestrador: devolve a regra da config atual
         self.saver = saver  # agente -> regra de economia da config atual ("" = desligada)
+        self.seed = seed  # contexto inicial compartilhado, para começar uma conversa
+        self.forget_seed = forget_seed
+        self.options: tuple[str, ...] = ()  # argumentos próprios desta sessão
         # (conversa, regra) que o agente já recebeu, uma entrada por tipo de regra.
         self._rules_sent: dict[str, tuple[str, str]] = {}
         self._next_agent: AgentSpec | None = None  # troca pedida com uma tarefa em curso
@@ -600,7 +606,7 @@ class AgentPanel(Vertical):
         session = self.session
         message, rules = self._compose_message(prompt)
         run = {"session": session.agent_session, "first_run": first_run, "autonomous": self.autonomous,
-               "guided": self.rule is not None}
+               "guided": self.rule is not None, "options": self.options}
         argv = self.spec.argv(message, **run)
         self._note(tr(self, "terminal.starting", agent=session.agent))
         # Com `prompt_via == "arg"` a linha de comando leva a mensagem: a tela mostra só o pedido.
@@ -633,7 +639,12 @@ class AgentPanel(Vertical):
         # CLI recusa tanto `--resume` do que não existe quanto `--session-id` repetido: aí, na
         # recusa (o processo sai sem começar a vez), vale uma tentativa do outro jeito.
         resume = self._conversation == session.agent_session
-        turn, rules = await self._live_turn(prompt, resume, reply)
+        seed = await self.seed(self.spec) if self.seed and first_run and not resume else None
+        turn, rules = await self._live_turn(prompt, resume, reply, seed)
+        if seed is not None and self._refused(turn):  # a semente sumiu: começa do jeito comum
+            self.forget_seed(seed)
+            await self._stop_live()
+            turn, rules = await self._live_turn(prompt, resume, reply)
         if not turn.started and not first_run and self._refused(turn):
             lines, self._raw_lines = self._raw_lines or [], []
             if resume:  # o agente perdeu a conversa: começa outra, com as regras de novo
@@ -671,11 +682,13 @@ class AgentPanel(Vertical):
     def _refused(turn: Turn) -> bool:
         return not turn.started and (turn.result is None or bool(turn.result.get("is_error")))
 
-    async def _live_turn(self, prompt: str, resume: bool, reply: Reply) -> tuple[Turn, dict[str, str]]:
+    async def _live_turn(self, prompt: str, resume: bool, reply: Reply,
+                         seed: Seed | None = None) -> tuple[Turn, dict[str, str]]:
         """Envia a mensagem e espera o fim da vez, reaproveitando o processo quando dá."""
         session = self.session
         self._live_reply = reply
-        run = {"session": session.agent_session, "autonomous": self.autonomous, "guided": self.rule is not None}
+        run = {"session": session.agent_session, "autonomous": self.autonomous, "guided": self.rule is not None,
+               "options": self.options}
         key = self.spec.argv("", first_run=False, **run)
         if self._live is not None and (not self._live.running or self._live_key != key):
             await self._stop_live()
@@ -683,7 +696,7 @@ class AgentPanel(Vertical):
         if self._live is None:
             if self._live_stops:  # o processo parado ainda pode estar gravando a conversa
                 await asyncio.wait(self._live_stops)
-            argv = self.spec.argv("", first_run=not resume, **run)
+            argv = self.spec.argv("", first_run=not resume, seed=seed.id if seed else "", **run)
             self._note(tr(self, "terminal.starting", agent=session.agent))
             self._note(f"$ {display_command(argv)}")
             self._raw_lines = []
@@ -697,7 +710,7 @@ class AgentPanel(Vertical):
         if self._refused(turn):
             if reused:  # o processo morreu parado, antes de ler a mensagem: ela vai para um novo
                 await self._stop_live()
-                return await self._live_turn(prompt, resume, reply)
+                return await self._live_turn(prompt, resume, reply, seed)
             await self._stop_live(keep=True)  # junta o que o CLI ainda tinha a dizer no stderr
         return turn, rules
 

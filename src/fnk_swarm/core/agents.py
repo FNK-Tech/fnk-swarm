@@ -54,6 +54,8 @@ class AgentSpec:
     # Continuação da conversa por sessão ("{session}" vira o UUID da sessão).
     first_run_args: tuple[str, ...] = ()
     next_run_args: tuple[str, ...] = ()
+    # Conversa nova que parte de uma semente (`core/shared.py`); vazio = o CLI não sabe bifurcar.
+    fork_args: tuple[str, ...] = ()
     # Extras só para o Orquestrador: no modo autônomo (criar, apagar e ler instâncias)...
     autonomous_args: tuple[str, ...] = ()
     # ...e no guiado (só ler).
@@ -63,10 +65,12 @@ class AgentSpec:
     live_args: tuple[str, ...] = ()
 
     def argv(self, prompt: str, *, session: str = "", first_run: bool = True,
-             autonomous: bool = False, guided: bool = False) -> list[str]:
+             autonomous: bool = False, guided: bool = False, seed: str = "",
+             options: Sequence[str] = ()) -> list[str]:
         """Linha de comando de uma tarefa (o prompt entra aqui só se `prompt_via == "arg"`)."""
-        session_args = self.first_run_args if first_run else self.next_run_args
-        args = [*self.args, *(a.replace("{session}", session) for a in session_args), *self.live_args]
+        session_args = self.next_run_args if not first_run else self.fork_args if seed else self.first_run_args
+        session_args = tuple(a.replace("{session}", session).replace("{seed}", seed) for a in session_args)
+        args = [*self.args, *session_args, *self.live_args, *options]
         if autonomous:
             args.extend(self.autonomous_args)
         elif guided:
@@ -88,6 +92,7 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
+        fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
         autonomous_args=_allow("new", "delete", "spawn", "send", "resume", *READ_COMMANDS), guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
     ),

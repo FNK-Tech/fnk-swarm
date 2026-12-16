@@ -38,6 +38,7 @@ FIELD_LABELS = {
     "lbl-agent": "settings.default_agent",
     "lbl-autostart": "settings.auto_start",
     "lbl-updates": "settings.check_updates",
+    "lbl-share": "settings.share_context",
     "lbl-saver": "settings.token_saver",
     "lbl-mode": "settings.mode",
     "lbl-autosend": "settings.guided_auto_send",
@@ -95,6 +96,9 @@ class SettingsView(VerticalScroll):
         with Horizontal(classes="switch-row"):
             yield Switch(c.check_updates, id="set-updates")
             yield Label(id="lbl-updates", classes="switch-label")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.share_context, id="set-share")
+            yield Label(id="lbl-share", classes="switch-label")
         yield Label(id="lbl-saver", classes="field-label")
         for name, switch in self.saver_switches.items():
             with Horizontal(classes="switch-row -saver"):
@@ -168,6 +172,7 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-response", Input).value = config.response_color
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
         self.query_one("#set-updates", Switch).value = config.check_updates
+        self.query_one("#set-share", Switch).value = config.share_context
         for name, switch in self.saver_switches.items():
             switch.value = name in config.token_saver_agents
         self.query_one("#set-autosend", Switch).value = config.guided_auto_send
@@ -214,6 +219,7 @@ class SettingsView(VerticalScroll):
             self.notify(tr(self, "notify.invalid_response_color"), severity="error")
             return None
         return AppConfig.from_dict({
+            **self.config.to_dict(),  # o que não tem campo aqui fica como está
             "language": self.query_one("#set-language", Select).value,
             "theme_preset": preset,
             "custom_accent": accent,
@@ -221,6 +227,7 @@ class SettingsView(VerticalScroll):
             "default_agent": self.query_one("#set-agent", Select).value,
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
             "check_updates": self.query_one("#set-updates", Switch).value,
+            "share_context": self.query_one("#set-share", Switch).value,
             "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
             "guided_auto_send": self.query_one("#set-autosend", Switch).value,

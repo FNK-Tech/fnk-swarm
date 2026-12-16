@@ -118,6 +118,8 @@ class AppConfig:
     default_agent: str = DEFAULT_AGENT
     auto_start_orchestrator: bool = True
     check_updates: bool = True
+    # Sessões do Claude partem de um contexto inicial comum, pago uma vez (`core/shared.py`).
+    share_context: bool = True
     token_saver_agents: tuple[str, ...] = ()  # agentes que recebem a regra de economia; vazio = desligado
     orchestrator_mode: OrchestratorMode = "guided"
     guided_auto_send: bool = False  # modo guiado: os blocos ```send da resposta vão para as instâncias
@@ -176,6 +178,7 @@ class AppConfig:
         agent = raw.get("default_agent")
         auto = raw.get("auto_start_orchestrator")
         updates = raw.get("check_updates")
+        share = raw.get("share_context")
         mode = raw.get("orchestrator_mode")
         auto_send = raw.get("guided_auto_send")
         prompt = raw.get("orchestrator_prompt")
@@ -187,6 +190,7 @@ class AppConfig:
             default_agent=agent.strip() if isinstance(agent, str) and agent.strip() else d.default_agent,
             auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
             check_updates=updates if isinstance(updates, bool) else d.check_updates,
+            share_context=share if isinstance(share, bool) else d.share_context,
             token_saver_agents=_agent_names(raw.get("token_saver_agents")),
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
             guided_auto_send=auto_send if isinstance(auto_send, bool) else d.guided_auto_send,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,13 @@ from pathlib import Path
 sys.stdin.reconfigure(encoding="utf-8")
 mode, session = sys.argv[1], sys.argv[2]
 store = Path(os.environ["FAKE_STORE"]) / session
+if "--fork-session" in sys.argv:  # conversa nova que começa com a história da outra
+    origin, session = store, sys.argv[sys.argv.index("--session-id") + 1]
+    if not origin.exists():
+        print("No conversation found", file=sys.stderr, flush=True)
+        sys.exit(1)
+    mode, store = "--session-id", store.parent / session
+    history = origin.read_text(encoding="utf-8")
 
 def emit(**event):
     print(json.dumps(event), flush=True)
@@ -93,6 +101,8 @@ if mode == "--resume" and not store.exists():
     refuse("No conversation found")
 if mode == "--session-id" and store.exists():
     refuse("already in use")
+if "--fork-session" in sys.argv:
+    store.write_text(history, encoding="utf-8")
 emit(type="system", subtype="hook_started")
 folding = False
 for line in sys.stdin:
@@ -160,6 +170,7 @@ for line in sys.stdin:
 LIVE = AgentSpec("live", sys.executable, ("-c", LIVE_SCRIPT),
                  first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
                  autonomous_args=("--auto",), live_args=("--live",))
+FORKS = replace(LIVE, name="forks", fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"))
 MISSING = AgentSpec("ghost", "definitely-not-a-real-agent-xyz")
 AGENTS = (FAKE, MISSING)
 

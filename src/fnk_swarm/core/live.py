@@ -106,6 +106,12 @@ class LiveAgent:
         """Nada mais chega aos callbacks: o que o processo disser enquanto morre não interessa."""
         self._muted = True
 
+    async def finish(self, timeout: float = 5.0) -> None:
+        """Fim da conversa: fecha o stdin e deixa o processo sair sozinho, com tudo gravado."""
+        self._proc.close_stdin_nowait()
+        if self._reader is not None:
+            await asyncio.wait({self._reader}, timeout=timeout)
+
     async def stop(self) -> None:
         """Encerra o processo e o leitor. Pode ser chamado mais de uma vez."""
         if self._proc.running:

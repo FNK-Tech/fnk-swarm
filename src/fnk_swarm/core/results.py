@@ -110,6 +110,14 @@ def is_open(data_dir: Path, app_id: str) -> bool:
     return _folder(data_dir, app_id).is_dir()
 
 
+def settings_file(data_dir: Path, app_id: str, name: str, settings: Mapping[str, object]) -> Path:
+    """Opções de uma sessão para o `--settings` do agente: em arquivo, porque um `.cmd` do Windows
+    recusa aspas em argumentos. Some com a pasta do app."""
+    path = ensure_data_dir(_folder(data_dir, app_id)) / f"settings-{name}.json"
+    write_json(path, settings)
+    return path
+
+
 def publish(data_dir: Path, app_id: str, record: Record) -> None:
     write_json(_folder(data_dir, app_id) / f"{record.number}.json", asdict(record))
 

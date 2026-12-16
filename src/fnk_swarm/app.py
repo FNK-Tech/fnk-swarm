@@ -40,6 +40,7 @@ from fnk_swarm.core.i18n import command_rules, t
 from fnk_swarm.core.limits import RESUME_GRACE, clock
 from fnk_swarm.core.models import Message, Role, Session, SessionKind, SessionStatus, instance_name
 from fnk_swarm.core.prompts import SendBlock, extract_sends
+from fnk_swarm.core.shared import Seed, SharedContext, instruction_excludes
 from fnk_swarm.styles import MAIN_CSS
 from fnk_swarm.styles.theme import make_theme, secondary_for
 from fnk_swarm.widgets import (
@@ -173,6 +174,7 @@ class FnkSwarmApp(App[None]):
         self.sessions: dict[str, Session] = {}  # na ordem da sidebar
         self.app_id = uuid4().hex  # desta execução: separa os pedidos de cada app na fila única
         self._drain_lock = asyncio.Lock()
+        self.shared = SharedContext()
         # Envio automático do modo guiado: mensagens à espera de cada instância (id -> textos).
         self._outbox: dict[str, deque[str]] = {}
         self._ended: dict[str, Message] = {}  # id -> última resposta cujo fim já foi tratado
@@ -290,7 +292,8 @@ class FnkSwarmApp(App[None]):
         self.set_interval(RESUME_CHECK_SECONDS, self.resume_due)
         self._start_update_check()
 
-    def on_unmount(self) -> None:
+    async def on_unmount(self) -> None:
+        await self.shared.close()
         if self.poll_spawn and self.settings.data_dir is not None:
             results.close_board(self.settings.data_dir, self.app_id)
 
@@ -455,7 +458,7 @@ class FnkSwarmApp(App[None]):
         panel = AgentPanel(session, spec_for(agent, self.agent_specs), cwd=self.cwd, env=self.agent_env(),
                            autonomous=autonomous,
                            rule=self.orchestrator_rule if orchestrator else None,
-                           saver=self.token_saver_rule)
+                           saver=self.token_saver_rule, seed=self._seed_for, forget_seed=self.shared.forget)
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
         if number is not None:
             await panel.header.mount(Label(f"{number} ·", classes="session-number"), before="#session-info")
@@ -469,6 +472,23 @@ class FnkSwarmApp(App[None]):
             await panel.send(prompt)
         self._publish(session)
         return session
+
+    async def _seed_for(self, spec: AgentSpec) -> Seed | None:
+        """Semente do contexto comum, ou None (desligado, CLI sem bifurcação, falha)."""
+        if not self.config.share_context or not spec.fork_args or self.cwd is None:
+            return None
+        return await self.shared.get(lambda session: spec.argv("", session=session), self.cwd, self.agent_env())
+
+    async def _set_options(self, session: Session, panel: AgentPanel) -> None:
+        """Argumentos próprios da instância: não repetir as instruções que a semente já traz."""
+        tree, data_dir = session.worktree, self.settings.data_dir
+        if tree is None or data_dir is None or not self.config.share_context or not panel.spec.fork_args:
+            return
+        excludes = await asyncio.to_thread(instruction_excludes, tree.repo, tree.path)
+        if excludes:
+            with suppress(OSError):
+                path = results.settings_file(data_dir, self.app_id, session.id, {"claudeMdExcludes": excludes})
+                panel.options = ("--settings", str(path))
 
     def _show_number(self, session: Session) -> None:
         """Número no cabeçalho do terminal, quando o título não o mostra."""
@@ -502,6 +522,7 @@ class FnkSwarmApp(App[None]):
             self.notify(failure, severity="warning", markup=False)
         if tree:
             panel.cwd = tree.cwd
+            await self._set_options(session, panel)
         panel._note(t("worktree.folder", self.language, path=panel.cwd))
         if branch:
             panel._note(t("worktree.branch", self.language, branch=branch))
