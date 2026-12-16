@@ -244,6 +244,7 @@ class Host:
     def _input(self, client: Client, data: bytes) -> None:
         if self.driver is None:
             return
+        self._tick(client)  # um Esc já vencido não se junta a esta tecla (viraria Alt+tecla)
         for message in client.parser.feed(client.decode(data)):
             self.driver.process_message(message)
         # Um Esc sozinho só se distingue do começo de uma sequência pelo tempo.

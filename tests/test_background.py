@@ -182,8 +182,10 @@ def test_work_goes_on_while_closed_and_reopening_shows_it(swarm):
 
     again.type_task("recall")  # mesma conversa, mesmo processo do agente
     again.expect("recall: ")
+    again.read()
+    shown = len(again.raw)
     again.keys("\x1b")
-    time.sleep(0.4)
+    wait(lambda: again.read() and "NORMAL" in _ESCAPES.sub("", again.raw[shown:]), "voltar ao NORMAL")
     again.keys("q")
     assert again.wait_exit() == 0 and alive(agent)
 
