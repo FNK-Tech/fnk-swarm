@@ -1249,9 +1249,10 @@ def run_update() -> int:
     if argv is None:
         print(f"fnk-swarm: uv not found in PATH. Install uv and run: {manual}", file=sys.stderr)
         return 1
-    print(f"$ {manual}")
-    code = subprocess.run(argv, check=False).returncode
-    if code != 0:  # no Windows o .exe em uso pode travar a troca: rode de novo com o app fechado
+    print(f"$ {manual}", flush=True)
+    with update.executables_aside():
+        code = subprocess.run(argv, check=False).returncode
+    if code != 0:
         print(f"fnk-swarm: update failed (code {code}). Close FNK Swarm and run: {manual}",
               file=sys.stderr)
     elif background.SUPPORTED:

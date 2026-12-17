@@ -22,6 +22,10 @@
   uv guarda o commit). `main()` liga `check_updates=True`; o app roda `git ls-remote` numa thread
   (sem prompt de senha, timeout 8 s, cache de 1 dia em `update-check.json`) e, se o commit difere,
   mostra `↑ <footer.update>` no rodapé + notificação. Falha = silêncio. Testes nunca vão à rede.
+- **`fnk-swarm update` no Windows**: quem roda o comando é o Python do ambiente que o uv vai apagar, e o
+  Windows não apaga nem sobrescreve `.exe` em uso (a instalação ficava sem os pacotes).
+  `update.executables_aside` renomeia os `.exe` do ambiente e o do PATH (`*.exe.fnk-swarm-old-*`) antes de
+  chamar o uv, devolve os que ele não recriar e apaga as sobras na atualização seguinte.
 - CI: além do pytest, `uv build`, `uv tool install dist/*.whl` e `fnk-swarm --version` numa pasta
   vazia fora do repo, conferindo que o `main.tcss` foi no wheel (Ubuntu, Windows e macOS).
 - README em **português** no `README.md` (principal, também é o `readme` do pacote) e nos outros
