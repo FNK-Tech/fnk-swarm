@@ -291,6 +291,7 @@ async def test_result_tells_where_the_work_is_and_merge_brings_it(board_app, rep
         code, text = await asyncio.to_thread(cli, "merge", "1")
         assert code == 2 and "has not finished" in text
         await asyncio.to_thread(cli, "new", "--main", "--name", "aqui")
+        await until(lambda: record_of(app, 2).state == "idle")  # a pasta é definida em segundo plano
         code, text = await asyncio.to_thread(cli, "merge", "2")
         assert code == 2 and "nothing to merge" in text
         assert (await asyncio.to_thread(cli, "merge", "9"))[0] == 2

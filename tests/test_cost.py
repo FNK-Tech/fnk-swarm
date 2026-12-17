@@ -53,6 +53,8 @@ async def test_seed_cost_is_counted_once(tmp_path, board_app):  # noqa: F811
         for session in sessions:
             await finished(app, session, "oi")
             assert session.cost == 0.25  # o agente informou 0.50: 0.25 eram da semente
+        # O fim da vez é publicado por mensagem, um pouco depois de a sessão ficar livre.
+        await until(lambda: len(results.read_costs(app.settings.data_dir, app.app_id)) == 3)
         rows = results.read_costs(app.settings.data_dir, app.app_id)
         assert [r.name for r in rows] == ["1 · instance 1", "2 · instance 2", "shared context"]
         assert sum(r.cost for r in rows) == 0.75
