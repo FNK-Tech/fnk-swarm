@@ -11,7 +11,7 @@ from textual.widgets import Input
 from fnk_swarm.app import FnkSwarmApp, main
 from fnk_swarm.core import spawn
 from fnk_swarm.core.config import AppConfig, Settings, load_config
-from fnk_swarm.core.i18n import LANGUAGES, default_orchestrator_prompt, t
+from fnk_swarm.core.i18n import command_rules, LANGUAGES, default_orchestrator_prompt, t
 from fnk_swarm.core.legacy_prompts import LEGACY_PROMPTS
 from fnk_swarm.core.models import Session, SessionKind, SessionStatus
 from fnk_swarm.core.paths import spawn_queue_dir
@@ -308,7 +308,7 @@ async def test_rule_lists_instances_and_is_resent_only_when_list_changes(recorde
     header = t("orchestrator.instances", "en")
 
     def rule(*rows: str) -> str:
-        return "RULE\n\n" + ("\n".join([header, *rows]) if rows else t("orchestrator.no_instances", "en"))
+        return f"RULE\n\n{command_rules('en', 'guided')}\n\n" + ("\n".join([header, *rows]) if rows else t("orchestrator.no_instances", "en"))
 
     async with app.run_test(size=WIDE) as pilot:
         orch = app.panel_for(app.orchestrator)
@@ -329,10 +329,11 @@ async def test_rule_lists_instances_and_is_resent_only_when_list_changes(recorde
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_old_autonomous_prompt_migrates(tmp_path, lang):
+@pytest.mark.parametrize(("version", "expected"), [(1, "fnk-swarm spawn"), (2, "fnk-swarm new")])
+def test_old_autonomous_prompt_migrates(tmp_path, lang, version, expected):
     path = tmp_path / "config.json"
-    old = LEGACY_PROMPTS[lang]["autonomous"][-1]
-    assert "fnk-swarm spawn" in old
+    old = LEGACY_PROMPTS[lang]["autonomous"][version]
+    assert expected in old
     raw = {**AppConfig(language=lang, orchestrator_mode="autonomous").to_dict(), "orchestrator_prompt": old}
     path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     assert load_config(path).orchestrator_prompt == default_orchestrator_prompt(lang, "autonomous")

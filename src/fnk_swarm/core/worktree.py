@@ -2,6 +2,7 @@
 
 Os worktrees ficam em `<user_data_dir>/worktrees/<repo>-<hash>/<slug>`, na branch `fnk/<slug>`
 criada do HEAD atual. `remove` nunca usa `--force`: na dúvida, a pasta e a branch ficam.
+`merge` traz as mudanças para o checkout original, sem commit: ou tudo se aplica, ou nada muda.
 
 Funções bloqueantes (chamam o git): na TUI, use `asyncio.to_thread`.
 """
@@ -13,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import unicodedata
 from dataclasses import dataclass
@@ -31,7 +33,7 @@ _create_lock = threading.Lock()  # duas instâncias ao mesmo tempo não disputam
 
 
 class WorktreeError(RuntimeError):
-    """Não deu para criar. `reason`: no_git | not_repo | no_commit | no_data_dir | failed."""
+    """Não deu para criar ou juntar. `reason`: no_git | not_repo | no_commit | no_data_dir | conflict | failed."""
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(detail or reason)
@@ -56,7 +58,7 @@ class Removal:
     branch_removed: bool
 
 
-def _git(cwd: Path, *args: str, timeout: float = TIMEOUT) -> subprocess.CompletedProcess[str]:
+def _git(cwd: Path, *args: str, timeout: float = TIMEOUT, index: Path | None = None) -> subprocess.CompletedProcess[str]:
     git = shutil.which("git")
     if git is None:
         raise WorktreeError("no_git")
@@ -64,6 +66,8 @@ def _git(cwd: Path, *args: str, timeout: float = TIMEOUT) -> subprocess.Complete
     env = {k: v for k, v in os.environ.items()
            if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"}}
     env |= {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}  # sem perguntas; mensagens em inglês
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
     try:
         return subprocess.run(
             [git, *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
@@ -130,6 +134,7 @@ def create(cwd: Path, data_dir: Path | None, name: str) -> Worktree:
             if not path.exists() and not _branch_exists(repo, branch):
                 break
         tree = Worktree(path, path, branch, base, repo)
+        _git(repo, "update-ref", "-d", _merged_ref(tree))  # sobra de uma instância antiga de mesmo nome
         try:
             added = _git(repo, "worktree", "add", "-b", branch, str(path), base, timeout=CHECKOUT_TIMEOUT)
             error = _last_line(added.stderr) if added.returncode != 0 else None
@@ -176,6 +181,70 @@ def remove(tree: Worktree) -> Removal:
         if ahead.returncode != 0 or ahead.stdout.strip() != "0":
             return Removal(True, False)
         deleted = _git(tree.repo, "branch", "-D", tree.branch)
+        _git(tree.repo, "update-ref", "-d", _merged_ref(tree))
         return Removal(True, deleted.returncode == 0)
     except (WorktreeError, OSError):
         return Removal(path_removed, False)
+
+
+# ---------- trazer as mudanças ----------
+
+
+def _merged_ref(tree: Worktree) -> str:
+    """Guarda o que o último `merge` trouxe, para o próximo trazer só o que veio depois."""
+    return f"refs/fnk-swarm/merged/{tree.path.name}"
+
+
+def _checked(cwd: Path, *args: str, index: Path | None = None) -> str:
+    done = _git(cwd, *args, timeout=CHECKOUT_TIMEOUT, index=index)
+    if done.returncode != 0:
+        raise WorktreeError("failed", _last_line(done.stderr))
+    return done.stdout.strip()
+
+
+def _pending(tree: Worktree, tmp: Path) -> tuple[str, str]:
+    """(de onde partir, estado atual da pasta): commits, alterações e arquivos novos; os ignorados não.
+
+    Usa um índice temporário: o da instância não muda.
+    """
+    index = tmp / "index"
+    _checked(tree.path, "read-tree", "HEAD", index=index)
+    _checked(tree.path, "add", "--all", index=index)
+    current = _checked(tree.path, "write-tree", index=index)
+    merged = _git(tree.repo, "rev-parse", "--verify", "--quiet", _merged_ref(tree))
+    if merged.returncode == 0:
+        return merged.stdout.strip(), current
+    head = _checked(tree.repo, "rev-parse", "HEAD")
+    common = _git(tree.path, "merge-base", "HEAD", head)
+    return common.stdout.strip() if common.returncode == 0 else tree.base, current
+
+
+def _names(tree: Worktree, start: str, current: str) -> list[str]:
+    out = _checked(tree.path, "-c", "core.quotePath=false", "diff-tree", "-r", "--name-status", start, current)
+    return [line.replace("\t", " ", 1) for line in out.splitlines()]
+
+
+def changes(tree: Worktree) -> list[str]:
+    """`M caminho`, `A caminho`... do que a instância mudou e ainda não foi trazido."""
+    with tempfile.TemporaryDirectory() as tmp:
+        return _names(tree, *_pending(tree, Path(tmp)))
+
+
+def merge(tree: Worktree) -> list[str]:
+    """Aplica as mudanças da instância no checkout original, sem commit. Devolve os arquivos.
+
+    `git apply` é tudo ou nada: com conflito, levanta WorktreeError("conflict") e nada muda.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        start, current = _pending(tree, Path(tmp))
+        names = _names(tree, start, current)
+        if not names:
+            return []
+        patch = Path(tmp) / "patch"  # arquivo, e não stdout: o conteúdo pode não ser UTF-8
+        _checked(tree.path, "diff-tree", "-r", "-p", "--binary", "--full-index", "--no-ext-diff", "--no-textconv",
+                 "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={patch}", start, current)
+        applied = _git(tree.repo, "apply", "--whitespace=nowarn", str(patch), timeout=CHECKOUT_TIMEOUT)
+        if applied.returncode != 0:
+            raise WorktreeError("conflict", applied.stderr.strip())
+        _checked(tree.repo, "update-ref", _merged_ref(tree), current)
+        return names

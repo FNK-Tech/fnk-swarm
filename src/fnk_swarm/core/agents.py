@@ -54,34 +54,62 @@ class AgentSpec:
     # Continuação da conversa por sessão ("{session}" vira o UUID da sessão).
     first_run_args: tuple[str, ...] = ()
     next_run_args: tuple[str, ...] = ()
-    # Extras só para o Orquestrador no modo autônomo (liberar `fnk-swarm spawn`).
+    # Conversa nova que parte de uma semente (`core/shared.py`); vazio = o CLI não sabe bifurcar.
+    fork_args: tuple[str, ...] = ()
+    # Extras só para o Orquestrador: no modo autônomo (criar, apagar e ler instâncias)...
     autonomous_args: tuple[str, ...] = ()
+    # ...e no guiado (só ler).
+    guided_args: tuple[str, ...] = ()
+    # Escolhas por instância: modelo ("{model}") e, no diálogo, os apelidos oferecidos.
+    model_args: tuple[str, ...] = ()
+    models: tuple[str, ...] = ()
+    # Sem nenhum servidor MCP; vazio = o CLI não tem a opção (nem a lista em `--settings`).
+    no_mcp_args: tuple[str, ...] = ()
+    # Orquestrador enxuto: sem MCP nem skills, só com as ferramentas de comando e leitura.
+    lean_args: tuple[str, ...] = ()
     # Um processo por sessão, vivo entre mensagens: argumentos que ligam o stream-json nos dois
     # sentidos. Vazio = um processo por tarefa.
     live_args: tuple[str, ...] = ()
 
     def argv(self, prompt: str, *, session: str = "", first_run: bool = True,
-             autonomous: bool = False) -> list[str]:
+             autonomous: bool = False, guided: bool = False, seed: str = "",
+             options: Sequence[str] = ()) -> list[str]:
         """Linha de comando de uma tarefa (o prompt entra aqui só se `prompt_via == "arg"`)."""
-        session_args = self.first_run_args if first_run else self.next_run_args
-        args = [*self.args, *(a.replace("{session}", session) for a in session_args), *self.live_args]
+        session_args = self.next_run_args if not first_run else self.fork_args if seed else self.first_run_args
+        session_args = tuple(a.replace("{session}", session).replace("{seed}", seed) for a in session_args)
+        args = [*self.args, *session_args, *self.live_args, *options]
         if autonomous:
             args.extend(self.autonomous_args)
+        elif guided:
+            args.extend(self.guided_args)
         if self.prompt_via == "arg":
             args.append(prompt)
         return resolve_argv(self.command, args)
+
+
+# Subcomandos que só leem o estado das instâncias.
+READ_COMMANDS = ("result", "wait", "cost")
+
+
+def _allow(*commands: str) -> tuple[str, ...]:
+    return ("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in commands))
 
 
 KNOWN_AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
-        autonomous_args=("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in ("new", "delete", "spawn"))),
+        fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
+        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", "merge", *READ_COMMANDS),
+        guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
+        model_args=("--model", "{model}"), models=("haiku", "sonnet", "opus"),
+        no_mcp_args=("--strict-mcp-config",),
+        lean_args=("--strict-mcp-config", "--disable-slash-commands", "--tools", "Bash,Read"),
     ),
-    AgentSpec("opencode", "opencode", ("run",), description="OpenCode"),
+    AgentSpec("opencode", "opencode", ("run",), description="OpenCode", model_args=("--model", "{model}")),
     AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI"),
-    AgentSpec("gemini", "gemini", (), description="Gemini CLI"),
+    AgentSpec("gemini", "gemini", (), description="Gemini CLI", model_args=("--model", "{model}")),
     AgentSpec("aider", "aider", ("--message",), prompt_via="arg", description="Aider"),
 )
 

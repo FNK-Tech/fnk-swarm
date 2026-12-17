@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from rich.cells import cell_len
 from textual import events, on
@@ -32,8 +32,13 @@ class AgentDialog(ModalScreen):
     BINDINGS = [Binding("escape", "cancel", "Cancel", show=False)]
     return_focus = ""
 
-    def __init__(self, agents: Sequence[tuple[str, str]], agent: str) -> None:
+    def __init__(self, agents: Sequence[tuple[str, str]], agent: str,
+                 models: Mapping[str, Sequence[str]] | None = None) -> None:
+        """`models`: modelos de cada agente que aceita escolher modelo e servidores MCP."""
         super().__init__()
+        self.models = models or {}
+        self.model = ""  # "" = padrão do CLI
+        self.mcp = "all"
         self.agents = list(agents)
         self.agent = agent
         self.worktree = True
@@ -46,6 +51,29 @@ class AgentDialog(ModalScreen):
             yield Label(tr(self, "dialog.workspace"), classes="agent-label")
             yield Select([(tr(self, "dialog.worktree"), True), (tr(self, "dialog.current_folder"), False)],
                          value=True, allow_blank=False, compact=True, id="workspace-select")
+        if not self.models:
+            return
+        with Horizontal(classes="agent-row -next -profile"):
+            yield Label(tr(self, "dialog.model"), classes="agent-label")
+            yield Select(self._model_options(), value="", allow_blank=False, compact=True, id="model-select")
+        with Horizontal(classes="agent-row -next -profile"):
+            yield Label("MCP:", classes="agent-label")
+            yield Select([(tr(self, "dialog.mcp_all"), "all"), (tr(self, "dialog.mcp_none"), "none")],
+                         value="all", allow_blank=False, compact=True, id="mcp-select")
+
+    def _model_options(self) -> list[tuple[str, str]]:
+        return [(tr(self, "dialog.model_default"), ""), *((m, m) for m in self.models.get(self.agent, ()))]
+
+    def _show_profile(self) -> None:
+        for row in self.query(".-profile"):
+            row.display = self.agent in self.models
+
+    @property
+    def profile(self) -> tuple[str | None, tuple[str, ...] | None]:
+        """(modelo, servidores MCP) para `add_session`."""
+        if self.agent not in self.models:
+            return None, None
+        return self.model or None, () if self.mcp == "none" else None
 
     def on_resize(self, event: events.Resize) -> None:
         self.query_one(".dialog").set_class(event.size.height < SHORT_HEIGHT, "-short")
@@ -55,8 +83,27 @@ class AgentDialog(ModalScreen):
         event.stop()
         if event.value == self.agent:
             return  # aviso do valor inicial, na montagem
-        self.agent = str(event.value)
+        self.agent, self.model = str(event.value), ""
+        for select in self.query("#model-select").results(Select):
+            with select.prevent(Select.Changed):
+                select.set_options(self._model_options())
+                select.value = ""
+        self._show_profile()
         self.query_one(self.return_focus).focus()
+
+    @on(Select.Changed, "#model-select")
+    def _model_chosen(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.value != self.model:
+            self.model = str(event.value)
+            self.query_one(self.return_focus).focus()
+
+    @on(Select.Changed, "#mcp-select")
+    def _mcp_chosen(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.value != self.mcp:
+            self.mcp = str(event.value)
+            self.query_one(self.return_focus).focus()
 
     @on(Select.Changed, "#workspace-select")
     def _workspace_chosen(self, event: Select.Changed) -> None:
@@ -99,13 +146,15 @@ class PromptScreen(AgentDialog):
     """Novo agente com prompt (N): nome (opcional), prompt inicial e agente.
 
     `Tab` alterna os campos; `Enter` no nome vai para o prompt, no prompt cria o agente.
-    Nome vazio vira o sugerido (`instance N`). Devolve (nome, prompt, agente, worktree) ou None.
+    Nome vazio vira o sugerido (`instance N`). Devolve (nome, prompt, agente, worktree, modelo, MCP)
+    ou None.
     """
 
     return_focus = "#initial-prompt"
 
-    def __init__(self, suggested: str, agents: Sequence[tuple[str, str]], agent: str) -> None:
-        super().__init__(agents, agent)
+    def __init__(self, suggested: str, agents: Sequence[tuple[str, str]], agent: str,
+                 models: Mapping[str, Sequence[str]] | None = None) -> None:
+        super().__init__(agents, agent, models)
         self.suggested = suggested
 
     def compose(self) -> ComposeResult:
@@ -118,12 +167,13 @@ class PromptScreen(AgentDialog):
             yield Label(tr(self, "prompt.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
+        self._show_profile()
         self.query_one("#agent-name", Input).focus()
 
     def on_resize(self, event: events.Resize) -> None:
         super().on_resize(event)
         # O que sobra dos 90% da tela depois das outras linhas do diálogo (ver `.dialog` no TCSS).
-        others = 9 if event.size.height < SHORT_HEIGHT else 14
+        others = (9 if event.size.height < SHORT_HEIGHT else 14) + 2 * (self.agent in self.models)
         self.query_one(PromptArea).styles.max_height = max(3, event.size.height * 9 // 10 - others)
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
@@ -135,7 +185,7 @@ class PromptScreen(AgentDialog):
         if not event.value.strip():
             return  # prompt obrigatório: Enter vazio não fecha
         name = " ".join(self.query_one("#agent-name", Input).value.split()) or self.suggested
-        self.dismiss((name, event.value, self.agent, self.worktree))
+        self.dismiss((name, event.value, self.agent, self.worktree, *self.profile))
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -163,14 +213,15 @@ class NameScreen(AgentDialog):
     """Modal compacto para nomear (n / Ctrl+N) ou renomear (r) uma instância.
 
     Vem pré-preenchido e com o texto todo selecionado: `Enter` aceita o nome sugerido,
-    digitar substitui. Nome vazio volta ao sugerido. Devolve (nome, agente, worktree) ou None
+    digitar substitui. Nome vazio volta ao sugerido. Devolve (nome, agente, worktree, modelo, MCP) ou None
     (`Esc`). Sem `agents` é o modo renomear: não mostra os seletores.
     """
 
     return_focus = "#instance-name"
 
-    def __init__(self, value: str, agents: Sequence[tuple[str, str]] = (), agent: str = "") -> None:
-        super().__init__(agents, agent)
+    def __init__(self, value: str, agents: Sequence[tuple[str, str]] = (), agent: str = "",
+                 models: Mapping[str, Sequence[str]] | None = None) -> None:
+        super().__init__(agents, agent, models)
         self.value = value
 
     def compose(self) -> ComposeResult:
@@ -184,8 +235,9 @@ class NameScreen(AgentDialog):
             yield Label(tr(self, "name.new_hint" if self.agents else "name.hint"), classes="dialog-hint")
 
     def on_mount(self) -> None:
+        self._show_profile()
         self.query_one(Input).focus()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
-        self.dismiss((" ".join(event.value.split()) or self.value, self.agent, self.worktree))
+        self.dismiss((" ".join(event.value.split()) or self.value, self.agent, self.worktree, *self.profile))

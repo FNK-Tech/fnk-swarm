@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm 标志：FNK Tech 的 2×2 印章（F、N、K），橙色格子里是一群智能体节点" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm 标志：蜂巢，六个黑色单元代表智能体，围绕着带终端提示符的橙色单元，即编排器" width="160" height="160">
 </a>
 
 # FNK Swarm
@@ -119,10 +119,23 @@ fnk-swarm
 从脚本或编排器中排队创建一个实例：
 
 ```bash
-fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2 [--any]
+fnk-swarm result 2 [--full]
+fnk-swarm merge 2
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+编排器使用同样的命令：`new` 返回实例编号，`send` 给它新任务，`wait` 等待完成并带回结果，`result` 显示最后一次回答，
+`cost` 按会话汇总 token 和费用（目前只有 Claude Code 提供）。`--model` 和 `--mcp none` 可降低简单任务的成本。
+用量限制耗尽时，Claude 实例会暂停，并在重置后（或用 `resume`）继续同一对话。
+
+`wait` 和 `result` 还会显示文件夹、分支和已更改的文件；`wait --any` 在任一实例完成时立即返回。`merge` 把实例的更改
+带到你的文件夹，不提交；如有冲突，则不做任何更改。之后要删除 worktree，请使用 git：`delete` 会保留有更改的文件夹。
 
 实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 作用于运行它的文件夹中的应用，
 并会保留仍有未完成工作的 worktree。在引导模式下，设置中的自动发送选项可让编排器自行向实例发送消息，
@@ -154,7 +167,7 @@ fnk-swarm stop
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 下一个 / 上一个会话 |
 | `Ctrl+B` | 显示或隐藏侧边栏 |
 | `Ctrl+W` | 对当前会话执行 `d`：确认后删除实例 |
-| `,` | 设置：语言、强调色、回复颜色、默认智能体、按智能体节省 token、编排器模式和提示词（`Ctrl+S` 保存） |
+| `,` | 设置：语言、强调色、回复颜色、默认智能体、按智能体节省 token 和 Ponytail（更少代码）、编排器模式和提示词（`Ctrl+S` 保存） |
 | `?` | 帮助 |
 | `q` / `Ctrl+Q` | 关闭界面；智能体继续在后台运行 |
 

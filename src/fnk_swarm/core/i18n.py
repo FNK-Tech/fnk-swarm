@@ -63,6 +63,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "RUNNING",
         "status.ready": "READY",
         "status.error": "ERROR",
+        "status.paused": "PAUSED",
         "footer.new_agent": "new agent",
         "footer.with_prompt": "with prompt",
         "footer.settings": "settings",
@@ -100,6 +101,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Agent:",
         "dialog.workspace": "Work in:",
         "dialog.worktree": "New worktree",
+        "dialog.model": "Model:",
+        "dialog.model_default": "Agent's default",
+        "dialog.mcp_all": "All servers",
+        "dialog.mcp_none": "None (cheaper)",
         "dialog.current_folder": "Current folder",
         "worktree.preparing": "Creating the git worktree…",
         "worktree.folder": "Folder: {path}",
@@ -142,6 +147,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} finished",
         "terminal.exit_error": "✕ {agent} exited with code {code}",
         "terminal.stopped": "Agent stopped.",
+        "limit.paused": "{name}: paused by the usage limit. It resumes by itself after {time}, in the same conversation.",
+        "limit.paused_unknown": "{name}: paused by the usage limit (resets: {time}). Send a message to continue in the same conversation.",
+        "limit.continue": "The usage limit has been reset. Continue the previous task from where you stopped, without redoing what is done.",
         "terminal.waiting": "{name} is ready. Type a task below.",
         "diff.empty": "No code changes from {name} yet.",
         "notify.busy": "Wait for the agent or press Esc to stop it.",
@@ -155,7 +163,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "not found",
         "settings.auto_start": "Open the Orchestrator session on startup (idle)",
         "settings.check_updates": "Check for updates at startup",
+        "settings.share_context": "Claude: share the initial context between sessions",
+        "settings.lean_orchestrator": "Claude: lean Orchestrator (no MCP or skills)",
         "settings.token_saver": "Token saving: agents that receive the rule",
+        "settings.ponytail": "Ponytail (least code): agents whose instances receive the rule",
         "footer.update": "update",
         "notify.update_available": "Update available: quit and run fnk-swarm update.",
         "settings.mode": "Orchestrator mode",
@@ -172,6 +183,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrator",
         "orchestrator.instances": "Current instances (number · name, agent):",
         "orchestrator.no_instances": "There are no instances right now.",
+        "orchestrator.split": "Every new instance costs a whole context, so use as few as possible. Small work, or steps that depend on each other: one instance. Several instances only for independent parts that are each substantial. The instance does not see this conversation: write a complete prompt, naming the files you already know.",
+        "orchestrator.cmd_send": "To give more work to an existing instance, run 'fnk-swarm send <number> --prompt <instruction>'. It keeps its context and its folder, so prefer it to 'new' when the subject is the same or the work continues.",
+        "orchestrator.cmd_profile": "For Claude instances, 'fnk-swarm new' also takes '--model haiku', which is much cheaper: use it for simple subtasks (searching, reading, mechanical edits), and keep the default model when the task needs judgment. Add '--mcp none' when the task needs no MCP server (browser, external services).",
+        "orchestrator.brief": "You run without the project's instruction files, skills and MCP servers; the instances have them, so leave those details to them. Project summary:\n{brief}",
+        "orchestrator.cmd_resume": "An instance paused by the usage limit resumes by itself, in the same conversation. Never recreate it under another name; to try earlier, run 'fnk-swarm resume <number>'.",
+        "orchestrator.cmd_result": "To read an instance's last answer, run 'fnk-swarm result <number>' (a summary; add --full for the whole text). Never read agent transcripts (such as ~/.claude): this command replaces them.",
+        "orchestrator.cmd_wait": "To wait for instances, run 'fnk-swarm wait <numbers>' once (no numbers: all of them) with a shell timeout of 600000 ms: it blocks until they finish and already prints their results. Never check progress in a loop. The output already has the folder, the branch and the changed files: do not search for them. With several instances, add --any to return as soon as one finishes.",
+        "orchestrator.cmd_merge": "The changes of an instance stay in its own folder. When the user asks to bring them, run 'fnk-swarm merge <number>': it applies them to the current folder without committing, and changes nothing if there is a conflict.",
         "orchestrator.guided": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -182,7 +201,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "For every task, write a line with the recommended instance name (for example: Instance: auth-api) and then put the exact prompt alone inside its own ```text code block, with no explanations or comments inside the block.",
         "settings.guided_auto_send": "Guided: send messages to agents by itself",
-        "orchestrator.auto_send": "Automatic sending is on. This replaces any earlier instruction about how to deliver prompts, including the one about ```text blocks and the one saying the user creates and runs the instances. When the request calls for giving work to an instance, do not ask the user to copy anything: write the exact message alone in a code block whose opening line names the destination, and FNK Swarm delivers it when your answer ends. Open it with ```send 2 to send to existing instance number 2 (use only numbers from the list above), or with ```send new to create an instance, optionally followed by its name, as in ```send new auth-api. Put the opening and closing fences on their own lines, one block per message; if the message itself contains code blocks, use four backticks on the outer fences. Everything in such a block is really sent: for drafts, examples or questions to the user, do not use it. The instances do not see this conversation, and their answers do not come back to you: the user reads them in each terminal.",
+        "orchestrator.auto_send": "Automatic sending is on. This replaces any earlier instruction about how to deliver prompts, including the one about ```text blocks and the one saying the user creates and runs the instances. When the request calls for giving work to an instance, do not ask the user to copy anything: write the exact message alone in a code block whose opening line names the destination, and FNK Swarm delivers it when your answer ends. Open it with ```send 2 to send to existing instance number 2 (use only numbers from the list above), or with ```send new to create an instance, optionally followed by its name, as in ```send new auth-api. Put the opening and closing fences on their own lines, one block per message; if the message itself contains code blocks, use four backticks on the outer fences. Everything in such a block is really sent: for drafts, examples or questions to the user, do not use it. The instances do not see this conversation, and their answers do not come back by themselves: read them with 'fnk-swarm result'.",
         "guided.sent": "→ Sent to {name}:",
         "guided.queued": "→ Waiting for {name} to be free. Queued message:",
         "guided.from_orchestrator": "Message from the Orchestrator:",
@@ -196,16 +215,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "Not sent: the message for \"{target}\" has a code block inside with the same fence, so it may be cut.",
         "guided.over_limit": "Not sent: {count} message(s) over the limit of {limit} per answer.",
         "token_saver.rule": "Save tokens: answer directly, with no introduction or repetition; read only the files you need and do not paste whole files. Never sacrifice correctness, and never omit errors, risks or anything left unverified. If the request asks for detail, give it.",
-        "orchestrator.autonomous": (
-            "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
-            "do not edit, create or delete files, and do not carry out the task yourself. "
-            "Do not analyze the project or start anything on your own: act only on what the user asks for and, "
-            "if the request is unclear, ask first. "
-            "When the user says what they want, split the work into tasks and create the necessary instances "
-            "with the command 'fnk-swarm new --name <name> --prompt <instruction>'. "
-            "Each instance has a fixed number, shown in the list of current instances. "
-            "Delete instances only when the user asks for it, with the command 'fnk-swarm delete <number>'."
-        ),
+        "orchestrator.autonomous": "You are the orchestrator of this FNK Swarm session: you read and coordinate, and the instances make the changes. Do not edit, create or delete files yourself. Act only on what the user asks for and, if the request is unclear, ask first. If the request only needs reading, explaining or planning, do it yourself and answer. If it needs changes, give the work to instances, created with the command 'fnk-swarm new --name <name> --prompt <instruction>', which prints the number of the instance. Delete instances only when the user asks for it, with the command 'fnk-swarm delete <number>'.",
     },
     # --------------------------------------------------------------- Português
     "pt": {
@@ -235,6 +245,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "RODANDO",
         "status.ready": "PRONTO",
         "status.error": "ERRO",
+        "status.paused": "PAUSADA",
         "footer.new_agent": "novo agente",
         "footer.with_prompt": "com prompt",
         "footer.settings": "configurações",
@@ -272,6 +283,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Agente:",
         "dialog.workspace": "Local:",
         "dialog.worktree": "Novo worktree",
+        "dialog.model": "Modelo:",
+        "dialog.model_default": "Padrão do agente",
+        "dialog.mcp_all": "Todos os servidores",
+        "dialog.mcp_none": "Nenhum (mais barato)",
         "dialog.current_folder": "Pasta atual",
         "worktree.preparing": "Criando o git worktree…",
         "worktree.folder": "Pasta: {path}",
@@ -314,6 +329,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} terminou",
         "terminal.exit_error": "✕ {agent} saiu com código {code}",
         "terminal.stopped": "Agente interrompido.",
+        "limit.paused": "{name}: pausada pelo limite de uso. Retoma sozinha depois de {time}, na mesma conversa.",
+        "limit.paused_unknown": "{name}: pausada pelo limite de uso (libera: {time}). Envie uma mensagem para continuar na mesma conversa.",
+        "limit.continue": "O limite de uso foi liberado. Continue a tarefa anterior de onde parou, sem refazer o que já está pronto.",
         "terminal.waiting": "{name} está pronto. Digite uma tarefa abaixo.",
         "diff.empty": "Nenhuma alteração de código de {name} ainda.",
         "notify.busy": "Aguarde o agente ou pressione Esc para pará-lo.",
@@ -327,7 +345,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "não encontrado",
         "settings.auto_start": "Abrir a sessão do Orquestrador ao iniciar (parada)",
         "settings.check_updates": "Verificar atualizações ao abrir",
+        "settings.share_context": "Claude: compartilhar o contexto inicial entre sessões",
+        "settings.lean_orchestrator": "Claude: Orquestrador enxuto (sem MCP nem skills)",
         "settings.token_saver": "Economia de tokens: IAs que recebem a regra",
+        "settings.ponytail": "Ponytail (menos código): IAs cujas instâncias recebem a regra",
         "footer.update": "atualizar",
         "notify.update_available": "Atualização disponível: saia e rode fnk-swarm update.",
         "settings.mode": "Modo do Orquestrador",
@@ -344,6 +365,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orquestrador",
         "orchestrator.instances": "Instâncias atuais (número · nome, agente):",
         "orchestrator.no_instances": "Não há instâncias no momento.",
+        "orchestrator.split": "Cada instância nova custa um contexto inteiro, então use o mínimo. Trabalho pequeno, ou etapas que dependem uma da outra: uma instância só. Várias instâncias apenas para partes independentes e cada uma de bom tamanho. A instância não vê esta conversa: escreva um prompt completo, citando os arquivos que você já conhece.",
+        "orchestrator.cmd_send": "Para dar mais trabalho a uma instância existente, rode 'fnk-swarm send <numero> --prompt <instrucao>'. Ela mantém o contexto e a pasta, então prefira isso a 'new' quando o assunto for o mesmo ou o trabalho continuar.",
+        "orchestrator.cmd_profile": "Em instâncias do Claude, 'fnk-swarm new' também aceita '--model haiku', bem mais barato: use em subtarefas simples (busca, leitura, edição mecânica) e mantenha o modelo padrão quando a tarefa exigir julgamento. Acrescente '--mcp none' quando a tarefa não precisar de servidor MCP (navegador, serviços externos).",
+        "orchestrator.brief": "Você roda sem os arquivos de instruções do projeto, sem skills e sem servidores MCP; as instâncias têm tudo isso, então deixe esses detalhes com elas. Resumo do projeto:\n{brief}",
+        "orchestrator.cmd_resume": "Uma instância pausada pelo limite de uso retoma sozinha, na mesma conversa. Nunca a recrie com outro nome; para tentar antes, rode 'fnk-swarm resume <numero>'.",
+        "orchestrator.cmd_result": "Para ler a última resposta de uma instância, rode 'fnk-swarm result <numero>' (um resumo; com --full, o texto inteiro). Nunca leia transcripts de agentes (como ~/.claude): este comando os substitui.",
+        "orchestrator.cmd_wait": "Para esperar instâncias, rode 'fnk-swarm wait <numeros>' uma vez (sem números: todas), com timeout de 600000 ms no shell: ele bloqueia até terminarem e já mostra os resultados. Nunca confira o andamento em laço. A saída já traz a pasta, a branch e os arquivos alterados: não procure por eles. Com várias instâncias, acrescente --any para voltar assim que uma terminar.",
+        "orchestrator.cmd_merge": "As mudanças de uma instância ficam na pasta dela. Quando o usuário pedir para trazê-las, rode 'fnk-swarm merge <numero>': ele as aplica na pasta atual, sem commit, e não muda nada se houver conflito.",
         "orchestrator.guided": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -354,7 +383,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Para cada tarefa, escreva uma linha com o nome recomendado da instância (por exemplo: Instância: auth-api) e coloque o prompt exato, sozinho, dentro de um bloco de código ```text próprio, sem explicações ou comentários dentro do bloco.",
         "settings.guided_auto_send": "Guiado: enviar mensagens aos agentes sozinho",
-        "orchestrator.auto_send": "O envio automático está ligado. Isto substitui qualquer instrução anterior sobre como entregar os prompts, inclusive a dos blocos ```text e a de que o usuário cria e executa as instâncias. Quando o pedido exigir passar trabalho a uma instância, não peça ao usuário para copiar nada: escreva a mensagem exata, sozinha, num bloco de código cuja linha de abertura indica o destino, e o FNK Swarm a entrega quando a sua resposta terminar. Abra com ```send 2 para enviar à instância existente de número 2 (use só números da lista acima), ou com ```send new para criar uma instância, com o nome opcional em seguida, como em ```send new auth-api. Coloque as cercas de abertura e de fechamento em linhas próprias, um bloco por mensagem; se a própria mensagem tiver blocos de código, use quatro crases nas cercas de fora. Tudo o que estiver num bloco desses é enviado de verdade: para rascunhos, exemplos ou perguntas ao usuário, não o use. As instâncias não veem esta conversa, e as respostas delas não voltam para você: o usuário as lê em cada terminal.",
+        "orchestrator.auto_send": "O envio automático está ligado. Isto substitui qualquer instrução anterior sobre como entregar os prompts, inclusive a dos blocos ```text e a de que o usuário cria e executa as instâncias. Quando o pedido exigir passar trabalho a uma instância, não peça ao usuário para copiar nada: escreva a mensagem exata, sozinha, num bloco de código cuja linha de abertura indica o destino, e o FNK Swarm a entrega quando a sua resposta terminar. Abra com ```send 2 para enviar à instância existente de número 2 (use só números da lista acima), ou com ```send new para criar uma instância, com o nome opcional em seguida, como em ```send new auth-api. Coloque as cercas de abertura e de fechamento em linhas próprias, um bloco por mensagem; se a própria mensagem tiver blocos de código, use quatro crases nas cercas de fora. Tudo o que estiver num bloco desses é enviado de verdade: para rascunhos, exemplos ou perguntas ao usuário, não o use. As instâncias não veem esta conversa, e as respostas delas não voltam sozinhas: leia-as com 'fnk-swarm result'.",
         "guided.sent": "→ Enviado para {name}:",
         "guided.queued": "→ Aguardando {name} ficar livre. Mensagem na fila:",
         "guided.from_orchestrator": "Mensagem do Orquestrador:",
@@ -368,16 +397,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "Não enviado: a mensagem para \"{target}\" tem dentro um bloco de código com a mesma cerca e pode estar cortada.",
         "guided.over_limit": "Não enviado: {count} mensagem(ns) acima do limite de {limit} por resposta.",
         "token_saver.rule": "Economize tokens: responda direto, sem introdução nem repetição; leia só os arquivos necessários e não cole arquivos inteiros. Nunca sacrifique a correção nem omita erros, riscos ou o que ficou sem verificar. Se o pedido exigir detalhes, dê os detalhes.",
-        "orchestrator.autonomous": (
-            "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
-            "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
-            "Não analise o projeto nem comece nada por conta própria: aja apenas sobre o que o usuário pedir e, "
-            "se o pedido não estiver claro, pergunte antes. "
-            "Quando o usuário disser o que quer, divida o trabalho em tarefas e crie as instâncias necessárias "
-            "com o comando 'fnk-swarm new --name <nome> --prompt <instrucao>'. "
-            "Cada instância tem um número fixo, mostrado na lista de instâncias atuais. "
-            "Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'."
-        ),
+        "orchestrator.autonomous": "Você é o orquestrador desta sessão do FNK Swarm: você lê e coordena, e as instâncias fazem as mudanças. Não edite, crie nem apague arquivos você mesmo. Aja apenas sobre o que o usuário pedir e, se o pedido não estiver claro, pergunte antes. Se o pedido só exigir ler, explicar ou planejar, faça você mesmo e responda. Se exigir mudanças, entregue o trabalho a instâncias, criadas com o comando 'fnk-swarm new --name <nome> --prompt <instrucao>', que mostra o número da instância. Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'.",
     },
     # ----------------------------------------------------------------- Español
     "es": {
@@ -407,6 +427,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "EN CURSO",
         "status.ready": "LISTO",
         "status.error": "ERROR",
+        "status.paused": "PAUSADA",
         "footer.new_agent": "nuevo agente",
         "footer.with_prompt": "con prompt",
         "footer.settings": "ajustes",
@@ -444,6 +465,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Agente:",
         "dialog.workspace": "Lugar:",
         "dialog.worktree": "Nuevo worktree",
+        "dialog.model": "Modelo:",
+        "dialog.model_default": "Predeterminado del agente",
+        "dialog.mcp_all": "Todos los servidores",
+        "dialog.mcp_none": "Ninguno (más barato)",
         "dialog.current_folder": "Carpeta actual",
         "worktree.preparing": "Creando el git worktree…",
         "worktree.folder": "Carpeta: {path}",
@@ -486,6 +511,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} terminó",
         "terminal.exit_error": "✕ {agent} salió con código {code}",
         "terminal.stopped": "Agente detenido.",
+        "limit.paused": "{name}: pausada por el límite de uso. Se reanuda sola después de las {time}, en la misma conversación.",
+        "limit.paused_unknown": "{name}: pausada por el límite de uso (se libera: {time}). Envía un mensaje para continuar en la misma conversación.",
+        "limit.continue": "El límite de uso se ha restablecido. Continúa la tarea anterior donde la dejaste, sin rehacer lo que ya está hecho.",
         "terminal.waiting": "{name} está listo. Escribe una tarea abajo.",
         "diff.empty": "Todavía no hay cambios de código de {name}.",
         "notify.busy": "Espera al agente o pulsa Esc para detenerlo.",
@@ -499,7 +527,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "no encontrado",
         "settings.auto_start": "Abrir la sesión del Orquestador al iniciar (en espera)",
         "settings.check_updates": "Buscar actualizaciones al abrir",
+        "settings.share_context": "Claude: compartir el contexto inicial entre sesiones",
+        "settings.lean_orchestrator": "Claude: Orquestador ligero (sin MCP ni skills)",
         "settings.token_saver": "Ahorro de tokens: IA que reciben la regla",
+        "settings.ponytail": "Ponytail (menos código): IA cuyas instancias reciben la regla",
         "footer.update": "actualizar",
         "notify.update_available": "Actualización disponible: sal y ejecuta fnk-swarm update.",
         "settings.mode": "Modo del Orquestador",
@@ -516,6 +547,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orquestador",
         "orchestrator.instances": "Instancias actuales (número · nombre, agente):",
         "orchestrator.no_instances": "No hay instancias en este momento.",
+        "orchestrator.split": "Cada instancia nueva cuesta un contexto entero, así que usa las mínimas. Trabajo pequeño, o pasos que dependen unos de otros: una sola instancia. Varias instancias solo para partes independientes y cada una de buen tamaño. La instancia no ve esta conversación: escribe un prompt completo, citando los archivos que ya conoces.",
+        "orchestrator.cmd_send": "Para dar más trabajo a una instancia existente, ejecuta 'fnk-swarm send <numero> --prompt <instruccion>'. Conserva su contexto y su carpeta, así que prefiérelo a 'new' cuando el tema sea el mismo o el trabajo continúe.",
+        "orchestrator.cmd_profile": "En instancias de Claude, 'fnk-swarm new' también acepta '--model haiku', mucho más barato: úsalo en subtareas simples (búsqueda, lectura, edición mecánica) y mantén el modelo predeterminado cuando la tarea exija criterio. Añade '--mcp none' cuando la tarea no necesite un servidor MCP (navegador, servicios externos).",
+        "orchestrator.brief": "Trabajas sin los archivos de instrucciones del proyecto, sin skills y sin servidores MCP; las instancias los tienen, así que déjales esos detalles. Resumen del proyecto:\n{brief}",
+        "orchestrator.cmd_resume": "Una instancia pausada por el límite de uso se reanuda sola, en la misma conversación. Nunca la recrees con otro nombre; para intentarlo antes, ejecuta 'fnk-swarm resume <numero>'.",
+        "orchestrator.cmd_result": "Para leer la última respuesta de una instancia, ejecuta 'fnk-swarm result <numero>' (un resumen; con --full, el texto completo). Nunca leas transcripciones de agentes (como ~/.claude): este comando las sustituye.",
+        "orchestrator.cmd_wait": "Para esperar instancias, ejecuta 'fnk-swarm wait <numeros>' una vez (sin números: todas), con un timeout de 600000 ms en el shell: bloquea hasta que terminen y ya muestra los resultados. Nunca compruebes el avance en bucle. La salida ya incluye la carpeta, la rama y los archivos modificados: no los busques. Con varias instancias, añade --any para volver en cuanto termine una.",
+        "orchestrator.cmd_merge": "Los cambios de una instancia quedan en su propia carpeta. Cuando el usuario pida traerlos, ejecuta 'fnk-swarm merge <numero>': los aplica en la carpeta actual, sin commit, y no cambia nada si hay un conflicto.",
         "orchestrator.guided": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -526,7 +565,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Para cada tarea, escribe una línea con el nombre recomendado de la instancia (por ejemplo: Instancia: auth-api) y luego coloca el prompt exacto, solo, dentro de su propio bloque de código ```text, sin explicaciones ni comentarios dentro del bloque.",
         "settings.guided_auto_send": "Guiado: enviar mensajes a los agentes solo",
-        "orchestrator.auto_send": "El envío automático está activado. Esto sustituye cualquier instrucción anterior sobre cómo entregar los prompts, incluida la de los bloques ```text y la de que el usuario crea y ejecuta las instancias. Cuando la petición requiera dar trabajo a una instancia, no pidas al usuario que copie nada: escribe el mensaje exacto, solo, en un bloque de código cuya línea de apertura indica el destino, y FNK Swarm lo entrega cuando termine tu respuesta. Ábrelo con ```send 2 para enviar a la instancia existente número 2 (usa solo números de la lista anterior), o con ```send new para crear una instancia, con el nombre opcional a continuación, como en ```send new auth-api. Pon las cercas de apertura y cierre en líneas propias, un bloque por mensaje; si el propio mensaje contiene bloques de código, usa cuatro comillas invertidas en las cercas exteriores. Todo lo que esté en un bloque así se envía de verdad: para borradores, ejemplos o preguntas al usuario, no lo uses. Las instancias no ven esta conversación y sus respuestas no vuelven a ti: el usuario las lee en cada terminal.",
+        "orchestrator.auto_send": "El envío automático está activado. Esto sustituye cualquier instrucción anterior sobre cómo entregar los prompts, incluida la de los bloques ```text y la de que el usuario crea y ejecuta las instancias. Cuando la petición requiera dar trabajo a una instancia, no pidas al usuario que copie nada: escribe el mensaje exacto, solo, en un bloque de código cuya línea de apertura indica el destino, y FNK Swarm lo entrega cuando termine tu respuesta. Ábrelo con ```send 2 para enviar a la instancia existente número 2 (usa solo números de la lista anterior), o con ```send new para crear una instancia, con el nombre opcional a continuación, como en ```send new auth-api. Pon las cercas de apertura y cierre en líneas propias, un bloque por mensaje; si el propio mensaje contiene bloques de código, usa cuatro comillas invertidas en las cercas exteriores. Todo lo que esté en un bloque así se envía de verdad: para borradores, ejemplos o preguntas al usuario, no lo uses. Las instancias no ven esta conversación y sus respuestas no vuelven solas: léelas con 'fnk-swarm result'.",
         "guided.sent": "→ Enviado a {name}:",
         "guided.queued": "→ Esperando a que {name} quede libre. Mensaje en cola:",
         "guided.from_orchestrator": "Mensaje del Orquestador:",
@@ -540,16 +579,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "No enviado: el mensaje para \"{target}\" contiene un bloque de código con la misma cerca y puede estar cortado.",
         "guided.over_limit": "No enviado: {count} mensaje(s) por encima del límite de {limit} por respuesta.",
         "token_saver.rule": "Ahorra tokens: responde directamente, sin introducción ni repeticiones; lee solo los archivos necesarios y no pegues archivos enteros. Nunca sacrifiques la corrección ni omitas errores, riesgos o lo que quedó sin verificar. Si la petición exige detalles, dalos.",
-        "orchestrator.autonomous": (
-            "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
-            "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
-            "No analices el proyecto ni empieces nada por tu cuenta: actúa solo sobre lo que pida el usuario y, "
-            "si la petición no está clara, pregunta antes. "
-            "Cuando el usuario diga lo que quiere, divide el trabajo en tareas y crea las instancias necesarias "
-            "con el comando 'fnk-swarm new --name <nombre> --prompt <instruccion>'. "
-            "Cada instancia tiene un número fijo, que aparece en la lista de instancias actuales. "
-            "Borra instancias solo cuando el usuario lo pida, con el comando 'fnk-swarm delete <numero>'."
-        ),
+        "orchestrator.autonomous": "Eres el orquestador de esta sesión de FNK Swarm: tú lees y coordinas, y las instancias hacen los cambios. No edites, crees ni borres archivos tú mismo. Actúa solo sobre lo que pida el usuario y, si la petición no está clara, pregunta antes. Si la petición solo exige leer, explicar o planificar, hazlo tú mismo y responde. Si exige cambios, entrega el trabajo a instancias, creadas con el comando 'fnk-swarm new --name <nombre> --prompt <instruccion>', que muestra el número de la instancia. Borra instancias solo cuando el usuario lo pida, con el comando 'fnk-swarm delete <numero>'.",
     },
     # ---------------------------------------------------------------- Français
     "fr": {
@@ -579,6 +609,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "EN COURS",
         "status.ready": "PRÊT",
         "status.error": "ERREUR",
+        "status.paused": "EN PAUSE",
         "footer.new_agent": "nouvel agent",
         "footer.with_prompt": "avec prompt",
         "footer.settings": "paramètres",
@@ -616,6 +647,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Agent :",
         "dialog.workspace": "Lieu :",
         "dialog.worktree": "Nouveau worktree",
+        "dialog.model": "Modèle :",
+        "dialog.model_default": "Par défaut de l'agent",
+        "dialog.mcp_all": "Tous les serveurs",
+        "dialog.mcp_none": "Aucun (moins cher)",
         "dialog.current_folder": "Dossier actuel",
         "worktree.preparing": "Création du git worktree…",
         "worktree.folder": "Dossier : {path}",
@@ -658,6 +693,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} a terminé",
         "terminal.exit_error": "✕ {agent} s'est arrêté avec le code {code}",
         "terminal.stopped": "Agent arrêté.",
+        "limit.paused": "{name} : en pause à cause de la limite d'utilisation. Reprise automatique après {time}, dans la même conversation.",
+        "limit.paused_unknown": "{name} : en pause à cause de la limite d'utilisation (fin : {time}). Envoie un message pour continuer dans la même conversation.",
+        "limit.continue": "La limite d'utilisation a été réinitialisée. Continue la tâche précédente là où tu t'es arrêté, sans refaire ce qui est fait.",
         "terminal.waiting": "{name} est prêt. Saisissez une tâche ci-dessous.",
         "diff.empty": "Aucune modification de code de {name} pour l'instant.",
         "notify.busy": "Attendez l'agent ou appuyez sur Esc pour l'arrêter.",
@@ -671,7 +709,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "introuvable",
         "settings.auto_start": "Ouvrir la session de l'Orchestrateur au démarrage (en attente)",
         "settings.check_updates": "Vérifier les mises à jour au démarrage",
+        "settings.share_context": "Claude : partager le contexte initial entre les sessions",
+        "settings.lean_orchestrator": "Claude : Orchestrateur allégé (sans MCP ni skills)",
         "settings.token_saver": "Économie de tokens : IA qui reçoivent la règle",
+        "settings.ponytail": "Ponytail (moins de code) : IA dont les instances reçoivent la règle",
         "footer.update": "mise à jour",
         "notify.update_available": "Mise à jour disponible : quittez et lancez fnk-swarm update.",
         "settings.mode": "Mode de l'Orchestrateur",
@@ -688,6 +729,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrateur",
         "orchestrator.instances": "Instances actuelles (numéro · nom, agent) :",
         "orchestrator.no_instances": "Il n'y a aucune instance pour le moment.",
+        "orchestrator.split": "Chaque nouvelle instance coûte un contexte entier : utilises-en le moins possible. Petit travail, ou étapes qui dépendent les unes des autres : une seule instance. Plusieurs instances seulement pour des parties indépendantes et chacune conséquente. L'instance ne voit pas cette conversation : écris un prompt complet, en citant les fichiers que tu connais déjà.",
+        "orchestrator.cmd_send": "Pour donner plus de travail à une instance existante, exécute 'fnk-swarm send <numero> --prompt <instruction>'. Elle garde son contexte et son dossier : préfère cela à 'new' quand le sujet est le même ou que le travail continue.",
+        "orchestrator.cmd_profile": "Pour les instances Claude, 'fnk-swarm new' accepte aussi '--model haiku', bien moins cher : utilise-le pour les sous-tâches simples (recherche, lecture, modification mécanique) et garde le modèle par défaut quand la tâche demande du jugement. Ajoute '--mcp none' quand la tâche n'a besoin d'aucun serveur MCP (navigateur, services externes).",
+        "orchestrator.brief": "Tu tournes sans les fichiers d'instructions du projet, sans skills ni serveurs MCP ; les instances les ont, laisse-leur donc ces détails. Résumé du projet :\n{brief}",
+        "orchestrator.cmd_resume": "Une instance mise en pause par la limite d'utilisation reprend toute seule, dans la même conversation. Ne la recrée jamais sous un autre nom ; pour essayer plus tôt, exécute 'fnk-swarm resume <numero>'.",
+        "orchestrator.cmd_result": "Pour lire la dernière réponse d'une instance, exécute 'fnk-swarm result <numero>' (un résumé ; avec --full, le texte entier). Ne lis jamais les transcriptions des agents (comme ~/.claude) : cette commande les remplace.",
+        "orchestrator.cmd_wait": "Pour attendre des instances, exécute 'fnk-swarm wait <numeros>' une seule fois (sans numéro : toutes), avec un délai de 600000 ms dans le shell : la commande bloque jusqu'à la fin et affiche déjà les résultats. Ne vérifie jamais l'avancement en boucle. La sortie indique déjà le dossier, la branche et les fichiers modifiés : ne les cherche pas. Avec plusieurs instances, ajoute --any pour revenir dès que l'une d'elles termine.",
+        "orchestrator.cmd_merge": "Les modifications d'une instance restent dans son dossier. Quand l'utilisateur demande de les récupérer, exécute 'fnk-swarm merge <numero>' : la commande les applique au dossier actuel, sans commit, et ne change rien en cas de conflit.",
         "orchestrator.guided": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -698,7 +747,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Pour chaque tâche, écris une ligne avec le nom d'instance recommandé (par exemple : Instance : auth-api), puis place le prompt exact, seul, dans son propre bloc de code ```text, sans explication ni commentaire à l'intérieur du bloc.",
         "settings.guided_auto_send": "Guidé : envoyer seul les messages aux agents",
-        "orchestrator.auto_send": "L'envoi automatique est activé. Ceci remplace toute instruction précédente sur la façon de livrer les prompts, y compris celle des blocs ```text et celle qui dit que l'utilisateur crée et lance les instances. Quand la demande exige de confier du travail à une instance, ne demande pas à l'utilisateur de copier quoi que ce soit : écris le message exact, seul, dans un bloc de code dont la ligne d'ouverture indique la destination, et FNK Swarm le livre à la fin de ta réponse. Ouvre-le avec ```send 2 pour envoyer à l'instance existante numéro 2 (utilise uniquement les numéros de la liste ci-dessus), ou avec ```send new pour créer une instance, suivi éventuellement de son nom, comme dans ```send new auth-api. Place les clôtures d'ouverture et de fermeture sur leurs propres lignes, un bloc par message ; si le message contient lui-même des blocs de code, utilise quatre accents graves pour les clôtures extérieures. Tout ce qui se trouve dans un tel bloc est réellement envoyé : pour des brouillons, des exemples ou des questions à l'utilisateur, ne l'utilise pas. Les instances ne voient pas cette conversation et leurs réponses ne te reviennent pas : l'utilisateur les lit dans chaque terminal.",
+        "orchestrator.auto_send": "L'envoi automatique est activé. Ceci remplace toute instruction précédente sur la façon de livrer les prompts, y compris celle des blocs ```text et celle qui dit que l'utilisateur crée et lance les instances. Quand la demande exige de confier du travail à une instance, ne demande pas à l'utilisateur de copier quoi que ce soit : écris le message exact, seul, dans un bloc de code dont la ligne d'ouverture indique la destination, et FNK Swarm le livre à la fin de ta réponse. Ouvre-le avec ```send 2 pour envoyer à l'instance existante numéro 2 (utilise uniquement les numéros de la liste ci-dessus), ou avec ```send new pour créer une instance, suivi éventuellement de son nom, comme dans ```send new auth-api. Place les clôtures d'ouverture et de fermeture sur leurs propres lignes, un bloc par message ; si le message contient lui-même des blocs de code, utilise quatre accents graves pour les clôtures extérieures. Tout ce qui se trouve dans un tel bloc est réellement envoyé : pour des brouillons, des exemples ou des questions à l'utilisateur, ne l'utilise pas. Les instances ne voient pas cette conversation et leurs réponses ne reviennent pas toutes seules : lis-les avec 'fnk-swarm result'.",
         "guided.sent": "→ Envoyé à {name} :",
         "guided.queued": "→ En attente que {name} soit libre. Message en file :",
         "guided.from_orchestrator": "Message de l'Orchestrateur :",
@@ -712,16 +761,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "Non envoyé : le message pour « {target} » contient un bloc de code avec la même clôture et peut être tronqué.",
         "guided.over_limit": "Non envoyé : {count} message(s) au-delà de la limite de {limit} par réponse.",
         "token_saver.rule": "Économise les tokens : réponds directement, sans introduction ni répétition ; lis uniquement les fichiers nécessaires et ne colle pas de fichiers entiers. Ne sacrifie jamais l'exactitude et n'omets jamais les erreurs, les risques ou ce qui n'a pas été vérifié. Si la demande exige des détails, donne-les.",
-        "orchestrator.autonomous": (
-            "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
-            "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
-            "N'analyse pas le projet et ne commence rien de ta propre initiative : agis uniquement sur ce que "
-            "l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la question. "
-            "Quand l'utilisateur dit ce qu'il veut, divise le travail en tâches et crée les instances nécessaires "
-            "avec la commande 'fnk-swarm new --name <nom> --prompt <instruction>'. "
-            "Chaque instance a un numéro fixe, indiqué dans la liste des instances actuelles. "
-            "Ne supprime des instances que si l'utilisateur le demande, avec la commande 'fnk-swarm delete <numero>'."
-        ),
+        "orchestrator.autonomous": "Tu es l'orchestrateur de cette session FNK Swarm : tu lis et tu coordonnes, et les instances font les changements. Ne modifie, ne crée et ne supprime aucun fichier toi-même. Agis uniquement sur ce que l'utilisateur demande et, si la demande n'est pas claire, pose d'abord la question. Si la demande exige seulement de lire, d'expliquer ou de planifier, fais-le toi-même et réponds. Si elle exige des changements, confie le travail à des instances, créées avec la commande 'fnk-swarm new --name <nom> --prompt <instruction>', qui affiche le numéro de l'instance. Ne supprime des instances que si l'utilisateur le demande, avec la commande 'fnk-swarm delete <numero>'.",
     },
     # ----------------------------------------------------------------- Deutsch
     "de": {
@@ -751,6 +791,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "LÄUFT",
         "status.ready": "BEREIT",
         "status.error": "FEHLER",
+        "status.paused": "PAUSIERT",
         "footer.new_agent": "neuer Agent",
         "footer.with_prompt": "mit Prompt",
         "footer.settings": "Einstellungen",
@@ -788,6 +829,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Agent:",
         "dialog.workspace": "Ort:",
         "dialog.worktree": "Neuer Worktree",
+        "dialog.model": "Modell:",
+        "dialog.model_default": "Standard des Agenten",
+        "dialog.mcp_all": "Alle Server",
+        "dialog.mcp_none": "Keine (günstiger)",
         "dialog.current_folder": "Aktueller Ordner",
         "worktree.preparing": "Git-Worktree wird erstellt…",
         "worktree.folder": "Ordner: {path}",
@@ -830,6 +875,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} ist fertig",
         "terminal.exit_error": "✕ {agent} wurde mit Code {code} beendet",
         "terminal.stopped": "Agent gestoppt.",
+        "limit.paused": "{name}: durch das Nutzungslimit pausiert. Läuft nach {time} von selbst weiter, im selben Gespräch.",
+        "limit.paused_unknown": "{name}: durch das Nutzungslimit pausiert (frei ab: {time}). Sende eine Nachricht, um im selben Gespräch weiterzumachen.",
+        "limit.continue": "Das Nutzungslimit wurde zurückgesetzt. Setze die vorherige Aufgabe dort fort, wo du aufgehört hast, ohne Erledigtes zu wiederholen.",
         "terminal.waiting": "{name} ist bereit. Gib unten eine Aufgabe ein.",
         "diff.empty": "Noch keine Codeänderungen von {name}.",
         "notify.busy": "Warte auf den Agenten oder drücke Esc, um ihn zu stoppen.",
@@ -843,7 +891,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "nicht gefunden",
         "settings.auto_start": "Orchestrator-Sitzung beim Start öffnen (wartend)",
         "settings.check_updates": "Beim Start nach Updates suchen",
+        "settings.share_context": "Claude: Anfangskontext zwischen Sitzungen teilen",
+        "settings.lean_orchestrator": "Claude: schlanker Orchestrator (ohne MCP und Skills)",
         "settings.token_saver": "Token sparen: KIs, die die Regel erhalten",
+        "settings.ponytail": "Ponytail (weniger Code): KIs, deren Instanzen die Regel erhalten",
         "footer.update": "Update",
         "notify.update_available": "Update verfügbar: beenden und fnk-swarm update ausführen.",
         "settings.mode": "Orchestrator-Modus",
@@ -860,6 +911,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Orchestrator",
         "orchestrator.instances": "Aktuelle Instanzen (Nummer · Name, Agent):",
         "orchestrator.no_instances": "Derzeit gibt es keine Instanzen.",
+        "orchestrator.split": "Jede neue Instanz kostet einen ganzen Kontext, also nutze so wenige wie möglich. Kleine Arbeit oder voneinander abhängige Schritte: eine einzige Instanz. Mehrere Instanzen nur für unabhängige Teile, die jeweils umfangreich sind. Die Instanz sieht dieses Gespräch nicht: Schreibe einen vollständigen Prompt und nenne die Dateien, die du schon kennst.",
+        "orchestrator.cmd_send": "Um einer bestehenden Instanz weitere Arbeit zu geben, führe 'fnk-swarm send <nummer> --prompt <anweisung>' aus. Sie behält ihren Kontext und ihren Ordner; nutze das statt 'new', wenn das Thema gleich ist oder die Arbeit weitergeht.",
+        "orchestrator.cmd_profile": "Bei Claude-Instanzen akzeptiert 'fnk-swarm new' auch '--model haiku', das deutlich günstiger ist: nutze es für einfache Teilaufgaben (Suchen, Lesen, mechanische Änderungen) und behalte das Standardmodell, wenn die Aufgabe Urteilsvermögen braucht. Ergänze '--mcp none', wenn kein MCP-Server nötig ist (Browser, externe Dienste).",
+        "orchestrator.brief": "Du läufst ohne die Anweisungsdateien des Projekts, ohne Skills und ohne MCP-Server; die Instanzen haben sie, überlasse ihnen also diese Details. Projektübersicht:\n{brief}",
+        "orchestrator.cmd_resume": "Eine durch das Nutzungslimit pausierte Instanz läuft von selbst weiter, im selben Gespräch. Erstelle sie nie unter anderem Namen neu; um es früher zu versuchen, führe 'fnk-swarm resume <nummer>' aus.",
+        "orchestrator.cmd_result": "Um die letzte Antwort einer Instanz zu lesen, führe 'fnk-swarm result <nummer>' aus (eine Zusammenfassung; mit --full der ganze Text). Lies nie Transkripte von Agenten (wie ~/.claude): Dieser Befehl ersetzt sie.",
+        "orchestrator.cmd_wait": "Um auf Instanzen zu warten, führe einmal 'fnk-swarm wait <nummern>' aus (ohne Nummern: alle), mit einem Shell-Timeout von 600000 ms: Der Befehl blockiert, bis sie fertig sind, und zeigt gleich die Ergebnisse. Prüfe den Fortschritt nie in einer Schleife. Die Ausgabe enthält bereits Ordner, Branch und geänderte Dateien: suche nicht danach. Bei mehreren Instanzen kehrt der Befehl mit --any zurück, sobald eine fertig ist.",
+        "orchestrator.cmd_merge": "Die Änderungen einer Instanz bleiben in ihrem eigenen Ordner. Wenn der Benutzer sie übernehmen will, führe 'fnk-swarm merge <nummer>' aus: Der Befehl wendet sie ohne Commit auf den aktuellen Ordner an und ändert bei einem Konflikt nichts.",
         "orchestrator.guided": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -870,7 +929,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Schreibe für jede Aufgabe eine Zeile mit dem empfohlenen Instanznamen (zum Beispiel: Instanz: auth-api) und setze danach den exakten Prompt allein in einen eigenen ```text-Codeblock, ohne Erklärungen oder Kommentare innerhalb des Blocks.",
         "settings.guided_auto_send": "Geführt: Nachrichten selbst an Agenten senden",
-        "orchestrator.auto_send": "Das automatische Senden ist eingeschaltet. Dies ersetzt jede frühere Anweisung, wie Prompts zu übergeben sind, auch die zu den ```text-Blöcken und die, dass der Benutzer die Instanzen anlegt und ausführt. Wenn die Anfrage verlangt, einer Instanz Arbeit zu geben, bitte den Benutzer nicht, etwas zu kopieren: Schreibe die exakte Nachricht allein in einen Codeblock, dessen Öffnungszeile das Ziel nennt; FNK Swarm stellt sie zu, sobald deine Antwort endet. Öffne ihn mit ```send 2, um an die bestehende Instanz Nummer 2 zu senden (verwende nur Nummern aus der obigen Liste), oder mit ```send new, um eine Instanz anzulegen, optional gefolgt von ihrem Namen, wie in ```send new auth-api. Setze die öffnende und die schließende Zeile jeweils allein in eine Zeile, ein Block pro Nachricht; enthält die Nachricht selbst Codeblöcke, verwende außen vier Backticks. Alles in einem solchen Block wird wirklich gesendet: Für Entwürfe, Beispiele oder Fragen an den Benutzer verwende ihn nicht. Die Instanzen sehen dieses Gespräch nicht, und ihre Antworten kommen nicht zu dir zurück: Der Benutzer liest sie in jedem Terminal.",
+        "orchestrator.auto_send": "Das automatische Senden ist eingeschaltet. Dies ersetzt jede frühere Anweisung, wie Prompts zu übergeben sind, auch die zu den ```text-Blöcken und die, dass der Benutzer die Instanzen anlegt und ausführt. Wenn die Anfrage verlangt, einer Instanz Arbeit zu geben, bitte den Benutzer nicht, etwas zu kopieren: Schreibe die exakte Nachricht allein in einen Codeblock, dessen Öffnungszeile das Ziel nennt; FNK Swarm stellt sie zu, sobald deine Antwort endet. Öffne ihn mit ```send 2, um an die bestehende Instanz Nummer 2 zu senden (verwende nur Nummern aus der obigen Liste), oder mit ```send new, um eine Instanz anzulegen, optional gefolgt von ihrem Namen, wie in ```send new auth-api. Setze die öffnende und die schließende Zeile jeweils allein in eine Zeile, ein Block pro Nachricht; enthält die Nachricht selbst Codeblöcke, verwende außen vier Backticks. Alles in einem solchen Block wird wirklich gesendet: Für Entwürfe, Beispiele oder Fragen an den Benutzer verwende ihn nicht. Die Instanzen sehen dieses Gespräch nicht, und ihre Antworten kommen nicht von selbst zurück: Lies sie mit 'fnk-swarm result'.",
         "guided.sent": "→ Gesendet an {name}:",
         "guided.queued": "→ Warten, bis {name} frei ist. Nachricht in der Warteschlange:",
         "guided.from_orchestrator": "Nachricht vom Orchestrator:",
@@ -884,16 +943,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "Nicht gesendet: Die Nachricht für „{target}“ enthält einen Codeblock mit derselben Begrenzung und ist womöglich abgeschnitten.",
         "guided.over_limit": "Nicht gesendet: {count} Nachricht(en) über dem Limit von {limit} pro Antwort.",
         "token_saver.rule": "Spare Tokens: Antworte direkt, ohne Einleitung und ohne Wiederholungen; lies nur die nötigen Dateien und füge keine ganzen Dateien ein. Opfere nie die Korrektheit und verschweige nie Fehler, Risiken oder Ungeprüftes. Wenn die Anfrage Details verlangt, liefere sie.",
-        "orchestrator.autonomous": (
-            "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
-            "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
-            "Analysiere das Projekt nicht und beginne nichts von dir aus: Handle nur nach dem, was der Benutzer "
-            "verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. "
-            "Wenn der Benutzer sagt, was er möchte, teile die Arbeit in Aufgaben auf und erstelle die nötigen "
-            "Instanzen mit dem Befehl 'fnk-swarm new --name <name> --prompt <anweisung>'. "
-            "Jede Instanz hat eine feste Nummer, die in der Liste der aktuellen Instanzen steht. "
-            "Lösche Instanzen nur, wenn der Benutzer es verlangt, mit dem Befehl 'fnk-swarm delete <nummer>'."
-        ),
+        "orchestrator.autonomous": "Du bist der Orchestrator dieser FNK-Swarm-Sitzung: Du liest und koordinierst, und die Instanzen machen die Änderungen. Bearbeite, erstelle oder lösche selbst keine Dateien. Handle nur nach dem, was der Benutzer verlangt, und frage zuerst nach, wenn die Anfrage unklar ist. Wenn die Anfrage nur Lesen, Erklären oder Planen erfordert, erledige sie selbst und antworte. Wenn sie Änderungen erfordert, gib die Arbeit an Instanzen, erstellt mit dem Befehl 'fnk-swarm new --name <name> --prompt <anweisung>', der die Nummer der Instanz anzeigt. Lösche Instanzen nur, wenn der Benutzer es verlangt, mit dem Befehl 'fnk-swarm delete <nummer>'.",
     },
     # ----------------------------------------------------------------- Русский
     "ru": {
@@ -923,6 +973,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "РАБОТАЕТ",
         "status.ready": "ГОТОВ",
         "status.error": "ОШИБКА",
+        "status.paused": "ПАУЗА",
         "footer.new_agent": "новый агент",
         "footer.with_prompt": "с промптом",
         "footer.settings": "настройки",
@@ -960,6 +1011,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "Агент:",
         "dialog.workspace": "Место:",
         "dialog.worktree": "Новый worktree",
+        "dialog.model": "Модель:",
+        "dialog.model_default": "По умолчанию у агента",
+        "dialog.mcp_all": "Все серверы",
+        "dialog.mcp_none": "Нет (дешевле)",
         "dialog.current_folder": "Текущая папка",
         "worktree.preparing": "Создаётся git worktree…",
         "worktree.folder": "Папка: {path}",
@@ -1002,6 +1057,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} завершил работу",
         "terminal.exit_error": "✕ {agent} завершился с кодом {code}",
         "terminal.stopped": "Агент остановлен.",
+        "limit.paused": "{name}: пауза из-за лимита использования. Продолжит сам после {time}, в том же разговоре.",
+        "limit.paused_unknown": "{name}: пауза из-за лимита использования (сброс: {time}). Отправь сообщение, чтобы продолжить в том же разговоре.",
+        "limit.continue": "Лимит использования сброшен. Продолжай предыдущую задачу с места остановки, не переделывая готовое.",
         "terminal.waiting": "{name} готов. Введите задачу ниже.",
         "diff.empty": "Изменений кода от {name} пока нет.",
         "notify.busy": "Дождитесь агента или нажмите Esc, чтобы остановить его.",
@@ -1015,7 +1073,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "не найден",
         "settings.auto_start": "Открывать сессию оркестратора при запуске (в ожидании)",
         "settings.check_updates": "Проверять обновления при запуске",
+        "settings.share_context": "Claude: общий начальный контекст для сессий",
+        "settings.lean_orchestrator": "Claude: облегчённый Оркестратор (без MCP и навыков)",
         "settings.token_saver": "Экономия токенов: ИИ, получающие правило",
+        "settings.ponytail": "Ponytail (меньше кода): ИИ, экземпляры которых получают правило",
         "footer.update": "обновить",
         "notify.update_available": "Доступно обновление: выйдите и выполните fnk-swarm update.",
         "settings.mode": "Режим оркестратора",
@@ -1032,6 +1093,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "Оркестратор",
         "orchestrator.instances": "Текущие экземпляры (номер · имя, агент):",
         "orchestrator.no_instances": "Сейчас экземпляров нет.",
+        "orchestrator.split": "Каждый новый экземпляр стоит целого контекста, поэтому используй как можно меньше. Небольшая работа или зависящие друг от друга шаги: один экземпляр. Несколько экземпляров только для независимых частей, каждая из которых объёмная. Экземпляр не видит этот разговор: пиши полный промпт и называй файлы, которые уже знаешь.",
+        "orchestrator.cmd_send": "Чтобы дать ещё работу существующему экземпляру, выполни 'fnk-swarm send <номер> --prompt <инструкция>'. Он сохраняет свой контекст и папку, поэтому предпочитай это команде 'new', если тема та же или работа продолжается.",
+        "orchestrator.cmd_profile": "Для экземпляров Claude команда 'fnk-swarm new' принимает и '--model haiku', это намного дешевле: используй его для простых подзадач (поиск, чтение, механические правки) и оставляй модель по умолчанию, когда нужно суждение. Добавляй '--mcp none', если задаче не нужен сервер MCP (браузер, внешние сервисы).",
+        "orchestrator.brief": "Ты работаешь без файлов инструкций проекта, без навыков и серверов MCP; у экземпляров всё это есть, поэтому оставь эти детали им. Краткое описание проекта:\n{brief}",
+        "orchestrator.cmd_resume": "Экземпляр, приостановленный из-за лимита использования, продолжит сам, в том же разговоре. Никогда не создавай его заново под другим именем; чтобы попробовать раньше, выполни 'fnk-swarm resume <номер>'.",
+        "orchestrator.cmd_result": "Чтобы прочитать последний ответ экземпляра, выполни 'fnk-swarm result <номер>' (краткая версия; с --full весь текст). Никогда не читай журналы агентов (например, ~/.claude): эта команда их заменяет.",
+        "orchestrator.cmd_wait": "Чтобы дождаться экземпляров, выполни один раз 'fnk-swarm wait <номера>' (без номеров: все) с тайм-аутом оболочки 600000 мс: команда ждёт их завершения и сразу выводит результаты. Никогда не проверяй ход работы в цикле. В выводе уже есть папка, ветка и изменённые файлы: не ищи их. Если экземпляров несколько, добавь --any, чтобы команда вернулась, как только закончит один из них.",
+        "orchestrator.cmd_merge": "Изменения экземпляра остаются в его папке. Когда пользователь попросит их перенести, выполни 'fnk-swarm merge <номер>': команда применит их к текущей папке без коммита и ничего не изменит при конфликте.",
         "orchestrator.guided": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -1042,7 +1111,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "Для каждой задачи напиши строку с рекомендуемым именем экземпляра (например: Экземпляр: auth-api), а затем помести точный промпт отдельно в собственный блок кода ```text, без пояснений и комментариев внутри блока.",
         "settings.guided_auto_send": "Под контролем: сам отправляет сообщения агентам",
-        "orchestrator.auto_send": "Автоматическая отправка включена. Это заменяет все прежние указания о том, как передавать промпты, включая указание о блоках ```text и о том, что экземпляры создаёт и запускает пользователь. Когда запрос требует дать работу экземпляру, не проси пользователя ничего копировать: напиши точное сообщение отдельно в блоке кода, открывающая строка которого указывает получателя, и FNK Swarm доставит его, когда твой ответ закончится. Открой блок строкой ```send 2, чтобы отправить существующему экземпляру номер 2 (используй только номера из списка выше), или строкой ```send new, чтобы создать экземпляр; после неё можно указать имя, как в ```send new auth-api. Открывающую и закрывающую строки ставь отдельно, по одному блоку на сообщение; если само сообщение содержит блоки кода, используй снаружи четыре обратных апострофа. Всё, что находится в таком блоке, действительно отправляется: для черновиков, примеров и вопросов пользователю его не используй. Экземпляры не видят этот разговор, а их ответы к тебе не возвращаются: пользователь читает их в каждом терминале.",
+        "orchestrator.auto_send": "Автоматическая отправка включена. Это заменяет все прежние указания о том, как передавать промпты, включая указание о блоках ```text и о том, что экземпляры создаёт и запускает пользователь. Когда запрос требует дать работу экземпляру, не проси пользователя ничего копировать: напиши точное сообщение отдельно в блоке кода, открывающая строка которого указывает получателя, и FNK Swarm доставит его, когда твой ответ закончится. Открой блок строкой ```send 2, чтобы отправить существующему экземпляру номер 2 (используй только номера из списка выше), или строкой ```send new, чтобы создать экземпляр; после неё можно указать имя, как в ```send new auth-api. Открывающую и закрывающую строки ставь отдельно, по одному блоку на сообщение; если само сообщение содержит блоки кода, используй снаружи четыре обратных апострофа. Всё, что находится в таком блоке, действительно отправляется: для черновиков, примеров и вопросов пользователю его не используй. Экземпляры не видят этот разговор, а их ответы сами не возвращаются: читай их через 'fnk-swarm result'.",
         "guided.sent": "→ Отправлено в {name}:",
         "guided.queued": "→ Ожидание, пока {name} освободится. Сообщение в очереди:",
         "guided.from_orchestrator": "Сообщение от Оркестратора:",
@@ -1056,16 +1125,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "Не отправлено: в сообщении для «{target}» есть блок кода с такой же границей, оно может быть обрезано.",
         "guided.over_limit": "Не отправлено сообщений: {count}. Превышен лимит {limit} на ответ.",
         "token_saver.rule": "Экономь токены: отвечай сразу по делу, без вступлений и повторов; читай только нужные файлы и не вставляй файлы целиком. Никогда не жертвуй правильностью и не умалчивай об ошибках, рисках и о том, что осталось непроверенным. Если запрос требует подробностей, дай их.",
-        "orchestrator.autonomous": (
-            "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
-            "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
-            "Не анализируй проект и ничего не начинай по собственной инициативе: действуй только по запросу "
-            "пользователя, а если запрос неясен, сначала уточни. "
-            "Когда пользователь скажет, чего он хочет, раздели работу на задачи и создай нужные экземпляры "
-            "командой 'fnk-swarm new --name <имя> --prompt <инструкция>'. "
-            "У каждого экземпляра есть постоянный номер, он указан в списке текущих экземпляров. "
-            "Удаляй экземпляры только по просьбе пользователя командой 'fnk-swarm delete <номер>'."
-        ),
+        "orchestrator.autonomous": "Ты оркестратор этой сессии FNK Swarm: ты читаешь и координируешь, а изменения вносят экземпляры. Сам не редактируй, не создавай и не удаляй файлы. Действуй только по просьбе пользователя и, если запрос неясен, сначала спроси. Если нужно только прочитать, объяснить или спланировать, сделай это сам и ответь. Если нужны изменения, передай работу экземплярам, создавая их командой 'fnk-swarm new --name <имя> --prompt <инструкция>', которая выводит номер экземпляра. Удаляй экземпляры только по просьбе пользователя, командой 'fnk-swarm delete <номер>'.",
     },
     # -------------------------------------------------------- 中文（简体）
     "zh": {
@@ -1095,6 +1155,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "运行中",
         "status.ready": "就绪",
         "status.error": "错误",
+        "status.paused": "已暂停",
         "footer.new_agent": "新建智能体",
         "footer.with_prompt": "带提示词",
         "footer.settings": "设置",
@@ -1132,6 +1193,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "智能体：",
         "dialog.workspace": "位置：",
         "dialog.worktree": "新建 worktree",
+        "dialog.model": "模型：",
+        "dialog.model_default": "代理默认",
+        "dialog.mcp_all": "全部服务器",
+        "dialog.mcp_none": "无（更省）",
         "dialog.current_folder": "当前文件夹",
         "worktree.preparing": "正在创建 git worktree…",
         "worktree.folder": "文件夹：{path}",
@@ -1174,6 +1239,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} 已完成",
         "terminal.exit_error": "✕ {agent} 已退出，代码 {code}",
         "terminal.stopped": "智能体已停止。",
+        "limit.paused": "{name}：因用量限制而暂停。{time} 之后会在同一对话中自动恢复。",
+        "limit.paused_unknown": "{name}：因用量限制而暂停（恢复时间：{time}）。发送一条消息即可在同一对话中继续。",
+        "limit.continue": "用量限制已重置。请从中断处继续之前的任务，不要重做已完成的部分。",
         "terminal.waiting": "{name} 已就绪。请在下方输入任务。",
         "diff.empty": "{name} 还没有代码改动。",
         "notify.busy": "请等待智能体完成，或按 Esc 停止。",
@@ -1187,7 +1255,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "未找到",
         "settings.auto_start": "启动时打开编排器会话（待命）",
         "settings.check_updates": "启动时检查更新",
+        "settings.share_context": "Claude：会话间共享初始上下文",
+        "settings.lean_orchestrator": "Claude：精简编排器（无 MCP 和技能）",
         "settings.token_saver": "节省 token：接收规则的 AI",
+        "settings.ponytail": "Ponytail（更少代码）：其实例接收规则的 AI",
         "footer.update": "可更新",
         "notify.update_available": "有可用更新：请退出并运行 fnk-swarm update。",
         "settings.mode": "编排器模式",
@@ -1204,6 +1275,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "编排器",
         "orchestrator.instances": "当前实例（编号 · 名称，智能体）：",
         "orchestrator.no_instances": "目前没有实例。",
+        "orchestrator.split": "每个新实例都要付出一整份上下文的成本，所以请尽量少用。工作量小，或步骤相互依赖：只用一个实例。只有各部分相互独立且每部分工作量都较大时，才用多个实例。实例看不到这段对话：请写出完整的提示词，并列出你已经知道的文件。",
+        "orchestrator.cmd_send": "要给现有实例安排更多工作，请运行 'fnk-swarm send <编号> --prompt <指令>'。它会保留上下文和文件夹，所以主题相同或工作延续时，请优先使用它而不是 'new'。",
+        "orchestrator.cmd_profile": "对于 Claude 实例，'fnk-swarm new' 还支持 '--model haiku'，便宜得多：用于简单的子任务（搜索、阅读、机械式修改）；需要判断力的任务保留默认模型。任务不需要 MCP 服务器（浏览器、外部服务）时，加上 '--mcp none'。",
+        "orchestrator.brief": "你运行时没有项目的说明文件、技能和 MCP 服务器；实例都有，所以把这些细节交给它们。项目摘要：\n{brief}",
+        "orchestrator.cmd_resume": "因用量限制而暂停的实例会在同一对话中自动恢复。绝不要用其他名称重新创建它；若想提前尝试，请运行 'fnk-swarm resume <编号>'。",
+        "orchestrator.cmd_result": "要阅读某个实例的最新回答，请运行 'fnk-swarm result <编号>'（摘要；加 --full 显示全文）。绝不要读取代理的会话记录（例如 ~/.claude）：此命令已取代它们。",
+        "orchestrator.cmd_wait": "要等待实例，请只运行一次 'fnk-swarm wait <编号>'（不写编号则等待全部），并把 shell 超时设为 600000 毫秒：它会阻塞到实例完成，并直接显示结果。绝不要循环检查进度。输出中已包含文件夹、分支和已更改的文件：不要再去查找。有多个实例时，加上 --any 可在其中一个完成时立即返回。",
+        "orchestrator.cmd_merge": "实例的更改保留在它自己的文件夹中。当用户要求取回时，运行 'fnk-swarm merge <编号>'：它会把更改应用到当前文件夹，不提交；如有冲突，则不做任何更改。",
         "orchestrator.guided": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -1212,7 +1291,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "对于每个任务，先写一行推荐的实例名称（例如：实例：auth-api），然后把确切的提示词单独放进一个独立的 ```text 代码块中，代码块内不要包含任何解释或注释。",
         "settings.guided_auto_send": "引导：自动向智能体发送消息",
-        "orchestrator.auto_send": "自动发送已开启。本说明取代此前关于如何交付提示词的所有指示，包括关于 ```text 代码块以及由用户创建和运行实例的指示。当请求需要把工作交给某个实例时，不要让用户复制任何内容：把确切的消息单独写进一个代码块，用开头那一行指明目标，FNK Swarm 会在你的回答结束时送达。以 ```send 2 开头表示发送给现有的 2 号实例（只能使用上面列表中的编号）；以 ```send new 开头表示创建一个实例，后面可以加上名称，例如 ```send new auth-api。开头和结尾的围栏各占一行，每条消息一个代码块；如果消息本身包含代码块，外层围栏请使用四个反引号。这种代码块中的所有内容都会真正发送：草稿、示例或向用户的提问不要使用它。各实例看不到这段对话，它们的回答也不会返回给你：用户会在各个终端中阅读。",
+        "orchestrator.auto_send": "自动发送已开启。本说明取代此前关于如何交付提示词的所有指示，包括关于 ```text 代码块以及由用户创建和运行实例的指示。当请求需要把工作交给某个实例时，不要让用户复制任何内容：把确切的消息单独写进一个代码块，用开头那一行指明目标，FNK Swarm 会在你的回答结束时送达。以 ```send 2 开头表示发送给现有的 2 号实例（只能使用上面列表中的编号）；以 ```send new 开头表示创建一个实例，后面可以加上名称，例如 ```send new auth-api。开头和结尾的围栏各占一行，每条消息一个代码块；如果消息本身包含代码块，外层围栏请使用四个反引号。这种代码块中的所有内容都会真正发送：草稿、示例或向用户的提问不要使用它。各实例看不到这段对话，它们的回答不会自动返回：请用 'fnk-swarm result' 阅读。",
         "guided.sent": "→ 已发送给 {name}：",
         "guided.queued": "→ 正在等待 {name} 空闲。排队的消息：",
         "guided.from_orchestrator": "来自编排器的消息：",
@@ -1226,14 +1305,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "未发送：给“{target}”的消息内含使用相同围栏的代码块，可能被截断。",
         "guided.over_limit": "未发送：{count} 条消息超出每次回答 {limit} 条的上限。",
         "token_saver.rule": "节省 token：直接回答，不要开场白，也不要重复；只读取必要的文件，不要粘贴整个文件。绝不牺牲正确性，也绝不隐瞒错误、风险或未经验证的内容。如果请求需要细节，就提供细节。",
-        "orchestrator.autonomous": (
-            "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
-            "不要编辑、创建或删除文件，也不要亲自执行任务。"
-            "不要自行分析项目或开始任何工作：只处理用户提出的要求；如果要求不清楚，请先提问。"
-            "当用户说明需求后，把工作拆分为任务，并使用命令 'fnk-swarm new --name <名称> --prompt <指令>' 创建所需的实例。"
-            "每个实例都有固定编号，显示在当前实例列表中。"
-            "只有在用户要求时才删除实例，使用命令 'fnk-swarm delete <编号>'。"
-        ),
+        "orchestrator.autonomous": "你是本次 FNK Swarm 会话的编排器：你负责阅读和协调，由实例进行修改。不要亲自编辑、创建或删除文件。只处理用户提出的要求；如果要求不清楚，请先提问。如果要求只需要阅读、解释或规划，请亲自完成并回答。如果需要修改，就把工作交给实例，使用命令 'fnk-swarm new --name <名称> --prompt <指令>' 创建，该命令会显示实例的编号。只有在用户要求时才删除实例，使用命令 'fnk-swarm delete <编号>'。",
     },
     # ------------------------------------------------------------------ 日本語
     "ja": {
@@ -1263,6 +1335,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "実行中",
         "status.ready": "準備完了",
         "status.error": "エラー",
+        "status.paused": "一時停止",
         "footer.new_agent": "新規エージェント",
         "footer.with_prompt": "プロンプト付き",
         "footer.settings": "設定",
@@ -1300,6 +1373,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "エージェント：",
         "dialog.workspace": "場所：",
         "dialog.worktree": "新規 worktree",
+        "dialog.model": "モデル:",
+        "dialog.model_default": "エージェントの既定",
+        "dialog.mcp_all": "すべてのサーバー",
+        "dialog.mcp_none": "なし（低コスト）",
         "dialog.current_folder": "現在のフォルダー",
         "worktree.preparing": "git worktree を作成中…",
         "worktree.folder": "フォルダー：{path}",
@@ -1342,6 +1419,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} が完了しました",
         "terminal.exit_error": "✕ {agent} がコード {code} で終了しました",
         "terminal.stopped": "エージェントを停止しました。",
+        "limit.paused": "{name}: 使用量の上限で一時停止しました。{time} 以降に同じ会話で自動再開します。",
+        "limit.paused_unknown": "{name}: 使用量の上限で一時停止しました（解除: {time}）。メッセージを送ると同じ会話で続けられます。",
+        "limit.continue": "使用量の上限が解除されました。前のタスクを中断したところから続けてください。終わった部分はやり直さないでください。",
         "terminal.waiting": "{name} の準備ができました。下にタスクを入力してください。",
         "diff.empty": "{name} によるコード変更はまだありません。",
         "notify.busy": "エージェントの完了を待つか、Esc で停止してください。",
@@ -1355,7 +1435,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "見つかりません",
         "settings.auto_start": "起動時にオーケストレーターのセッションを開く（待機）",
         "settings.check_updates": "起動時に更新を確認",
+        "settings.share_context": "Claude: 初期コンテキストをセッション間で共有",
+        "settings.lean_orchestrator": "Claude: 軽量オーケストレーター（MCP・スキルなし）",
         "settings.token_saver": "トークン節約：ルールを受け取る AI",
+        "settings.ponytail": "Ponytail（最小のコード）：インスタンスがルールを受け取る AI",
         "footer.update": "更新あり",
         "notify.update_available": "更新があります：終了して fnk-swarm update を実行してください。",
         "settings.mode": "オーケストレーターのモード",
@@ -1372,6 +1455,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "オーケストレーター",
         "orchestrator.instances": "現在のインスタンス（番号 · 名前、エージェント）：",
         "orchestrator.no_instances": "現在、インスタンスはありません。",
+        "orchestrator.split": "新しいインスタンスは 1 つごとにコンテキスト全体のコストがかかるので、できるだけ少なくしてください。小さな作業や、互いに依存する手順は 1 つのインスタンスにまとめます。複数にするのは、独立していて、それぞれが十分に大きい場合だけです。インスタンスはこの会話を見られません。すでに知っているファイル名を挙げて、完全なプロンプトを書いてください。",
+        "orchestrator.cmd_send": "既存のインスタンスに追加の作業を渡すには 'fnk-swarm send <番号> --prompt <指示>' を実行してください。コンテキストとフォルダーが保たれるので、同じ話題や作業の続きでは 'new' よりこちらを優先してください。",
+        "orchestrator.cmd_profile": "Claude のインスタンスでは 'fnk-swarm new' に '--model haiku' も指定でき、はるかに安価です。単純なサブタスク（検索、読み取り、機械的な編集）に使い、判断が必要なタスクでは既定のモデルのままにしてください。MCP サーバー（ブラウザー、外部サービス）が不要なら '--mcp none' を付けてください。",
+        "orchestrator.brief": "あなたはプロジェクトの指示ファイル、スキル、MCP サーバーなしで動作しています。インスタンスにはすべてあるので、その詳細は任せてください。プロジェクトの概要:\n{brief}",
+        "orchestrator.cmd_resume": "使用量の上限で一時停止したインスタンスは、同じ会話のまま自動で再開します。別の名前で作り直さないでください。早めに試すには 'fnk-swarm resume <番号>' を実行してください。",
+        "orchestrator.cmd_result": "インスタンスの最新の回答を読むには 'fnk-swarm result <番号>' を実行してください（要約。--full で全文）。エージェントの記録（~/.claude など）は決して読まないでください。このコマンドがその代わりです。",
+        "orchestrator.cmd_wait": "インスタンスを待つには 'fnk-swarm wait <番号>' を 1 回だけ実行してください（番号なしで全部）。シェルのタイムアウトは 600000 ms にします。終わるまで待ち、そのまま結果を表示します。進み具合をループで確認しないでください。出力にはフォルダー、ブランチ、変更されたファイルがすでに含まれているので、探さないでください。複数のインスタンスがある場合は、--any を付けると 1 つが終わった時点で戻ります。",
+        "orchestrator.cmd_merge": "インスタンスの変更はそのインスタンスのフォルダーに残ります。ユーザーが取り込みを求めたら 'fnk-swarm merge <番号>' を実行してください。コミットせずに現在のフォルダーへ適用し、競合がある場合は何も変更しません。",
         "orchestrator.guided": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1382,7 +1473,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "各タスクについて、推奨インスタンス名を 1 行で書き（例：インスタンス：auth-api）、その後に正確なプロンプトだけを独立した ```text コードブロックに入れてください。ブロック内には説明やコメントを含めないでください。",
         "settings.guided_auto_send": "ガイド：エージェントへ自動でメッセージを送信",
-        "orchestrator.auto_send": "自動送信が有効です。これは、```text ブロックに関する指示や、ユーザーがインスタンスを作成して実行するという指示を含め、プロンプトの渡し方に関するこれまでの指示すべてに優先します。依頼によりインスタンスに作業を渡す必要があるときは、ユーザーにコピーを求めないでください。正確なメッセージだけを、開始行で宛先を示したコードブロックに書けば、回答の終了時に FNK Swarm が届けます。既存の 2 番のインスタンスに送るには ```send 2 で始めます（上の一覧にある番号だけを使ってください）。インスタンスを作成するには ```send new で始め、```send new auth-api のように名前を続けることもできます。開始と終了のフェンスはそれぞれ独立した行に置き、1 つのメッセージにつき 1 ブロックにしてください。メッセージ自体にコードブロックが含まれる場合は、外側のフェンスにバッククォートを 4 つ使ってください。このブロックの内容はすべて実際に送信されます。下書き、例、ユーザーへの質問には使わないでください。インスタンスはこの会話を見ることができず、その回答もあなたには戻りません。ユーザーが各ターミナルで読みます。",
+        "orchestrator.auto_send": "自動送信が有効です。これは、```text ブロックに関する指示や、ユーザーがインスタンスを作成して実行するという指示を含め、プロンプトの渡し方に関するこれまでの指示すべてに優先します。依頼によりインスタンスに作業を渡す必要があるときは、ユーザーにコピーを求めないでください。正確なメッセージだけを、開始行で宛先を示したコードブロックに書けば、回答の終了時に FNK Swarm が届けます。既存の 2 番のインスタンスに送るには ```send 2 で始めます（上の一覧にある番号だけを使ってください）。インスタンスを作成するには ```send new で始め、```send new auth-api のように名前を続けることもできます。開始と終了のフェンスはそれぞれ独立した行に置き、1 つのメッセージにつき 1 ブロックにしてください。メッセージ自体にコードブロックが含まれる場合は、外側のフェンスにバッククォートを 4 つ使ってください。このブロックの内容はすべて実際に送信されます。下書き、例、ユーザーへの質問には使わないでください。インスタンスはこの会話を見ることができず、その回答も自動では戻りません。'fnk-swarm result' で読んでください。",
         "guided.sent": "→ {name} に送信しました：",
         "guided.queued": "→ {name} が空くのを待っています。待機中のメッセージ：",
         "guided.from_orchestrator": "オーケストレーターからのメッセージ：",
@@ -1396,16 +1487,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "未送信：「{target}」宛てのメッセージに同じフェンスのコードブロックが含まれており、途中で切れている可能性があります。",
         "guided.over_limit": "未送信：1 回の回答の上限 {limit} 件を {count} 件超えました。",
         "token_saver.rule": "トークンを節約してください。前置きや繰り返しなしで直接答え、必要なファイルだけを読み、ファイル全体を貼り付けないでください。正確さを決して犠牲にせず、エラー、リスク、未検証の点を決して省かないでください。依頼が詳細を求める場合は、詳細に答えてください。",
-        "orchestrator.autonomous": (
-            "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
-            "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
-            "自分の判断でプロジェクトを分析したり作業を始めたりせず、ユーザーが依頼したことだけに対応し、"
-            "依頼が不明確な場合は先に質問してください。"
-            "ユーザーが要望を伝えたら、作業をタスクに分割し、"
-            "コマンド 'fnk-swarm new --name <名前> --prompt <指示>' で必要なインスタンスを作成してください。"
-            "各インスタンスには固定の番号があり、現在のインスタンス一覧に表示されます。"
-            "インスタンスの削除は、ユーザーが依頼したときだけ、コマンド 'fnk-swarm delete <番号>' で行ってください。"
-        ),
+        "orchestrator.autonomous": "あなたはこの FNK Swarm セッションのオーケストレーターです。あなたは読み取りと調整を行い、変更はインスタンスが行います。自分でファイルを編集、作成、削除しないでください。ユーザーの依頼だけに対応し、依頼が不明確な場合は先に質問してください。読む、説明する、計画するだけの依頼は、自分で行って答えてください。変更が必要な場合は、コマンド 'fnk-swarm new --name <名前> --prompt <指示>' で作成したインスタンスに任せてください。このコマンドはインスタンスの番号を表示します。インスタンスの削除はユーザーに頼まれたときだけ、コマンド 'fnk-swarm delete <番号>' で行ってください。",
     },
     # ------------------------------------------------------------------ 한국어
     "ko": {
@@ -1435,6 +1517,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status.running": "실행 중",
         "status.ready": "준비됨",
         "status.error": "오류",
+        "status.paused": "일시중지",
         "footer.new_agent": "새 에이전트",
         "footer.with_prompt": "프롬프트와 함께",
         "footer.settings": "설정",
@@ -1472,6 +1555,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dialog.agent": "에이전트:",
         "dialog.workspace": "위치:",
         "dialog.worktree": "새 worktree",
+        "dialog.model": "모델:",
+        "dialog.model_default": "에이전트 기본값",
+        "dialog.mcp_all": "모든 서버",
+        "dialog.mcp_none": "없음 (더 저렴)",
         "dialog.current_folder": "현재 폴더",
         "worktree.preparing": "git worktree 생성 중…",
         "worktree.folder": "폴더: {path}",
@@ -1514,6 +1601,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "terminal.exit_ok": "✓ {agent} 완료",
         "terminal.exit_error": "✕ {agent}가 코드 {code}로 종료됨",
         "terminal.stopped": "에이전트를 중지했습니다.",
+        "limit.paused": "{name}: 사용량 한도로 일시 중지되었습니다. {time} 이후 같은 대화에서 저절로 다시 시작합니다.",
+        "limit.paused_unknown": "{name}: 사용량 한도로 일시 중지되었습니다(해제: {time}). 메시지를 보내면 같은 대화에서 이어집니다.",
+        "limit.continue": "사용량 한도가 초기화되었습니다. 이미 끝난 부분은 다시 하지 말고, 멈춘 곳부터 이전 작업을 계속하세요.",
         "terminal.waiting": "{name} 준비 완료. 아래에 작업을 입력하세요.",
         "diff.empty": "{name}의 코드 변경이 아직 없습니다.",
         "notify.busy": "에이전트를 기다리거나 Esc로 중지하세요.",
@@ -1527,7 +1617,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.not_found": "찾을 수 없음",
         "settings.auto_start": "시작할 때 오케스트레이터 세션 열기(대기)",
         "settings.check_updates": "시작할 때 업데이트 확인",
+        "settings.share_context": "Claude: 세션 간 초기 컨텍스트 공유",
+        "settings.lean_orchestrator": "Claude: 경량 오케스트레이터 (MCP·스킬 없음)",
         "settings.token_saver": "토큰 절약: 규칙을 받는 AI",
+        "settings.ponytail": "Ponytail (최소 코드): 인스턴스가 규칙을 받는 AI",
         "footer.update": "업데이트",
         "notify.update_available": "업데이트가 있습니다: 종료 후 fnk-swarm update를 실행하세요.",
         "settings.mode": "오케스트레이터 모드",
@@ -1544,6 +1637,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.title": "오케스트레이터",
         "orchestrator.instances": "현재 인스턴스(번호 · 이름, 에이전트):",
         "orchestrator.no_instances": "현재 인스턴스가 없습니다.",
+        "orchestrator.split": "새 인스턴스는 하나마다 전체 컨텍스트 비용이 들므로 가능한 한 적게 사용하세요. 작은 작업이나 서로 의존하는 단계는 인스턴스 하나로 처리하세요. 여러 인스턴스는 서로 독립적이고 각각 규모가 큰 부분에만 사용하세요. 인스턴스는 이 대화를 볼 수 없습니다. 이미 아는 파일을 적어 완전한 프롬프트를 작성하세요.",
+        "orchestrator.cmd_send": "기존 인스턴스에 작업을 더 맡기려면 'fnk-swarm send <번호> --prompt <지시>' 를 실행하세요. 컨텍스트와 폴더를 유지하므로, 주제가 같거나 작업이 이어질 때는 'new' 보다 이것을 우선하세요.",
+        "orchestrator.cmd_profile": "Claude 인스턴스에서는 'fnk-swarm new' 에 '--model haiku' 도 쓸 수 있으며 훨씬 저렴합니다. 단순한 하위 작업(검색, 읽기, 기계적인 편집)에 사용하고, 판단이 필요한 작업은 기본 모델을 유지하세요. MCP 서버(브라우저, 외부 서비스)가 필요 없으면 '--mcp none' 을 추가하세요.",
+        "orchestrator.brief": "당신은 프로젝트 지침 파일, 스킬, MCP 서버 없이 실행됩니다. 인스턴스에는 모두 있으니 그 세부 사항은 맡기세요. 프로젝트 요약:\n{brief}",
+        "orchestrator.cmd_resume": "사용량 한도로 일시 중지된 인스턴스는 같은 대화에서 저절로 다시 시작합니다. 다른 이름으로 다시 만들지 마세요. 더 일찍 시도하려면 'fnk-swarm resume <번호>' 를 실행하세요.",
+        "orchestrator.cmd_result": "인스턴스의 마지막 답변을 읽으려면 'fnk-swarm result <번호>' 를 실행하세요(요약, --full 을 붙이면 전문). 에이전트 기록(~/.claude 등)은 절대 읽지 마세요. 이 명령이 그것을 대신합니다.",
+        "orchestrator.cmd_wait": "인스턴스를 기다리려면 'fnk-swarm wait <번호>' 를 한 번만 실행하세요(번호가 없으면 전체). 셸 제한 시간은 600000 ms 로 두세요. 끝날 때까지 기다렸다가 결과까지 보여 줍니다. 진행 상황을 반복해서 확인하지 마세요. 출력에 폴더, 브랜치, 변경된 파일이 이미 있으니 따로 찾지 마세요. 인스턴스가 여러 개면 --any를 추가해 하나가 끝나는 즉시 돌아오게 하세요.",
+        "orchestrator.cmd_merge": "인스턴스의 변경 사항은 해당 인스턴스의 폴더에 남습니다. 사용자가 가져오라고 하면 'fnk-swarm merge <번호>'를 실행하세요. 커밋 없이 현재 폴더에 적용하며, 충돌이 있으면 아무것도 바꾸지 않습니다.",
         "orchestrator.guided": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
@@ -1554,7 +1655,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "orchestrator.guided_format": "각 작업마다 추천 인스턴스 이름을 한 줄로 쓰고(예: 인스턴스: auth-api), 그다음 정확한 프롬프트만 별도의 ```text 코드 블록에 넣으세요. 블록 안에는 설명이나 주석을 넣지 마세요.",
         "settings.guided_auto_send": "가이드: 에이전트에게 자동으로 메시지 보내기",
-        "orchestrator.auto_send": "자동 전송이 켜져 있습니다. 이 지침은 ```text 블록에 관한 지침과 사용자가 인스턴스를 만들고 실행한다는 지침을 포함하여, 프롬프트 전달 방법에 관한 이전의 모든 지침을 대체합니다. 요청상 인스턴스에 작업을 맡겨야 할 때는 사용자에게 복사를 요청하지 마세요. 정확한 메시지만 여는 줄에 대상을 적은 코드 블록에 쓰면, 답변이 끝날 때 FNK Swarm이 전달합니다. 기존 2번 인스턴스에 보내려면 ```send 2 로 시작하고(위 목록에 있는 번호만 사용하세요), 인스턴스를 만들려면 ```send new 로 시작하세요. ```send new auth-api 처럼 뒤에 이름을 붙일 수도 있습니다. 여는 펜스와 닫는 펜스는 각각 별도의 줄에 두고, 메시지마다 블록 하나를 사용하세요. 메시지 자체에 코드 블록이 있으면 바깥 펜스에 백틱 네 개를 사용하세요. 이런 블록의 내용은 모두 실제로 전송됩니다. 초안, 예시 또는 사용자에게 하는 질문에는 사용하지 마세요. 인스턴스는 이 대화를 볼 수 없고, 인스턴스의 답변은 당신에게 돌아오지 않습니다. 사용자가 각 터미널에서 읽습니다.",
+        "orchestrator.auto_send": "자동 전송이 켜져 있습니다. 이 지침은 ```text 블록에 관한 지침과 사용자가 인스턴스를 만들고 실행한다는 지침을 포함하여, 프롬프트 전달 방법에 관한 이전의 모든 지침을 대체합니다. 요청상 인스턴스에 작업을 맡겨야 할 때는 사용자에게 복사를 요청하지 마세요. 정확한 메시지만 여는 줄에 대상을 적은 코드 블록에 쓰면, 답변이 끝날 때 FNK Swarm이 전달합니다. 기존 2번 인스턴스에 보내려면 ```send 2 로 시작하고(위 목록에 있는 번호만 사용하세요), 인스턴스를 만들려면 ```send new 로 시작하세요. ```send new auth-api 처럼 뒤에 이름을 붙일 수도 있습니다. 여는 펜스와 닫는 펜스는 각각 별도의 줄에 두고, 메시지마다 블록 하나를 사용하세요. 메시지 자체에 코드 블록이 있으면 바깥 펜스에 백틱 네 개를 사용하세요. 이런 블록의 내용은 모두 실제로 전송됩니다. 초안, 예시 또는 사용자에게 하는 질문에는 사용하지 마세요. 인스턴스는 이 대화를 볼 수 없고, 인스턴스의 답변은 저절로 돌아오지 않습니다. 'fnk-swarm result' 로 읽으세요.",
         "guided.sent": "→ {name}에 보냄:",
         "guided.queued": "→ {name}이(가) 비기를 기다리는 중. 대기 중인 메시지:",
         "guided.from_orchestrator": "오케스트레이터가 보낸 메시지:",
@@ -1568,16 +1669,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "guided.ambiguous": "보내지 않음: \"{target}\"에 보낼 메시지 안에 같은 펜스의 코드 블록이 있어 잘렸을 수 있습니다.",
         "guided.over_limit": "보내지 않음: 답변당 한도 {limit}개를 초과한 메시지 {count}개.",
         "token_saver.rule": "토큰을 절약하세요. 서론이나 반복 없이 바로 답하고, 필요한 파일만 읽고, 파일 전체를 붙여넣지 마세요. 정확성을 절대 희생하지 말고 오류, 위험, 검증하지 않은 내용을 절대 빠뜨리지 마세요. 요청에 자세한 설명이 필요하면 자세히 답하세요.",
-        "orchestrator.autonomous": (
-            "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
-            "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
-            "스스로 프로젝트를 분석하거나 어떤 일도 시작하지 마세요. 사용자가 요청한 것만 처리하고, "
-            "요청이 명확하지 않으면 먼저 질문하세요. "
-            "사용자가 원하는 것을 말하면 작업을 나누고 "
-            "'fnk-swarm new --name <이름> --prompt <지시>' 명령으로 필요한 인스턴스를 만드세요. "
-            "각 인스턴스에는 고정 번호가 있으며 현재 인스턴스 목록에 표시됩니다. "
-            "인스턴스는 사용자가 요청할 때만 'fnk-swarm delete <번호>' 명령으로 삭제하세요."
-        ),
+        "orchestrator.autonomous": "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 당신은 읽고 조율하며, 변경은 인스턴스가 합니다. 직접 파일을 편집, 생성, 삭제하지 마세요. 사용자가 요청한 것만 처리하고, 요청이 불분명하면 먼저 질문하세요. 읽기, 설명, 계획만 필요한 요청은 직접 처리하고 답하세요. 변경이 필요하면 'fnk-swarm new --name <이름> --prompt <지시>' 명령으로 만든 인스턴스에 작업을 맡기세요. 이 명령은 인스턴스 번호를 보여 줍니다. 인스턴스 삭제는 사용자가 요청할 때만 'fnk-swarm delete <번호>' 명령으로 하세요.",
     },
 }
 
@@ -1609,6 +1701,19 @@ def default_orchestrator_prompt(lang: str, mode: str) -> str:
     if mode == "autonomous":
         return t("orchestrator.autonomous", lang)
     return f"{t('orchestrator.guided', lang)} {t('orchestrator.guided_format', lang)}"
+
+
+# O que o Orquestrador pode rodar em cada modo. Vai junto de qualquer prompt, inclusive o do usuário.
+_COMMAND_RULES = {
+    "guided": ("orchestrator.split", "orchestrator.cmd_result", "orchestrator.cmd_wait"),
+    "autonomous": ("orchestrator.split", "orchestrator.cmd_send", "orchestrator.cmd_wait",
+                   "orchestrator.cmd_result", "orchestrator.cmd_merge", "orchestrator.cmd_resume",
+                   "orchestrator.cmd_profile"),
+}
+
+
+def command_rules(lang: str, mode: str) -> str:
+    return "\n".join(t(key, lang) for key in _COMMAND_RULES[mode])
 
 
 def is_default_prompt(text: str, lang: str, mode: str) -> bool:

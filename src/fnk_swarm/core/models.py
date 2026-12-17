@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
 from uuid import uuid4
 
+from fnk_swarm.core.results import TurnResult
 from fnk_swarm.core.worktree import Worktree
 
 
@@ -19,6 +21,7 @@ class SessionStatus(StrEnum):
     IDLE = "idle"  # criada, ainda sem tarefa
     RUNNING = "running"  # processo do agente rodando
     READY = "ready"  # terminou e aguarda a próxima tarefa
+    PAUSED = "paused"  # parou no limite de uso; retoma a mesma conversa quando liberar
     ERROR = "error"  # binário ausente ou saída com código != 0
 
 
@@ -54,6 +57,11 @@ class Session:
     runs: int = 0  # quantas tarefas já foram enviadas ao agente
     # Pasta e branch próprias da instância; None = trabalha na pasta atual do app.
     worktree: Worktree | None = None
+    usage: Counter[str] = field(default_factory=Counter)  # soma dos tokens de todas as vezes
+    cost: float = 0.0  # em dólares, a preço de API, se o agente informa
+    result: TurnResult | None = None  # fim da última vez; None durante a primeira
+    model: str | None = None  # None = o padrão do CLI
+    mcp: tuple[str, ...] | None = None  # None = todos os servidores MCP; () = nenhum
     # Só instâncias: fixo enquanto a instância existir (`fnk-swarm delete <número>`).
     number: int | None = None
 
@@ -61,6 +69,10 @@ class Session:
     def shows_number(self) -> bool:
         """O número precisa aparecer à parte? Não, se o título já é `instance <número>`."""
         return self.number is not None and self.title != instance_name(self.number)
+
+    @property
+    def agent_label(self) -> str:
+        return f"{self.agent}/{self.model}" if self.model else self.agent
 
     @property
     def label(self) -> str:

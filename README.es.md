@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="Logo de FNK Swarm: el sello 2×2 de FNK Tech (F, N, K) con un enjambre de agentes en el cuadrante naranja" width="160" height="160">
+  <img src="assets/logo.svg" alt="Logo de FNK Swarm: panal con seis celdas negras, los agentes, alrededor de una celda naranja con un prompt de terminal, el Orquestador" width="160" height="160">
 </a>
 
 # FNK Swarm
@@ -125,10 +125,26 @@ ya esté exportado en tu shell siempre tiene prioridad.
 Para poner en cola una instancia desde un script o desde el Orquestador:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2 [--any]
+fnk-swarm result 2 [--full]
+fnk-swarm merge 2
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+El Orquestador usa los mismos comandos: `new` responde con el número de la instancia, `send` le envía otra
+tarea, `wait` espera a que termine y trae el resultado, `result` muestra la última respuesta y `cost` suma
+tokens y costo por sesión (hoy solo Claude Code los informa). `--model` y `--mcp none` abaratan las tareas
+simples. Si se agota el límite de uso, la instancia de Claude queda en pausa y reanuda la misma conversación
+cuando se restablece, o con `resume`.
+
+`wait` y `result` muestran también la carpeta, la rama y los archivos modificados; `wait --any` vuelve en cuanto
+termina una instancia. `merge` trae los cambios de una instancia a tu carpeta, sin commit; si hay un conflicto,
+no cambia nada. Para borrar después el worktree, usa git: `delete` conserva las carpetas con cambios.
 
 Las instancias están numeradas en la barra lateral y puedes citar el número en tus peticiones. `delete`
 actúa sobre la app de la carpeta en la que se ejecuta, y conserva el worktree con trabajo pendiente.
@@ -164,7 +180,7 @@ La insignia del encabezado muestra el modo del teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Sesión siguiente / anterior |
 | `Ctrl+B` | Mostrar u ocultar la barra lateral |
 | `Ctrl+W` | `d` en la sesión activa: eliminar la instancia, con confirmación |
-| `,` | Ajustes: idioma, color de acento, color de las respuestas, agente por defecto, ahorro de tokens por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
+| `,` | Ajustes: idioma, color de acento, color de las respuestas, agente por defecto, ahorro de tokens y Ponytail (menos código) por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
 | `?` | Ayuda |
 | `q` / `Ctrl+Q` | Cerrar la pantalla; los agentes siguen en segundo plano |
 

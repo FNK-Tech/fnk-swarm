@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm logo: the FNK Tech 2×2 seal (F, N, K) with a swarm of agent nodes in the orange quadrant" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm logo: a honeycomb with six black cells, the agents, around an orange cell with a terminal prompt, the Orchestrator" width="160" height="160">
 </a>
 
 # FNK Swarm
@@ -124,10 +124,26 @@ exported in your shell always win.
 To queue an instance from a script or from the Orchestrator:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2 [--any]
+fnk-swarm result 2 [--full]
+fnk-swarm merge 2
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+The Orchestrator uses the same commands: `new` answers with the instance number, `send` gives it another
+task, `wait` waits for it to finish and brings the result, `result` shows the last answer and `cost` adds up
+tokens and cost per session (only Claude Code reports them today). `--model` and `--mcp none` make simple
+tasks cheaper. When the usage limit runs out, a Claude instance pauses and resumes the same conversation
+once it resets, or with `resume`.
+
+`wait` and `result` also show the folder, the branch and the changed files; `wait --any` returns as soon as one
+instance finishes. `merge` brings the changes of an instance to your folder, without committing; if there is a
+conflict, nothing changes. To remove the worktree afterwards, use git: `delete` keeps folders with changes.
 
 Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` applies
 to the app of the folder you run it in, and it keeps any worktree with pending work. In
@@ -162,7 +178,7 @@ The bottom badge shows the keyboard mode:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Next / previous session |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+W` | `d` on the active session: delete the instance, with confirmation |
-| `,` | Settings: language, accent color, reply color, default agent, token saving per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
+| `,` | Settings: language, accent color, reply color, default agent, token saving and Ponytail (least code) per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
 | `?` | Help |
 | `q` / `Ctrl+Q` | Close the screen; agents keep running in the background |
 

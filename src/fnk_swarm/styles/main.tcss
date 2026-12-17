@@ -172,6 +172,7 @@ SessionItem.-ready .status {
     color: $white;
 }
 
+SessionItem.-paused .status,
 SessionItem.-error .status {
     color: $secondary;
     text-style: bold;

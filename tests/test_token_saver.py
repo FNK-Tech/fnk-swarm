@@ -7,7 +7,7 @@ import json
 import pytest
 
 from fnk_swarm.core.config import AppConfig, load_config, save_config
-from fnk_swarm.core.i18n import LANGUAGES, t
+from fnk_swarm.core.i18n import command_rules, LANGUAGES, t
 from fnk_swarm.core.prompts import with_rule
 from fnk_swarm.widgets import FolderTabs, SettingsView
 
@@ -79,7 +79,7 @@ async def test_both_rules_go_together_and_again_after_failure(recorder):  # noqa
             await send(app, pilot, text)
         assert recorder.inputs == [ruled("RULE", "fail", SAVER), ruled("RULE", "de novo", SAVER), "mais"]
         assert recorder.inputs[0] == (
-            f"<orchestrator_rules>\nRULE\n\n{t('orchestrator.no_instances', 'en')}\n</orchestrator_rules>\n\n"
+            f"<orchestrator_rules>\nRULE\n\n{command_rules('en', 'guided')}\n\n{t('orchestrator.no_instances', 'en')}\n</orchestrator_rules>\n\n"
             f"<token_saving_rules>\n{SAVER}\n</token_saving_rules>\n\n"
             "<user_request>\nfail\n</user_request>")
 

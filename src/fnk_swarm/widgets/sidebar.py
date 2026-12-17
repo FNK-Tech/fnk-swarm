@@ -18,6 +18,7 @@ STATUS_GLYPH = {
     SessionStatus.IDLE: "○",
     SessionStatus.RUNNING: "●",
     SessionStatus.READY: "●",
+    SessionStatus.PAUSED: "‖",
     SessionStatus.ERROR: "✕",
 }
 

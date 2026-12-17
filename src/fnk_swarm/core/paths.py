@@ -70,6 +70,11 @@ def spawn_queue_dir(data_dir: Path) -> Path:
     return data_dir / "spawn-queue"
 
 
+def results_dir(data_dir: Path) -> Path:
+    """Último resultado de cada instância, uma pasta por app aberto (`core/results.py`)."""
+    return data_dir / "results"
+
+
 def worktrees_dir(data_dir: Path) -> Path:
     """Git worktrees das instâncias (`<repo>-<hash>/<slug>`)."""
     return data_dir / "worktrees"

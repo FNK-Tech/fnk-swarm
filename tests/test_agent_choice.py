@@ -168,8 +168,9 @@ async def test_closing_orchestrator_with_pending_switch_is_safe():
 @pytest.mark.parametrize("lang", ["en", "ja"])
 @pytest.mark.parametrize("size", [(130, 38), (44, 16)], ids=["130x38", "44x16"])
 @pytest.mark.parametrize("key", ["n", "N"])
-async def test_selector_is_visible_and_fits(lang, size, key):
-    app = FnkSwarmApp(config=make_config(language=lang, default_agent="aider"), agents=KNOWN_AGENTS)
+@pytest.mark.parametrize("agent", ["aider", "claude"])  # só o segundo mostra modelo e MCP
+async def test_selector_is_visible_and_fits(lang, size, key, agent):
+    app = FnkSwarmApp(config=make_config(language=lang, default_agent=agent), agents=KNOWN_AGENTS)
     async with app.run_test(size=size) as pilot:
         await pilot.pause()
         await pilot.press(key)
@@ -177,6 +178,8 @@ async def test_selector_is_visible_and_fits(lang, size, key):
         dialog = app.screen.query_one(".dialog")
         assert dialog.max_scroll_y == 0, "o diálogo precisa caber sem rolar"
         for widget in dialog.query("Label, Input, PromptArea, Select, SelectCurrent"):
+            if agent == "aider" and any("-profile" in a.classes for a in widget.ancestors):
+                continue
             assert widget.region.height >= 1 and widget.region.width > 0, widget
             assert dialog.region.contains_region(widget.region), widget
         assert app.screen.query_one("#agent-select").region.height == 1

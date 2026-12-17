@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -39,7 +40,7 @@ FAKE = AgentSpec("fake", sys.executable, ("-c", FAKE_SCRIPT), description="fake 
 # As conversas ficam em FAKE_STORE/<uuid>; como no CLI real, `--resume` do que não existe e
 # `--session-id` repetido são recusados antes de a vez começar. Palavras no pedido:
 # "slow" demora; "die" morre no meio; "early" morre antes de a conversa existir; "error" devolve
-# is_error; "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
+# is_error; "quota" bate no limite de uso (libera em FAKE_RESETS_AT); "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
 # da conversa; "tools" usa ferramentas e espera um arquivo
 # FAKE_STORE/go-N antes de cada etapa seguinte; "bg" abre depois uma vez não solicitada; "fold" encaixa a próxima mensagem numa delas.
 LIVE_SCRIPT = """\
@@ -48,6 +49,13 @@ from pathlib import Path
 sys.stdin.reconfigure(encoding="utf-8")
 mode, session = sys.argv[1], sys.argv[2]
 store = Path(os.environ["FAKE_STORE"]) / session
+if "--fork-session" in sys.argv:  # conversa nova que começa com a história da outra
+    origin, session = store, sys.argv[sys.argv.index("--session-id") + 1]
+    if not origin.exists():
+        print("No conversation found", file=sys.stderr, flush=True)
+        sys.exit(1)
+    mode, store = "--session-id", store.parent / session
+    history = origin.read_text(encoding="utf-8")
 
 def emit(**event):
     print(json.dumps(event), flush=True)
@@ -93,6 +101,8 @@ if mode == "--resume" and not store.exists():
     refuse("No conversation found")
 if mode == "--session-id" and store.exists():
     refuse("already in use")
+if "--fork-session" in sys.argv:
+    store.write_text(history, encoding="utf-8")
 emit(type="system", subtype="hook_started")
 folding = False
 for line in sys.stdin:
@@ -129,12 +139,21 @@ for line in sys.stdin:
         use_tools()
     if "blocks" in prompt:
         say("Instance: a\\n```text\\nfaça ✓\\n```")
+    if "quota" in prompt:
+        when = float(os.environ.get("FAKE_RESETS_AT", "0"))
+        if when:
+            emit(type="rate_limit_event", rate_limit_info={"status": "rejected", "resetsAt": when})
+        emit(type="result", is_error=True, subtype="success", result="You've hit your 5-hour limit · resets 5pm", **ids)
+        continue
     if "error" in prompt:
         emit(type="result", is_error=True, subtype="success", result="API Error: boom", **ids)
         continue
     emit(type="command_lifecycle", state="completed", command_uuid=uid)
     origin = {"origin": {"kind": "task-notification"}}
-    emit(type="result", is_error=False, subtype="success", result="ok", **ids, **(origin if folding else {}))
+    count = len(store.read_text(encoding="utf-8").splitlines())
+    spent = {"total_cost_usd": count / 4, "usage": {"input_tokens": 2, "output_tokens": 5,
+             "cache_creation_input_tokens": 10, "cache_read_input_tokens": 100}}
+    emit(type="result", is_error=False, subtype="success", result="ok", **spent, **ids, **(origin if folding else {}))
     folding = "fold" in prompt
     if "bg" in prompt or folding:
         emit(type="system", subtype="init")
@@ -151,6 +170,9 @@ for line in sys.stdin:
 LIVE = AgentSpec("live", sys.executable, ("-c", LIVE_SCRIPT),
                  first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
                  autonomous_args=("--auto",), live_args=("--live",))
+FORKS = replace(LIVE, name="forks", fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
+                model_args=("--model", "{model}"), models=("haiku", "opus"), no_mcp_args=("--strict-mcp-config",),
+                lean_args=("--strict-mcp-config", "--tools", "Bash,Read"))
 MISSING = AgentSpec("ghost", "definitely-not-a-real-agent-xyz")
 AGENTS = (FAKE, MISSING)
 

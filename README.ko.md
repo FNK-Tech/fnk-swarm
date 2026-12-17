@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm 로고: FNK Tech의 2×2 인장(F, N, K)과 주황색 칸 안의 에이전트 무리" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm 로고: 에이전트를 나타내는 검은색 셀 6개가 터미널 프롬프트가 있는 주황색 셀(오케스트레이터)을 둘러싼 벌집" width="160" height="160">
 </a>
 
 # FNK Swarm
@@ -123,10 +123,25 @@ FNK Swarm 설정 폴더의 전역 `.env`에서 불러옵니다. 셸에 이미 ex
 스크립트나 오케스트레이터에서 인스턴스를 대기열에 넣으려면:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2 [--any]
+fnk-swarm result 2 [--full]
+fnk-swarm merge 2
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+오케스트레이터도 같은 명령을 사용합니다. `new` 는 인스턴스 번호를 알려 주고, `send` 는 다음 작업을 전달하며, `wait` 는
+끝날 때까지 기다렸다가 결과를 가져옵니다. `result` 는 마지막 답변을 보여 주고 `cost` 는 세션별 토큰과 비용을 합산합니다
+(현재는 Claude Code 만 지원). `--model` 과 `--mcp none` 은 단순한 작업의 비용을 줄입니다. 사용량 한도에 도달하면 Claude
+인스턴스는 일시 중지되고, 한도가 초기화된 뒤(또는 `resume` 으로) 같은 대화를 이어 갑니다.
+
+`wait` 와 `result` 는 폴더, 브랜치, 변경된 파일도 보여 주고, `wait --any` 는 인스턴스 하나가 끝나면 바로 돌아옵니다.
+`merge` 는 인스턴스의 변경 사항을 커밋 없이 내 폴더로 가져오며, 충돌이 있으면 아무것도 바꾸지 않습니다. 이후
+worktree 를 지우려면 git 을 사용하세요. `delete` 는 변경 사항이 있는 폴더를 남겨 둡니다.
 
 인스턴스에는 사이드바에서 번호가 붙으며, 요청에서 그 번호를 언급할 수 있습니다. `delete`는 실행한
 폴더의 앱에 적용되고, 남은 작업이 있는 worktree는 보존합니다. 가이드 모드에서는 설정의 자동
@@ -160,7 +175,7 @@ Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
 | `Ctrl+PgDn` / `Ctrl+PgUp`(`Alt+↓` / `Alt+↑`) | 다음 / 이전 세션 |
 | `Ctrl+B` | 사이드바 보이기·숨기기 |
 | `Ctrl+W` | 활성 세션에 `d`: 확인 후 인스턴스 삭제 |
-| `,` | 설정: 언어, 강조색, 응답 색상, 기본 에이전트, 에이전트별 토큰 절약, 오케스트레이터 모드와 프롬프트(`Ctrl+S`로 저장) |
+| `,` | 설정: 언어, 강조색, 응답 색상, 기본 에이전트, 에이전트별 토큰 절약과 Ponytail(최소 코드), 오케스트레이터 모드와 프롬프트(`Ctrl+S`로 저장) |
 | `?` | 도움말 |
 | `q` / `Ctrl+Q` | 화면 닫기. 에이전트는 백그라운드에서 계속 실행 |
 

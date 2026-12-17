@@ -18,13 +18,14 @@ from dataclasses import dataclass
 _FENCE = re.compile(r"^(?P<indent> {0,3})(?P<fence>`{3,}|~{3,})(?P<info>[^`]*)$")
 
 
-def with_rule(rule: str, request: str, saver: str = "") -> str:
-    """Regra do Orquestrador, regra de economia e pedido numa só mensagem, separados por tags.
+def with_rule(rule: str, request: str, saver: str = "", ponytail: str = "") -> str:
+    """Regra do Orquestrador, regras de economia e do Ponytail e pedido numa só mensagem, separados por tags.
 
     Regra vazia não entra; sem nenhuma, a mensagem é o pedido, sem tags.
     """
     rules = [f"<{tag}>\n{text.strip()}\n</{tag}>\n\n"
-             for tag, text in (("orchestrator_rules", rule), ("token_saving_rules", saver)) if text.strip()]
+             for tag, text in (("orchestrator_rules", rule), ("token_saving_rules", saver),
+                               ("ponytail_rules", ponytail)) if text.strip()]
     return "".join(rules) + f"<user_request>\n{request}\n</user_request>" if rules else request
 
 

@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="Logo de FNK Swarm : le sceau 2×2 de FNK Tech (F, N, K) avec un essaim d'agents dans le quadrant orange" width="160" height="160">
+  <img src="assets/logo.svg" alt="Logo de FNK Swarm : une ruche de six cellules noires, les agents, autour d'une cellule orange avec une invite de terminal, l'Orchestrateur" width="160" height="160">
 </a>
 
 # FNK Swarm
@@ -127,10 +127,26 @@ configuration de FNK Swarm. Ce qui est déjà exporté dans votre shell est touj
 Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestrateur :
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--main]
+fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm send 2 --prompt "..."
+fnk-swarm wait 2 [--any]
+fnk-swarm result 2 [--full]
+fnk-swarm merge 2
+fnk-swarm cost
+fnk-swarm resume 2
 fnk-swarm delete 2
 fnk-swarm stop
 ```
+
+L'Orchestrateur utilise les mêmes commandes : `new` répond avec le numéro de l'instance, `send` lui donne une
+autre tâche, `wait` attend la fin et rapporte le résultat, `result` affiche la dernière réponse et `cost`
+additionne les tokens et le coût par session (seul Claude Code les fournit aujourd'hui). `--model` et
+`--mcp none` réduisent le coût des tâches simples. Quand la limite d'utilisation est atteinte, l'instance
+Claude se met en pause et reprend la même conversation à la réinitialisation, ou avec `resume`.
+
+`wait` et `result` affichent aussi le dossier, la branche et les fichiers modifiés ; `wait --any` revient dès
+qu'une instance termine. `merge` apporte les modifications d'une instance dans ton dossier, sans commit ; en cas
+de conflit, rien ne change. Pour supprimer ensuite le worktree, utilise git : `delete` garde les dossiers modifiés.
 
 Les instances sont numérotées dans la barre latérale, et vous pouvez citer ce numéro dans vos demandes.
 `delete` agit sur l'app du dossier où il est lancé, et il conserve tout worktree
@@ -166,7 +182,7 @@ Le badge de l'en-tête indique le mode du clavier :
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Session suivante / précédente |
 | `Ctrl+B` | Afficher ou masquer la barre latérale |
 | `Ctrl+W` | `d` sur la session active : supprimer l'instance, avec confirmation |
-| `,` | Paramètres : langue, couleur d'accent, couleur des réponses, agent par défaut, économie de tokens par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
+| `,` | Paramètres : langue, couleur d'accent, couleur des réponses, agent par défaut, économie de tokens et Ponytail (moins de code) par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
 | `?` | Aide |
 | `q` / `Ctrl+Q` | Fermer l'écran ; les agents continuent en arrière-plan |
 

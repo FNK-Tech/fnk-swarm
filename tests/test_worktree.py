@@ -299,3 +299,64 @@ async def test_option_is_visible_and_fits(lang, size, key):
         screen = "\n".join("".join(s.text for s in strip) for strip in app.screen._compositor.render_strips())
         from fnk_swarm.core.i18n import t
         assert t("dialog.worktree", lang) in screen and t("dialog.workspace", lang) in screen
+
+
+# ---------- merge ----------
+
+
+def test_merge_brings_everything_once_and_without_commit(repo, tmp_path):
+    tree = wt.create(repo, tmp_path / "data", "api")
+    git(tree.path, "rm", "-q", "sub/a.txt")
+    git(tree.path, "commit", "-qm", "apaga")
+    (tree.path / "ação.txt").write_text("um\n", encoding="utf-8")
+    (tree.path / "bin").write_bytes(b"\x00\xff\r\n\x80")
+    (tree.path / ".env").write_text("SEGREDO", encoding="utf-8")
+    (repo / "meu.txt").write_text("do usuário", encoding="utf-8")
+    before = git(tree.path, "status", "--porcelain"), git(repo, "rev-parse", "HEAD")
+    expected = ["A ação.txt", "A bin", "D sub/a.txt"]
+    assert sorted(wt.changes(tree)) == expected
+    assert sorted(wt.merge(tree)) == expected
+    assert (repo / "ação.txt").read_text(encoding="utf-8") == "um\n"
+    assert (repo / "bin").read_bytes() == b"\x00\xff\r\n\x80"
+    assert not (repo / "sub" / "a.txt").exists() and not (repo / ".env").exists()
+    assert (repo / "meu.txt").exists()
+    assert before == (git(tree.path, "status", "--porcelain"), git(repo, "rev-parse", "HEAD"))
+    # De novo: nada; depois de mais trabalho, só o que veio depois.
+    assert wt.changes(tree) == wt.merge(tree) == []
+    (tree.path / "ação.txt").write_text("um\ndois\n", encoding="utf-8")
+    assert wt.merge(tree) == ["M ação.txt"]
+    assert (repo / "ação.txt").read_text(encoding="utf-8") == "um\ndois\n"
+
+
+def test_merge_conflict_changes_nothing(repo, tmp_path):
+    tree = wt.create(repo, tmp_path / "data", "api")
+    (tree.path / "novo.txt").write_text("x", encoding="utf-8")
+    (tree.path / "sub" / "a.txt").write_text("instância", encoding="utf-8")
+    (repo / "sub" / "a.txt").write_text("usuário", encoding="utf-8")
+    with pytest.raises(wt.WorktreeError) as exc:
+        wt.merge(tree)
+    assert exc.value.reason == "conflict" and "a.txt" in exc.value.detail
+    assert not (repo / "novo.txt").exists()
+    assert (repo / "sub" / "a.txt").read_text(encoding="utf-8") == "usuário"
+    assert len(wt.changes(tree)) == 2  # continua pendente
+
+
+def test_merge_ignores_commits_that_the_checkout_already_has(repo, tmp_path):
+    tree = wt.create(repo, tmp_path / "data", "api")
+    (tree.path / "novo.txt").write_text("x", encoding="utf-8")
+    git(tree.path, "add", ".")
+    git(tree.path, "commit", "-qm", "novo")
+    git(repo, "merge", "-q", tree.branch)
+    assert wt.changes(tree) == []
+
+
+def test_new_instance_does_not_inherit_the_merge_mark(repo, tmp_path):
+    tree = wt.create(repo, tmp_path / "data", "api")
+    (tree.path / "novo.txt").write_text("x", encoding="utf-8")
+    wt.merge(tree)
+    git(repo, "worktree", "remove", "--force", str(tree.path))
+    git(repo, "branch", "-D", tree.branch)
+    again = wt.create(repo, tmp_path / "data", "api")
+    assert again.path == tree.path and wt.changes(again) == []
+    (again.path / "novo.txt").write_text("x", encoding="utf-8")
+    assert wt.changes(again) == ["A novo.txt"]
