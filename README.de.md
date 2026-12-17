@@ -136,7 +136,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 Der Orchestrator nutzt dieselben Befehle: `new` antwortet mit der Nummer der Instanz, `send` gibt ihr eine
@@ -158,7 +159,7 @@ Die Schritte von Claude Code (Werkzeuge und Dateien) erscheinen live.
 **Hintergrund (Linux, WSL und macOS).** `q`, `Ctrl+C` oder das Schließen des Fensters trennt nur das
 Terminal: Orchestrator und Instanzen arbeiten weiter. Starte `fnk-swarm` im selben Ordner, um
 zurückzukehren, mit dem Verlauf und allem, was inzwischen passiert ist. Eine Instanz endet nur mit `d` oder
-`delete`; `fnk-swarm stop` beendet alles im Ordner. Ein Neustart des Rechners ebenso. Unter nativem Windows
+`delete`; `fnk-swarm stop` beendet alles im Ordner, `fnk-swarm stop --all` alles in allen Ordnern, von überall aus. Ein Neustart des Rechners ebenso. Unter nativem Windows
 beendet das Schließen der App die Agenten weiterhin. WSL fährt eine untätige Distro kurz nach dem letzten
 Fenster herunter: Setze dagegen `instanceIdleTimeout=-1` unter `[general]` und `vmIdleTimeout=-1` unter
 `[wsl2]` in `%UserProfile%\.wslconfig` und führe einmal `wsl --shutdown` aus.

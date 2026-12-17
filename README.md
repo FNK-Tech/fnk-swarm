@@ -133,7 +133,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 O Orquestrador usa os mesmos comandos: `new` responde com o número da instância, `send` manda outra
@@ -155,7 +156,7 @@ aparecem ao vivo.
 **Segundo plano (Linux, WSL e macOS).** `q`, `Ctrl+C` ou fechar a janela só desconecta o terminal: o
 Orquestrador e as instâncias continuam trabalhando. Rode `fnk-swarm` na mesma pasta para voltar, com o
 histórico e o que foi feito enquanto estava fechado. Uma instância só termina com `d` ou `delete`;
-`fnk-swarm stop` encerra tudo na pasta. Reiniciar o computador também encerra. No Windows nativo, fechar
+`fnk-swarm stop` encerra tudo na pasta; `fnk-swarm stop --all`, em todas as pastas, de qualquer lugar. Reiniciar o computador também encerra. No Windows nativo, fechar
 o app ainda encerra os agentes. O WSL desliga a distro ociosa pouco depois de a última janela fechar: para
 evitar, ponha `instanceIdleTimeout=-1` em `[general]` e `vmIdleTimeout=-1` em `[wsl2]` no
 `%UserProfile%\.wslconfig` e rode `wsl --shutdown` uma vez.

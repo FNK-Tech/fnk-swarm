@@ -134,7 +134,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 オーケストレーターも同じコマンドを使います。`new` はインスタンス番号を返し、`send` は次のタスクを渡し、`wait` は完了を
@@ -154,7 +155,7 @@ Claude Code の手順（ツールとファイル）はリアルタイムで表�
 **バックグラウンド（Linux、WSL、macOS）。** `q`、`Ctrl+C`、ウィンドウを閉じる操作は端末を切り離すだけで、
 オーケストレーターとインスタンスは作業を続けます。同じフォルダーで `fnk-swarm` を実行すると、履歴と閉じている間の
 作業内容を含めて戻れます。インスタンスが終了するのは `d` か `delete` だけです。`fnk-swarm stop` はそのフォルダーの
-すべてを終了します。再起動でも終了します。ネイティブの Windows では、アプリを閉じるとエージェントも終了します。WSL は
+すべてを、`fnk-swarm stop --all` はどこからでも全フォルダーのすべてを終了します。再起動でも終了します。ネイティブの Windows では、アプリを閉じるとエージェントも終了します。WSL は
 最後のウィンドウを閉じるとまもなくアイドル状態のディストリビューションを停止します。避けるには
 `%UserProfile%\.wslconfig` の `[general]` に `instanceIdleTimeout=-1`、`[wsl2]` に `vmIdleTimeout=-1` を設定し、
 `wsl --shutdown` を一度実行してください。

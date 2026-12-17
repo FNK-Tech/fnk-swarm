@@ -131,7 +131,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 오케스트레이터도 같은 명령을 사용합니다. `new` 는 인스턴스 번호를 알려 주고, `send` 는 다음 작업을 전달하며, `wait` 는
@@ -150,7 +151,7 @@ Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
 
 **백그라운드(Linux, WSL, macOS).** `q`, `Ctrl+C` 또는 창 닫기는 터미널 연결만 끊습니다. 오케스트레이터와
 인스턴스는 계속 작업합니다. 같은 폴더에서 `fnk-swarm`을 실행하면 기록과 닫혀 있는 동안 한 일까지 그대로 돌아옵니다.
-인스턴스는 `d`나 `delete`로만 종료되며, `fnk-swarm stop`은 그 폴더의 모든 것을 종료합니다. 컴퓨터를 다시 시작해도
+인스턴스는 `d`나 `delete`로만 종료되며, `fnk-swarm stop`은 그 폴더의 모든 것을, `fnk-swarm stop --all`은 어디서든 모든 폴더의 모든 것을 종료합니다. 컴퓨터를 다시 시작해도
 종료됩니다. 네이티브 Windows에서는 앱을 닫으면 에이전트도 종료됩니다. WSL은 마지막 창을 닫으면 곧 유휴 배포판을
 종료합니다. 이를 막으려면 `%UserProfile%\.wslconfig`의 `[general]`에 `instanceIdleTimeout=-1`, `[wsl2]`에
 `vmIdleTimeout=-1`을 설정하고 `wsl --shutdown`을 한 번 실행하세요.

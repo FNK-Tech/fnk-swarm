@@ -135,7 +135,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 L'Orchestrateur utilise les mêmes commandes : `new` répond avec le numéro de l'instance, `send` lui donne une
@@ -157,7 +158,7 @@ de Claude Code (outils et fichiers) s'affichent en direct.
 **Arrière-plan (Linux, WSL et macOS).** `q`, `Ctrl+C` ou fermer la fenêtre ne fait que déconnecter le
 terminal : l'Orchestrateur et les instances continuent de travailler. Lancez `fnk-swarm` dans le même
 dossier pour revenir, avec l'historique et tout ce qui a été fait entre-temps. Une instance ne s'arrête
-qu'avec `d` ou `delete` ; `fnk-swarm stop` arrête tout dans le dossier. Redémarrer l'ordinateur arrête tout
+qu'avec `d` ou `delete` ; `fnk-swarm stop` arrête tout dans le dossier ; `fnk-swarm stop --all`, dans tous les dossiers, depuis n'importe où. Redémarrer l'ordinateur arrête tout
 aussi. Sous Windows natif, fermer l'app arrête encore les agents. WSL éteint une distro inactive peu après
 la fermeture de la dernière fenêtre : pour l'éviter, mettez `instanceIdleTimeout=-1` sous `[general]` et
 `vmIdleTimeout=-1` sous `[wsl2]` dans `%UserProfile%\.wslconfig`, puis lancez `wsl --shutdown` une fois.

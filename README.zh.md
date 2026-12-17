@@ -127,7 +127,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 编排器使用同样的命令：`new` 返回实例编号，`send` 给它新任务，`wait` 等待完成并带回结果，`result` 显示最后一次回答，
@@ -143,7 +144,7 @@ fnk-swarm stop
 
 **后台运行（Linux、WSL 和 macOS）。** `q`、`Ctrl+C` 或关闭窗口只会断开终端：编排器和实例会继续工作。在同一文件夹
 运行 `fnk-swarm` 即可返回，历史记录和关闭期间完成的内容都在。只有 `d` 或 `delete` 会结束实例；`fnk-swarm stop`
-会结束该文件夹中的一切。重启电脑也会结束。在原生 Windows 上，关闭应用仍会结束智能体。WSL 会在最后一个窗口关闭后
+会结束该文件夹中的一切，`fnk-swarm stop --all` 可在任意位置结束所有文件夹中的一切。重启电脑也会结束。在原生 Windows 上，关闭应用仍会结束智能体。WSL 会在最后一个窗口关闭后
 不久关闭空闲的发行版：如需避免，请在 `%UserProfile%\.wslconfig` 的 `[general]` 下设置 `instanceIdleTimeout=-1`，
 在 `[wsl2]` 下设置 `vmIdleTimeout=-1`，然后运行一次 `wsl --shutdown`。
 

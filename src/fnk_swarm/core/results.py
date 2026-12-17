@@ -240,14 +240,20 @@ _STATES = {"idle": "no task yet", "running": "still running", "ok": "done", "err
            "stopped": "stopped by the user"}
 
 
-def render(record: Record, *, full: bool = False, changes: Sequence[str] | None = None) -> str:
-    """Texto do comando, para o Orquestrador ler. `changes`: o que a instância mudou no worktree dela."""
+def heading_of(record: Record) -> str:
+    """Uma linha: número, nome, agente e estado (o Orquestrador não tem número)."""
     state = _STATES.get(record.state, record.state)
     if record.state == "limit":
         when = f"it resumes by itself after {clock(record.resets_at)}" if record.resets_at else "reset time unknown"
         state = (f"paused by the usage limit; {when} (or fnk-swarm resume {record.number}). "
                  "Its conversation is kept: do not recreate it")
-    heading = f"## {record.number} · {record.name} ({record.agent}): {state}"
+    number = f"{record.number} · " if record.number else ""
+    return f"{number}{record.name} ({record.agent}): {state}"
+
+
+def render(record: Record, *, full: bool = False, changes: Sequence[str] | None = None) -> str:
+    """Texto do comando, para o Orquestrador ler. `changes`: o que a instância mudou no worktree dela."""
+    heading = f"## {heading_of(record)}"
     if record.state in ("idle", "running"):
         return heading
     if record.tree:

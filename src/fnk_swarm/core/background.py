@@ -144,6 +144,15 @@ def owner_of(data_dir: Path, cwd: Path) -> str | None:
     return owner if isinstance(owner, str) else None
 
 
+def known(data_dir: Path) -> list[Endpoint]:
+    """Pastas com processo de fundo registrado; um que foi morto à força também deixa o registro."""
+    found = []
+    for info in sorted((data_dir / "run").glob("*.json")):
+        with suppress(OSError, ValueError, KeyError, TypeError):  # saiu agora, ou arquivo estragado
+            found.append(endpoint(data_dir, Path(json.loads(info.read_text(encoding="utf-8"))["cwd"])))
+    return found
+
+
 def stop(where: Endpoint, timeout: float = 30.0) -> bool:
     """Encerra o processo da pasta e os agentes dele. False se não havia nenhum."""
     sock = connect(where)

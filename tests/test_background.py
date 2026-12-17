@@ -219,6 +219,40 @@ def test_orchestrator_survives_a_closed_window(swarm):
     assert newest.wait_exit() == 0 and not alive(agent)
 
 
+def test_stop_all_ends_every_folder_from_anywhere(swarm, tmp_path):
+    (swarm.data / "run").mkdir(parents=True)
+    (swarm.data / "run" / "broken.json").write_text("{", encoding="utf-8")
+    home, hosts = swarm.cwd, []
+    other, elsewhere = tmp_path / "other", tmp_path / "elsewhere"
+    other.mkdir()
+    elsewhere.mkdir()
+    try:
+        for folder in (home, other):
+            swarm.cwd = folder
+            swarm.open().expect("Orchestrator is ready")
+            hosts.append(json.loads(bg.endpoint(swarm.data, folder).info.read_text(encoding="utf-8"))["pid"])
+        for folder, name in ((home, "api"), (other, "web")):
+            swarm.cwd = folder
+            assert swarm.cli("new", "--name", name, "--main").returncode == 0
+        swarm.cwd = elsewhere
+        listed = swarm.cli("list").stdout
+        blocks = dict(re.findall(r"^(/.*)\n((?:  .*\n)*)", listed, re.M))
+        assert blocks.keys() == {str(home), str(other)}
+        assert "1 · api (claude): no task yet" in blocks[str(home)] and "web" not in blocks[str(home)]
+        assert "1 · web (claude): no task yet" in blocks[str(other)]
+        assert "--all" in swarm.cli("stop").stdout and all(map(alive, hosts))
+        done = swarm.cli("stop", "--all")
+        assert done.returncode == 0
+        assert set(done.stdout.splitlines()) == {f"stopped: {home}", f"stopped: {other}"}
+        for terminal in swarm.terminals:  # lê o PTY: cheio, ele prenderia o cliente, pai do processo
+            assert terminal.wait_exit() == 0
+        wait(lambda: not any(map(alive, hosts)), "processos de fundo encerrados")
+        assert "nothing is running in any folder" in swarm.cli("stop", "--all").stdout
+        assert "nothing is running in any folder" in swarm.cli("list").stdout
+    finally:
+        bg.stop(bg.endpoint(swarm.data, other))
+
+
 def test_unused_app_leaves_nothing_behind(swarm):
     terminal = swarm.open()
     terminal.expect("Orchestrator is ready")

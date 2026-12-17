@@ -27,7 +27,7 @@ uv run fnk-swarm             # abre a TUI (ou: uv run python -m fnk_swarm)
 uv run pytest -q             # testes (Textual pilot + agente falso, sem terminal real)
 uv run textual run --dev src/fnk_swarm/app.py   # com o console de devtools
 uv build                     # wheel + sdist (o wheel leva styles/*.tcss)
-uv run fnk-swarm new|send|wait|result|merge|resume|cost|delete|stop   # comandos do app aberto (--help)
+uv run fnk-swarm new|send|wait|result|merge|resume|cost|delete|list|stop   # comandos do app aberto (--help)
 uv run python scripts/bench.py run --label X    # custo contra o Claude sozinho (gasta tokens)
 ```
 

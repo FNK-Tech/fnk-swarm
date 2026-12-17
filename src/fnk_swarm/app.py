@@ -1220,7 +1220,9 @@ def build_parser() -> argparse.ArgumentParser:
     merge = sub.add_parser("merge", help="bring the changes of an instance to the current checkout, without committing")
     merge.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
     sub.add_parser("cost", help="tokens and cost (at API prices) of each session of the running FNK Swarm")
-    sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
+    sub.add_parser("list", help="show every folder where FNK Swarm is running, with its instances")
+    stop = sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
+    stop.add_argument("--all", action="store_true", help="end it in every folder, from anywhere")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
     return parser
 
@@ -1254,20 +1256,57 @@ def run_update() -> int:
               file=sys.stderr)
     elif background.SUPPORTED:
         print("fnk-swarm: sessions already running keep the old version. To switch, run "
-              "`fnk-swarm stop` in their folders (it ends their agents) and open them again.")
+              "`fnk-swarm stop --all` (it ends the agents of every folder) and open them again.")
     return code
 
 
-def run_stop() -> int:
-    """`fnk-swarm stop`: encerra o processo de fundo desta pasta e os agentes dele."""
+def run_stop(everywhere: bool = False) -> int:
+    """`fnk-swarm stop`: encerra o processo de fundo desta pasta (`--all`: de todas) e os agentes dele."""
     if os.environ.get(spawn.OWNER_ENV):
         print("fnk-swarm: stop can't be used by an agent.", file=sys.stderr)
         return 2
     settings = load_settings()
+    if everywhere:
+        return stop_everywhere(settings.data_dir)
     running = (background.SUPPORTED and settings.data_dir is not None
                and background.stop(background.endpoint(settings.data_dir, Path.cwd())))
-    print("stopped" if running else "fnk-swarm: nothing is running in this folder")
+    print("stopped" if running
+          else "fnk-swarm: nothing is running in this folder (see where: fnk-swarm list; end all: fnk-swarm stop --all)")
     return 0
+
+
+def run_list() -> int:
+    """`fnk-swarm list`: as pastas com processo de fundo vivo e as sessões de cada uma."""
+    data_dir = load_settings().data_dir
+    found = False
+    for where in background.known(data_dir) if background.SUPPORTED and data_dir is not None else []:
+        owner = background.owner_of(data_dir, where.cwd)
+        if owner is None:  # o processo morreu à força
+            continue
+        found = True
+        print(where.cwd)
+        for record in (results.read(data_dir, owner, 0), *results.read_all(data_dir, owner)):
+            if record is not None:
+                print(f"  {results.heading_of(record)}")
+    if not found:
+        print("fnk-swarm: nothing is running in any folder")
+    return 0
+
+
+def stop_everywhere(data_dir: Path | None) -> int:
+    """Encerra uma pasta por vez, dizendo qual; a que falhar não impede as outras."""
+    stopped = failed = 0
+    for where in background.known(data_dir) if background.SUPPORTED and data_dir is not None else []:
+        try:
+            if background.stop(where):
+                stopped += 1
+                print(f"stopped: {where.cwd}", flush=True)
+        except background.BackgroundError as exc:
+            failed += 1
+            print(f"fnk-swarm: {where.cwd}: {exc}", file=sys.stderr)
+    if not stopped and not failed:
+        print("fnk-swarm: nothing is running in any folder")
+    return 1 if failed else 0
 
 
 def run_attached(data_dir: Path, cwd: Path) -> int:
@@ -1431,8 +1470,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         if args.command == "update":
             raise SystemExit(run_update())
+        if args.command == "list":
+            raise SystemExit(run_list())
         if args.command == "stop":
-            raise SystemExit(run_stop())
+            raise SystemExit(run_stop(args.all))
         if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait", "merge", "cost"):
             try:
                 if args.command == "new":

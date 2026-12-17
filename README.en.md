@@ -132,7 +132,8 @@ fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
-fnk-swarm stop
+fnk-swarm list
+fnk-swarm stop [--all]
 ```
 
 The Orchestrator uses the same commands: `new` answers with the instance number, `send` gives it another
@@ -153,7 +154,7 @@ instances on its own, with the full text on screen. Claude Code steps (tools and
 **Background (Linux, WSL and macOS).** `q`, `Ctrl+C` or closing the window only disconnects the terminal:
 the Orchestrator and the instances keep working. Run `fnk-swarm` in the same folder to come back, with the
 history and everything done while it was closed. An instance only ends with `d` or `delete`;
-`fnk-swarm stop` ends everything in the folder. Restarting the computer ends it too. On native Windows,
+`fnk-swarm stop` ends everything in the folder; `fnk-swarm stop --all`, in every folder, from anywhere. Restarting the computer ends it too. On native Windows,
 closing the app still ends the agents. WSL shuts an idle distro down shortly after its last window closes:
 to avoid that, set `instanceIdleTimeout=-1` under `[general]` and `vmIdleTimeout=-1` under `[wsl2]` in
 `%UserProfile%\.wslconfig` and run `wsl --shutdown` once.
