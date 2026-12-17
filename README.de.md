@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK-Swarm-Logo: das 2×2-Siegel von FNK Tech (F, N, K) mit einem Agentenschwarm im orangefarbenen Feld" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK-Swarm-Logo: eine Wabe aus sechs schwarzen Zellen, den Agenten, um eine orangefarbene Zelle mit Terminal-Prompt, den Orchestrator" width="160" height="160">
 </a>
 
 # FNK Swarm

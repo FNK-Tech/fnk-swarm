@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="Логотип FNK Swarm: печать FNK Tech 2×2 (F, N, K) с роем агентов в оранжевом квадрате" width="160" height="160">
+  <img src="assets/logo.svg" alt="Логотип FNK Swarm: соты из шести чёрных ячеек — агентов — вокруг оранжевой ячейки с приглашением терминала — Оркестратора" width="160" height="160">
 </a>
 
 # FNK Swarm

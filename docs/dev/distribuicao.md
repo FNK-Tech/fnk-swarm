@@ -28,6 +28,6 @@
   8 idiomas da ferramenta em `README.<idioma>.md` (`en`, `es`, `fr`, `de`, `ru`, `zh`, `ja`, `ko`),
   todos com a linha `🌐` de troca de idioma. Mudou um, mude os 9: o teste exige as mesmas seções,
   blocos de código e linhas da tabela de atalhos. Padrão FNK Tech: bloco centralizado, logo
-  `assets/logo.svg`, badges em `0C0E12`. A logo é o selo FNK 2×2 (F, N, K; mesma geometria do `BrandSeal` do
-  `fnktech-site`) num cartão creme `#F5F2EB` com contorno `#080A0E`; no quadrante `#FF9900`, um
-  enxame (orquestrador + 6 nós) no lugar da nuvem. Letras desenhadas como formas, sem `<text>`.
+  `assets/logo.svg`, badges em `0C0E12`. A logo é própria do FNK Swarm: uma
+  colmeia com seis células `#0C0E12` (os agentes) em volta de uma `#EA580C` com `>` (o Orquestrador), sobre cartão
+  creme `#F5F2EB`. São as cores do avatar da FNK Tech, não as da paleta do app. Só formas, sem `<text>`.

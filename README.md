@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="Logo do FNK Swarm: o selo 2×2 da FNK Tech (F, N, K) com um enxame de agentes no quadrante laranja" width="160" height="160">
+  <img src="assets/logo.svg" alt="Logo do FNK Swarm: colmeia com seis células pretas, os agentes, em volta de uma célula laranja com um prompt de terminal, o Orquestrador" width="160" height="160">
 </a>
 
 # FNK Swarm

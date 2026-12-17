@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm logo: the FNK Tech 2×2 seal (F, N, K) with a swarm of agent nodes in the orange quadrant" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm logo: a honeycomb with six black cells, the agents, around an orange cell with a terminal prompt, the Orchestrator" width="160" height="160">
 </a>
 
 # FNK Swarm

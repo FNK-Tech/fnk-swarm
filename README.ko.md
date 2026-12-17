@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm 로고: FNK Tech의 2×2 인장(F, N, K)과 주황색 칸 안의 에이전트 무리" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm 로고: 에이전트를 나타내는 검은색 셀 6개가 터미널 프롬프트가 있는 주황색 셀(오케스트레이터)을 둘러싼 벌집" width="160" height="160">
 </a>
 
 # FNK Swarm

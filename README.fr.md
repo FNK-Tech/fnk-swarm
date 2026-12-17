@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="Logo de FNK Swarm : le sceau 2×2 de FNK Tech (F, N, K) avec un essaim d'agents dans le quadrant orange" width="160" height="160">
+  <img src="assets/logo.svg" alt="Logo de FNK Swarm : une ruche de six cellules noires, les agents, autour d'une cellule orange avec une invite de terminal, l'Orchestrateur" width="160" height="160">
 </a>
 
 # FNK Swarm

@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm のロゴ：FNK Tech の 2×2 シール（F、N、K）と、オレンジの区画にあるエージェントの群れ" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm のロゴ：エージェントを表す 6 つの黒いセルが、ターミナルのプロンプトが入ったオレンジのセル（オーケストレーター）を囲む蜂の巣" width="160" height="160">
 </a>
 
 # FNK Swarm

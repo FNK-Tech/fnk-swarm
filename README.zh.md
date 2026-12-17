@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://fnktech.com.br">
-  <img src="assets/logo.svg" alt="FNK Swarm 标志：FNK Tech 的 2×2 印章（F、N、K），橙色格子里是一群智能体节点" width="160" height="160">
+  <img src="assets/logo.svg" alt="FNK Swarm 标志：蜂巢，六个黑色单元代表智能体，围绕着带终端提示符的橙色单元，即编排器" width="160" height="160">
 </a>
 
 # FNK Swarm
