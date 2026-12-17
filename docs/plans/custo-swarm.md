@@ -36,7 +36,7 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 - [x] 9. Modelo por instância
 
 ## Fase 3
-- [x] Proposta de CLAUDE.md enxuto em `claude-md-proposta.md` (só proposta; trocar depende do dono)
+- [x] CLAUDE.md enxuto, aprovado e aplicado; os detalhes foram para `docs/dev/`
 
 ## Entrega
 - [x] Benchmark final 3x por cenário, limpeza e relatório (Claude sozinho: 3x antes e 1x depois, o código não o afeta)
@@ -61,8 +61,11 @@ passaram na verificação em todas as rodadas válidas.
   cache (normal: ~44 mil) e regravou ~36 mil. Aconteceu com 1 de 10 sementes; **causa não identificada**.
 - Haiku tem uma rodada só: indício, não conclusão.
 
-## Próximos passos (sugestões, não aprovadas)
-- [ ] Descobrir por que a bifurcação às vezes não lê o cache da semente
-- [ ] `result`/`wait` informarem pasta, branch e arquivos alterados (o Orquestrador gasta comandos procurando)
-- [ ] Trocar o `CLAUDE.md` pela proposta, com os detalhes em `docs/dev/`
-- [ ] `fnk-swarm merge N` e `wait --any`
+## Próximos passos
+- [ ] Descobrir por que a bifurcação às vezes não lê o cache da semente. Tentado com Haiku (15 sementes, 30
+  bifurcações): nele toda bifurcação perde parte do cache, mesmo com ferramentas e MCP iguais, então não serve de
+  modelo para o Opus. Repetir no Opus custa ~$0,30 por semente
+- [x] `result`/`wait` informarem pasta, branch e arquivos alterados (o Orquestrador gasta comandos procurando)
+- [x] Trocar o `CLAUDE.md` pela proposta, com os detalhes em `docs/dev/`
+- [x] `fnk-swarm merge N` e `wait --any`
+- [x] Ponytail opcional por agente nas Settings
