@@ -5,7 +5,7 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 
 ## Fase 0: medição
 - [x] `scripts/bench.py` (swarm × Claude sozinho, tarefas `small` e `medium`)
-- [ ] Linha de base 3x por cenário (1x feita; o limite de 5 h do usuário só renova às 15:20 de 16/12)
+- [x] Linha de base 3x por cenário
 
 ## Fase 1: investigações
 - [x] A. Cache entre sessões. Corpo das requisições capturado e comparado: o `CLAUDE.md` vai com o caminho
@@ -36,19 +36,33 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
 - [x] 9. Modelo por instância
 
 ## Fase 3
-- [ ] Proposta de CLAUDE.md de ~5k tokens (só proposta)
+- [x] Proposta de CLAUDE.md enxuto em `claude-md-proposta.md` (só proposta; trocar depende do dono)
 
 ## Entrega
-- [ ] Benchmark final 3x por cenário, limpeza e relatório
+- [x] Benchmark final 3x por cenário, limpeza e relatório (Claude sozinho: 3x antes e 1x depois, o código não o afeta)
 
-## Retomada (parado em 16/12/2026 pelo limite de uso)
-- Itens 1, 2, 3, 4, 5 e 8 commitados, suíte verde (908). **O item 5 só rodou com o agente falso**: validar primeiro
-  com o Claude real (`bench.py run --label depois --repeat 1 --task small`).
-- `scripts/bench.py` ainda não conta a semente: somar o custo dela como sessão própria e descontá-lo da 1ª vez
-  de quem bifurca (o `total_cost_usd` do fork inclui o da semente). Sem isso, o "depois" sai errado.
-- Faltam: itens 6, 7 e 9; Fase 3 (proposta do CLAUDE.md); CLAUDE.md e os 9 READMEs com os comandos novos
-  (CLAUDE.md só com aprovação do dono); linha de base 2x a mais e o benchmark final 3x por cenário.
-- Itens 6 e 7: com a semente, desligar skills obriga a começar fora do cache comum (~$0,16 contra ~$0,02). Medir antes.
-- Linha de base parcial em `~/.cache/fnk-swarm-bench/runs/antes` (1x): small $0,445 sozinho e $1,099 swarm;
-  medium $0,595 sozinho e $1,852 swarm.
-- No fim, remover o worktree `~/.cache/fnk-swarm-bench/code-base`.
+## Relatório (16/12/2026)
+Custo médio por rodada informado pelo CLI, com a faixa entre parênteses. Na tarefa `medium`, todas as partes
+passaram na verificação em todas as rodadas válidas.
+
+| Cenário | n | small | medium |
+|---|---|---|---|
+| Claude sozinho (antes) | 3 | $0,43 (0,43–0,44) | $0,59 (0,59–0,60) |
+| Swarm antes | 3 | $1,09 (1,08–1,10) | $1,79 (1,70–1,85) |
+| Swarm depois | 3 | $0,46 (0,46–0,46) | $0,88 (0,68–1,24) |
+| Swarm depois, Orquestrador enxuto | 3 | $0,16 (0,14–0,21) | $0,84 (0,73–0,97) |
+| Swarm depois, instâncias em Haiku | 1 | - | $0,53 |
+
+- Contra o swarm de antes: -58% na `small`, -51% na `medium`. Contra o Claude sozinho: +6% e +49%.
+- Parte do ganho vem de dividir menos: nas rodadas de depois, o Orquestrador fez a `small` sozinho e usou uma
+  instância só na `medium` (antes, duas e três). Não foi medido o custo com várias instâncias em paralelo.
+- O enxuto só compensa quando o Orquestrador resolve sozinho; na `medium` a diferença está dentro da variação.
+- A rodada de $1,24: Orquestrador e instância bifurcaram a semente, mas a 1ª chamada leu só 9 a 12 mil tokens do
+  cache (normal: ~44 mil) e regravou ~36 mil. Aconteceu com 1 de 10 sementes; **causa não identificada**.
+- Haiku tem uma rodada só: indício, não conclusão.
+
+## Próximos passos (sugestões, não aprovadas)
+- [ ] Descobrir por que a bifurcação às vezes não lê o cache da semente
+- [ ] `result`/`wait` informarem pasta, branch e arquivos alterados (o Orquestrador gasta comandos procurando)
+- [ ] Trocar o `CLAUDE.md` pela proposta, com os detalhes em `docs/dev/`
+- [ ] `fnk-swarm merge N` e `wait --any`
