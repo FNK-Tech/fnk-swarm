@@ -127,8 +127,9 @@ Para enfileirar uma instância a partir de um script ou do Orquestrador:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
 fnk-swarm send 2 --prompt "..."
-fnk-swarm wait 2
+fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
+fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -140,6 +141,10 @@ tarefa a ela, `wait` espera terminar e traz o resultado, `result` mostra a últi
 tokens e custo por sessão (hoje só o Claude Code informa). `--model` e `--mcp none` barateiam tarefas
 simples. Se o limite de uso acabar, a instância do Claude fica pausada e retoma a mesma conversa quando
 ele liberar, ou com `resume`.
+
+`wait` e `result` mostram também a pasta, a branch e os arquivos alterados; `wait --any` volta assim que uma
+instância termina. `merge` traz as mudanças de uma instância para a sua pasta, sem commit; se houver conflito,
+nada muda. Para apagar depois o worktree, use o git: o `delete` mantém pastas com alterações.
 
 As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` vale
 para o app da pasta em que é rodado, e mantém o worktree que tiver trabalho pendente.
@@ -175,7 +180,7 @@ O badge no cabeçalho mostra o modo do teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Próxima / sessão anterior |
 | `Ctrl+B` | Mostrar ou esconder a sidebar |
 | `Ctrl+W` | `d` na sessão ativa: apagar a instância, com confirmação |
-| `,` | Configurações: idioma, cor de acento, cor das respostas, agente padrão, economia de tokens por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
+| `,` | Configurações: idioma, cor de acento, cor das respostas, agente padrão, economia de tokens e Ponytail (menos código) por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
 | `?` | Ajuda |
 | `q` / `Ctrl+Q` | Fechar a tela; os agentes continuam em segundo plano |
 

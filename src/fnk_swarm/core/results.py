@@ -24,6 +24,7 @@ from fnk_swarm.core.limits import clock
 from fnk_swarm.core.paths import ensure_data_dir, results_dir
 
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+MAX_CHANGES = 30  # arquivos listados por instância
 SUMMARY_CHARS = 1500  # resumo padrão de `fnk-swarm result`
 # App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo.
 STALE_SECONDS = 24 * 60 * 60
@@ -63,6 +64,7 @@ class Record:
     resets_at: float | None = None
     total_usage: Mapping[str, int] = field(default_factory=dict)  # de todas as vezes
     cost: float = 0.0
+    tree: Mapping[str, str] | None = None  # worktree: path, branch, base e repo; None = pasta atual
     updated_at: float = field(default_factory=time.time)
 
     @classmethod
@@ -166,19 +168,21 @@ def wait_reply(data_dir: Path, app_id: str, request_id: str, timeout: float = 15
 
 
 def wait(data_dir: Path, app_id: str, numbers: Sequence[int] = (), *, timeout: float,
-         poll: float = 0.5) -> tuple[dict[int, Record | None], bool]:
+         poll: float = 0.5, first: bool = False) -> tuple[dict[int, Record | None], bool]:
     """Espera as instâncias (todas, sem `numbers`) saírem de `running`.
 
-    Devolve o último estado de cada uma (None = não existe) e se todas terminaram. Levanta
-    ValueError se o app fechar no meio.
+    Com `first`, basta uma terminar; sem `numbers`, olha só as que estão trabalhando. Devolve o último
+    estado de cada uma (None = não existe) e se a espera acabou. Levanta ValueError se o app fechar no meio.
     """
     limit = time.monotonic() + timeout
-    targets = list(dict.fromkeys(numbers)) or [r.number for r in read_all(data_dir, app_id)]
+    targets = list(dict.fromkeys(numbers)) or [
+        r.number for r in read_all(data_dir, app_id) if not first or r.state == "running"]
     while True:
         if not is_open(data_dir, app_id):
             raise ValueError("FNK Swarm was closed.")
         states = {n: read(data_dir, app_id, n) for n in targets}
-        if not any(r is not None and r.state == "running" for r in states.values()):
+        running = [r is not None and r.state == "running" for r in states.values()]
+        if not any(running) or (first and not all(running)):
             return states, True
         if time.monotonic() >= limit:
             return states, False
@@ -236,15 +240,22 @@ _STATES = {"idle": "no task yet", "running": "still running", "ok": "done", "err
            "stopped": "stopped by the user"}
 
 
-def render(record: Record, *, full: bool = False) -> str:
-    """Texto do comando, para o Orquestrador ler."""
+def render(record: Record, *, full: bool = False, changes: Sequence[str] | None = None) -> str:
+    """Texto do comando, para o Orquestrador ler. `changes`: o que a instância mudou no worktree dela."""
     state = _STATES.get(record.state, record.state)
     if record.state == "limit":
         when = f"it resumes by itself after {clock(record.resets_at)}" if record.resets_at else "reset time unknown"
         state = (f"paused by the usage limit; {when} (or fnk-swarm resume {record.number}). "
                  "Its conversation is kept: do not recreate it")
     heading = f"## {record.number} · {record.name} ({record.agent}): {state}"
-    if record.state in ("idle", "running") or not record.text.strip():
+    if record.state in ("idle", "running"):
+        return heading
+    if record.tree:
+        heading += f"\nfolder: {record.tree['path']} (branch {record.tree['branch']})"
+    if changes is not None:
+        more = f" (+{len(changes) - MAX_CHANGES} more)" if len(changes) > MAX_CHANGES else ""
+        heading += f"\nchanges not merged yet: {', '.join(changes[:MAX_CHANGES]) or 'none'}{more}"
+    if not record.text.strip():
         return heading
     text = record.text.strip()
     return f"{heading}\n{text if full else shorten(text, record.number)}"

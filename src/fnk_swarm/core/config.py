@@ -123,6 +123,7 @@ class AppConfig:
     # Orquestrador sem MCP, skills nem as instruções do projeto (recebe só um resumo).
     lean_orchestrator: bool = False
     token_saver_agents: tuple[str, ...] = ()  # agentes que recebem a regra de economia; vazio = desligado
+    ponytail_agents: tuple[str, ...] = ()  # agentes cujas instâncias recebem a regra do Ponytail
     orchestrator_mode: OrchestratorMode = "guided"
     guided_auto_send: bool = False  # modo guiado: os blocos ```send da resposta vão para as instâncias
     orchestrator_prompt: str = field(default="")
@@ -165,7 +166,8 @@ class AppConfig:
         return AppConfig.from_dict(data)
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "token_saver_agents": list(self.token_saver_agents)}  # como no JSON
+        return {**asdict(self), "token_saver_agents": list(self.token_saver_agents),  # como no JSON
+                "ponytail_agents": list(self.ponytail_agents)}
 
     @classmethod
     def from_dict(cls, raw: object) -> AppConfig:
@@ -195,6 +197,7 @@ class AppConfig:
             share_context=share if isinstance(share, bool) else d.share_context,
             lean_orchestrator=lean if isinstance(lean, bool) else d.lean_orchestrator,
             token_saver_agents=_agent_names(raw.get("token_saver_agents")),
+            ponytail_agents=_agent_names(raw.get("ponytail_agents")),
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,
             guided_auto_send=auto_send if isinstance(auto_send, bool) else d.guided_auto_send,
             orchestrator_prompt=prompt if isinstance(prompt, str) else "",

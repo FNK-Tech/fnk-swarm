@@ -130,8 +130,9 @@ Um eine Instanz aus einem Skript oder vom Orchestrator aus einzureihen:
 ```bash
 fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
 fnk-swarm send 2 --prompt "..."
-fnk-swarm wait 2
+fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
+fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -143,6 +144,10 @@ weitere Aufgabe, `wait` wartet auf das Ende und liefert das Ergebnis, `result` z
 `cost` summiert Tokens und Kosten pro Sitzung (derzeit meldet sie nur Claude Code). `--model` und `--mcp none`
 machen einfache Aufgaben günstiger. Ist das Nutzungslimit erreicht, pausiert eine Claude-Instanz und setzt
 dasselbe Gespräch nach dem Zurücksetzen fort, oder mit `resume`.
+
+`wait` und `result` zeigen auch Ordner, Branch und geänderte Dateien; `wait --any` kehrt zurück, sobald eine
+Instanz fertig ist. `merge` übernimmt die Änderungen einer Instanz ohne Commit in deinen Ordner; bei einem
+Konflikt ändert sich nichts. Den Worktree entfernst du danach mit git: `delete` behält Ordner mit Änderungen.
 
 Die Instanzen sind in der Seitenleiste nummeriert, und du kannst die Nummer in deinen Aufträgen nennen.
 `delete` gilt für die App des Ordners, in dem du es ausführst, und behält Worktrees mit
@@ -178,7 +183,7 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Nächste / vorherige Sitzung |
 | `Ctrl+B` | Seitenleiste ein- oder ausblenden |
 | `Ctrl+W` | `d` für die aktive Sitzung: Instanz löschen, mit Bestätigung |
-| `,` | Einstellungen: Sprache, Akzentfarbe, Antwortfarbe, Standardagent, Token-Sparen je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
+| `,` | Einstellungen: Sprache, Akzentfarbe, Antwortfarbe, Standardagent, Token-Sparen und Ponytail (weniger Code) je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
 | `?` | Hilfe |
 | `q` / `Ctrl+Q` | Ansicht schließen; die Agenten laufen im Hintergrund weiter |
 

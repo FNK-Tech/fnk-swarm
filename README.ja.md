@@ -128,8 +128,9 @@ fnk-swarm
 ```bash
 fnk-swarm new --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude] [--model haiku] [--mcp none] [--main]
 fnk-swarm send 2 --prompt "..."
-fnk-swarm wait 2
+fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
+fnk-swarm merge 2
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -140,6 +141,10 @@ fnk-swarm stop
 待って結果を返し、`result` は最後の回答を表示し、`cost` はセッションごとのトークンと費用を合計します（現在は Claude Code
 のみ対応）。`--model` と `--mcp none` は単純なタスクの費用を下げます。使用量の上限に達すると Claude のインスタンスは
 一時停止し、解除後（または `resume` で）同じ会話を再開します。
+
+`wait` と `result` はフォルダー、ブランチ、変更されたファイルも表示し、`wait --any` は 1 つのインスタンスが終わると
+すぐに戻ります。`merge` はインスタンスの変更をコミットせずにあなたのフォルダーへ取り込み、競合があれば何も変更しません。
+その後の worktree の削除には git を使ってください。`delete` は変更のあるフォルダーを残します。
 
 インスタンスにはサイドバーで番号が付き、依頼の中で番号を指定できます。`delete` は実行した
 フォルダーのアプリに対して動作し、未完了の作業がある worktree は残します。ガイドモードでは、設定の
@@ -174,7 +179,7 @@ Claude Code の手順（ツールとファイル）はリアルタイムで表�
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 次 / 前のセッション |
 | `Ctrl+B` | サイドバーの表示・非表示 |
 | `Ctrl+W` | アクティブなセッションに `d`：確認してインスタンスを削除 |
-| `,` | 設定：言語、アクセントカラー、返信の色、既定のエージェント、エージェントごとのトークン節約、オーケストレーターのモードとプロンプト（`Ctrl+S` で保存） |
+| `,` | 設定：言語、アクセントカラー、返信の色、既定のエージェント、エージェントごとのトークン節約と Ponytail（最小のコード）、オーケストレーターのモードとプロンプト（`Ctrl+S` で保存） |
 | `?` | ヘルプ |
 | `q` / `Ctrl+Q` | 画面を閉じる。エージェントはバックグラウンドで継続 |
 

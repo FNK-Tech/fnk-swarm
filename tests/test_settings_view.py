@@ -105,6 +105,7 @@ async def test_restore_resets_every_field_only_after_save(tmp_path, monkeypatch,
         view.query_one("#set-lean", Switch).value = True
         view.query_one("#set-autosend", Switch).value = True
         view.saver_switches["fake"].value = True
+        view.ponytail_switches["fake"].value = True
         view.query_one("#set-mode", Select).value = "autonomous"
         view.prompt_area.text = "Meu prompt próprio ◆"
         view.action_save()

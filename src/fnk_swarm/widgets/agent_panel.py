@@ -251,6 +251,7 @@ class AgentPanel(Vertical):
         autonomous: bool = False,
         rule: Callable[[], str] | None = None,
         saver: Callable[[str], str] | None = None,
+        ponytail: Callable[[str], str] | None = None,
         seed: Callable[[AgentSpec], Awaitable[Seed | None]] | None = None,
         forget_seed: Callable[[Seed], None] = lambda seed: None,
     ) -> None:
@@ -262,6 +263,7 @@ class AgentPanel(Vertical):
         self.autonomous = autonomous  # Orquestrador no modo autônomo (libera `fnk-swarm spawn`)
         self.rule = rule  # só o Orquestrador: devolve a regra da config atual
         self.saver = saver  # agente -> regra de economia da config atual ("" = desligada)
+        self.ponytail = ponytail  # idem, regra do Ponytail (só instâncias)
         self.seed = seed  # contexto inicial compartilhado, para começar uma conversa
         self.forget_seed = forget_seed
         self.options: tuple[str, ...] = ()  # argumentos próprios desta sessão
@@ -546,6 +548,7 @@ class AgentPanel(Vertical):
         rules = {
             "rule": self.rule() if self.rule else "",
             "saver": self.saver(self.spec.name) if self.saver else "",
+            "ponytail": self.ponytail(self.spec.name) if self.ponytail else "",
         }
         keeps_context = bool(self.spec.next_run_args)
         conversation = self.session.agent_session
@@ -599,7 +602,7 @@ class AgentPanel(Vertical):
 
     def _compose_message(self, prompt: str) -> tuple[str, dict[str, str]]:
         rules = self._pending_rules()
-        return with_rule(rules.get("rule", ""), prompt, rules.get("saver", "")), rules
+        return with_rule(rules.get("rule", ""), prompt, rules.get("saver", ""), rules.get("ponytail", "")), rules
 
     def _mark_rules_sent(self, rules: dict[str, str]) -> None:
         """Só após uma tarefa concluída: com falha ou cancelamento, a próxima leva as regras de novo."""

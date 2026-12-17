@@ -19,6 +19,7 @@ from fnk_swarm.core.paths import results_dir
 from fnk_swarm.core.results import Record
 
 from .conftest import FAKE, LIVE, WIDE, make_config
+from .test_worktree import repo  # noqa: F401  (fixture)
 
 
 @pytest.fixture
@@ -176,6 +177,21 @@ def test_wait_blocks_until_every_target_finishes(tmp_path):
     assert not finished and list(states) == [1, 2, 3]
 
 
+def test_wait_any_returns_with_the_first_one(tmp_path, monkeypatch):
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "ok", "antiga")
+    publish(tmp_path, 2, "running")
+    publish(tmp_path, 3, "running")
+    threading.Timer(0.1, publish, (tmp_path, 3, "ok", "tres")).start()
+    states, done = results.wait(tmp_path, "app", timeout=10, poll=0.02, first=True)  # sem números: só as ativas
+    assert done and list(states) == [2, 3] and states[2].state == "running" and states[3].text == "tres"
+    assert results.wait(tmp_path, "app", [2], timeout=0.05, poll=0.02, first=True)[1] is False
+    publish(tmp_path, 2, "ok", "dois")
+    monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app")
+    assert cli("wait", "--any") == (0, "no instance is running.\n")
+
+
 def test_wait_ends_if_the_app_closes(tmp_path):
     results.open_board(tmp_path, "app")
     publish(tmp_path, 1, "running")
@@ -246,3 +262,42 @@ def test_send_validates_and_needs_an_owner(tmp_path):
     spawn.enqueue_send(tmp_path, 2, "x", owner="app")
     assert spawn.drain(tmp_path, owner="other") == []
     assert spawn.drain(tmp_path, owner="app") == [spawn.SendRequest(2, "x")]
+
+
+# ---------- merge ----------
+
+
+async def test_result_tells_where_the_work_is_and_merge_brings_it(board_app, repo):  # noqa: F811
+    app = board_app("fake")
+    app.cwd = repo
+    async with app.run_test(size=WIDE):
+        await asyncio.to_thread(cli, "new", "--name", "api", "--prompt", "oi")
+        code, text = await asyncio.to_thread(cli, "wait", "1")
+        tree = app.instances[0].worktree
+        assert code == 0 and f"folder: {tree.path} (branch fnk/api)\nchanges not merged yet: none\n" in text
+        (tree.path / "novo.txt").write_text("x", encoding="utf-8")
+        code, text = await asyncio.to_thread(cli, "result", "1")
+        assert "changes not merged yet: A novo.txt\n" in text
+        code, text = await asyncio.to_thread(cli, "merge", "1")
+        assert code == 0 and "without committing:\nA novo.txt\n" in text
+        assert (repo / "novo.txt").read_text(encoding="utf-8") == "x"
+        assert "no new changes" in (await asyncio.to_thread(cli, "merge", "1"))[1]
+        (tree.path / "novo.txt").write_text("y", encoding="utf-8")
+        (repo / "novo.txt").write_text("z", encoding="utf-8")
+        code, text = await asyncio.to_thread(cli, "merge", "1")
+        assert code == 2 and "conflict" in text and "Nothing was changed" in text
+        await app.panel_for(app.instances[0]).send("slow")
+        await until(lambda: record_of(app).state == "running")
+        code, text = await asyncio.to_thread(cli, "merge", "1")
+        assert code == 2 and "has not finished" in text
+        await asyncio.to_thread(cli, "new", "--main", "--name", "aqui")
+        code, text = await asyncio.to_thread(cli, "merge", "2")
+        assert code == 2 and "nothing to merge" in text
+        assert (await asyncio.to_thread(cli, "merge", "9"))[0] == 2
+
+
+def test_long_list_of_changes_is_cut():
+    tree = {"path": "/w", "branch": "fnk/n", "base": "b", "repo": "/r"}
+    text = results.render(Record(1, "n", "claude", "ok", text="fim", tree=tree),
+                          changes=[f"M f{i}" for i in range(results.MAX_CHANGES + 5)])
+    assert "(+5 more)\nfim" in text

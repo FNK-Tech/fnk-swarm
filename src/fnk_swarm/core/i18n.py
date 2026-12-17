@@ -166,6 +166,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: share the initial context between sessions",
         "settings.lean_orchestrator": "Claude: lean Orchestrator (no MCP or skills)",
         "settings.token_saver": "Token saving: agents that receive the rule",
+        "settings.ponytail": "Ponytail (least code): agents whose instances receive the rule",
         "footer.update": "update",
         "notify.update_available": "Update available: quit and run fnk-swarm update.",
         "settings.mode": "Orchestrator mode",
@@ -188,7 +189,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "You run without the project's instruction files, skills and MCP servers; the instances have them, so leave those details to them. Project summary:\n{brief}",
         "orchestrator.cmd_resume": "An instance paused by the usage limit resumes by itself, in the same conversation. Never recreate it under another name; to try earlier, run 'fnk-swarm resume <number>'.",
         "orchestrator.cmd_result": "To read an instance's last answer, run 'fnk-swarm result <number>' (a summary; add --full for the whole text). Never read agent transcripts (such as ~/.claude): this command replaces them.",
-        "orchestrator.cmd_wait": "To wait for instances, run 'fnk-swarm wait <numbers>' once (no numbers: all of them) with a shell timeout of 600000 ms: it blocks until they finish and already prints their results. Never check progress in a loop.",
+        "orchestrator.cmd_wait": "To wait for instances, run 'fnk-swarm wait <numbers>' once (no numbers: all of them) with a shell timeout of 600000 ms: it blocks until they finish and already prints their results. Never check progress in a loop. The output already has the folder, the branch and the changed files: do not search for them. With several instances, add --any to return as soon as one finishes.",
+        "orchestrator.cmd_merge": "The changes of an instance stay in its own folder. When the user asks to bring them, run 'fnk-swarm merge <number>': it applies them to the current folder without committing, and changes nothing if there is a conflict.",
         "orchestrator.guided": (
             "You are the orchestrator of this FNK Swarm session. Your role is only to read and orchestrate: "
             "do not edit, create or delete files, and do not carry out the task yourself. "
@@ -346,6 +348,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: compartilhar o contexto inicial entre sessões",
         "settings.lean_orchestrator": "Claude: Orquestrador enxuto (sem MCP nem skills)",
         "settings.token_saver": "Economia de tokens: IAs que recebem a regra",
+        "settings.ponytail": "Ponytail (menos código): IAs cujas instâncias recebem a regra",
         "footer.update": "atualizar",
         "notify.update_available": "Atualização disponível: saia e rode fnk-swarm update.",
         "settings.mode": "Modo do Orquestrador",
@@ -368,7 +371,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "Você roda sem os arquivos de instruções do projeto, sem skills e sem servidores MCP; as instâncias têm tudo isso, então deixe esses detalhes com elas. Resumo do projeto:\n{brief}",
         "orchestrator.cmd_resume": "Uma instância pausada pelo limite de uso retoma sozinha, na mesma conversa. Nunca a recrie com outro nome; para tentar antes, rode 'fnk-swarm resume <numero>'.",
         "orchestrator.cmd_result": "Para ler a última resposta de uma instância, rode 'fnk-swarm result <numero>' (um resumo; com --full, o texto inteiro). Nunca leia transcripts de agentes (como ~/.claude): este comando os substitui.",
-        "orchestrator.cmd_wait": "Para esperar instâncias, rode 'fnk-swarm wait <numeros>' uma vez (sem números: todas), com timeout de 600000 ms no shell: ele bloqueia até terminarem e já mostra os resultados. Nunca confira o andamento em laço.",
+        "orchestrator.cmd_wait": "Para esperar instâncias, rode 'fnk-swarm wait <numeros>' uma vez (sem números: todas), com timeout de 600000 ms no shell: ele bloqueia até terminarem e já mostra os resultados. Nunca confira o andamento em laço. A saída já traz a pasta, a branch e os arquivos alterados: não procure por eles. Com várias instâncias, acrescente --any para voltar assim que uma terminar.",
+        "orchestrator.cmd_merge": "As mudanças de uma instância ficam na pasta dela. Quando o usuário pedir para trazê-las, rode 'fnk-swarm merge <numero>': ele as aplica na pasta atual, sem commit, e não muda nada se houver conflito.",
         "orchestrator.guided": (
             "Você é o orquestrador desta sessão do FNK Swarm. Seu papel é só ler e orquestrar: "
             "não edite, crie nem apague arquivos e não execute a tarefa você mesmo. "
@@ -526,6 +530,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: compartir el contexto inicial entre sesiones",
         "settings.lean_orchestrator": "Claude: Orquestador ligero (sin MCP ni skills)",
         "settings.token_saver": "Ahorro de tokens: IA que reciben la regla",
+        "settings.ponytail": "Ponytail (menos código): IA cuyas instancias reciben la regla",
         "footer.update": "actualizar",
         "notify.update_available": "Actualización disponible: sal y ejecuta fnk-swarm update.",
         "settings.mode": "Modo del Orquestador",
@@ -548,7 +553,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "Trabajas sin los archivos de instrucciones del proyecto, sin skills y sin servidores MCP; las instancias los tienen, así que déjales esos detalles. Resumen del proyecto:\n{brief}",
         "orchestrator.cmd_resume": "Una instancia pausada por el límite de uso se reanuda sola, en la misma conversación. Nunca la recrees con otro nombre; para intentarlo antes, ejecuta 'fnk-swarm resume <numero>'.",
         "orchestrator.cmd_result": "Para leer la última respuesta de una instancia, ejecuta 'fnk-swarm result <numero>' (un resumen; con --full, el texto completo). Nunca leas transcripciones de agentes (como ~/.claude): este comando las sustituye.",
-        "orchestrator.cmd_wait": "Para esperar instancias, ejecuta 'fnk-swarm wait <numeros>' una vez (sin números: todas), con un timeout de 600000 ms en el shell: bloquea hasta que terminen y ya muestra los resultados. Nunca compruebes el avance en bucle.",
+        "orchestrator.cmd_wait": "Para esperar instancias, ejecuta 'fnk-swarm wait <numeros>' una vez (sin números: todas), con un timeout de 600000 ms en el shell: bloquea hasta que terminen y ya muestra los resultados. Nunca compruebes el avance en bucle. La salida ya incluye la carpeta, la rama y los archivos modificados: no los busques. Con varias instancias, añade --any para volver en cuanto termine una.",
+        "orchestrator.cmd_merge": "Los cambios de una instancia quedan en su propia carpeta. Cuando el usuario pida traerlos, ejecuta 'fnk-swarm merge <numero>': los aplica en la carpeta actual, sin commit, y no cambia nada si hay un conflicto.",
         "orchestrator.guided": (
             "Eres el orquestador de esta sesión de FNK Swarm. Tu papel es solo leer y orquestar: "
             "no edites, crees ni borres archivos, y no ejecutes la tarea tú mismo. "
@@ -706,6 +712,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude : partager le contexte initial entre les sessions",
         "settings.lean_orchestrator": "Claude : Orchestrateur allégé (sans MCP ni skills)",
         "settings.token_saver": "Économie de tokens : IA qui reçoivent la règle",
+        "settings.ponytail": "Ponytail (moins de code) : IA dont les instances reçoivent la règle",
         "footer.update": "mise à jour",
         "notify.update_available": "Mise à jour disponible : quittez et lancez fnk-swarm update.",
         "settings.mode": "Mode de l'Orchestrateur",
@@ -728,7 +735,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "Tu tournes sans les fichiers d'instructions du projet, sans skills ni serveurs MCP ; les instances les ont, laisse-leur donc ces détails. Résumé du projet :\n{brief}",
         "orchestrator.cmd_resume": "Une instance mise en pause par la limite d'utilisation reprend toute seule, dans la même conversation. Ne la recrée jamais sous un autre nom ; pour essayer plus tôt, exécute 'fnk-swarm resume <numero>'.",
         "orchestrator.cmd_result": "Pour lire la dernière réponse d'une instance, exécute 'fnk-swarm result <numero>' (un résumé ; avec --full, le texte entier). Ne lis jamais les transcriptions des agents (comme ~/.claude) : cette commande les remplace.",
-        "orchestrator.cmd_wait": "Pour attendre des instances, exécute 'fnk-swarm wait <numeros>' une seule fois (sans numéro : toutes), avec un délai de 600000 ms dans le shell : la commande bloque jusqu'à la fin et affiche déjà les résultats. Ne vérifie jamais l'avancement en boucle.",
+        "orchestrator.cmd_wait": "Pour attendre des instances, exécute 'fnk-swarm wait <numeros>' une seule fois (sans numéro : toutes), avec un délai de 600000 ms dans le shell : la commande bloque jusqu'à la fin et affiche déjà les résultats. Ne vérifie jamais l'avancement en boucle. La sortie indique déjà le dossier, la branche et les fichiers modifiés : ne les cherche pas. Avec plusieurs instances, ajoute --any pour revenir dès que l'une d'elles termine.",
+        "orchestrator.cmd_merge": "Les modifications d'une instance restent dans son dossier. Quand l'utilisateur demande de les récupérer, exécute 'fnk-swarm merge <numero>' : la commande les applique au dossier actuel, sans commit, et ne change rien en cas de conflit.",
         "orchestrator.guided": (
             "Tu es l'orchestrateur de cette session FNK Swarm. Ton rôle est uniquement de lire et d'orchestrer : "
             "ne modifie, ne crée et ne supprime aucun fichier, et n'exécute pas la tâche toi-même. "
@@ -886,6 +894,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: Anfangskontext zwischen Sitzungen teilen",
         "settings.lean_orchestrator": "Claude: schlanker Orchestrator (ohne MCP und Skills)",
         "settings.token_saver": "Token sparen: KIs, die die Regel erhalten",
+        "settings.ponytail": "Ponytail (weniger Code): KIs, deren Instanzen die Regel erhalten",
         "footer.update": "Update",
         "notify.update_available": "Update verfügbar: beenden und fnk-swarm update ausführen.",
         "settings.mode": "Orchestrator-Modus",
@@ -908,7 +917,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "Du läufst ohne die Anweisungsdateien des Projekts, ohne Skills und ohne MCP-Server; die Instanzen haben sie, überlasse ihnen also diese Details. Projektübersicht:\n{brief}",
         "orchestrator.cmd_resume": "Eine durch das Nutzungslimit pausierte Instanz läuft von selbst weiter, im selben Gespräch. Erstelle sie nie unter anderem Namen neu; um es früher zu versuchen, führe 'fnk-swarm resume <nummer>' aus.",
         "orchestrator.cmd_result": "Um die letzte Antwort einer Instanz zu lesen, führe 'fnk-swarm result <nummer>' aus (eine Zusammenfassung; mit --full der ganze Text). Lies nie Transkripte von Agenten (wie ~/.claude): Dieser Befehl ersetzt sie.",
-        "orchestrator.cmd_wait": "Um auf Instanzen zu warten, führe einmal 'fnk-swarm wait <nummern>' aus (ohne Nummern: alle), mit einem Shell-Timeout von 600000 ms: Der Befehl blockiert, bis sie fertig sind, und zeigt gleich die Ergebnisse. Prüfe den Fortschritt nie in einer Schleife.",
+        "orchestrator.cmd_wait": "Um auf Instanzen zu warten, führe einmal 'fnk-swarm wait <nummern>' aus (ohne Nummern: alle), mit einem Shell-Timeout von 600000 ms: Der Befehl blockiert, bis sie fertig sind, und zeigt gleich die Ergebnisse. Prüfe den Fortschritt nie in einer Schleife. Die Ausgabe enthält bereits Ordner, Branch und geänderte Dateien: suche nicht danach. Bei mehreren Instanzen kehrt der Befehl mit --any zurück, sobald eine fertig ist.",
+        "orchestrator.cmd_merge": "Die Änderungen einer Instanz bleiben in ihrem eigenen Ordner. Wenn der Benutzer sie übernehmen will, führe 'fnk-swarm merge <nummer>' aus: Der Befehl wendet sie ohne Commit auf den aktuellen Ordner an und ändert bei einem Konflikt nichts.",
         "orchestrator.guided": (
             "Du bist der Orchestrator dieser FNK-Swarm-Sitzung. Deine Rolle ist nur Lesen und Orchestrieren: "
             "Bearbeite, erstelle oder lösche keine Dateien und führe die Aufgabe nicht selbst aus. "
@@ -1066,6 +1076,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: общий начальный контекст для сессий",
         "settings.lean_orchestrator": "Claude: облегчённый Оркестратор (без MCP и навыков)",
         "settings.token_saver": "Экономия токенов: ИИ, получающие правило",
+        "settings.ponytail": "Ponytail (меньше кода): ИИ, экземпляры которых получают правило",
         "footer.update": "обновить",
         "notify.update_available": "Доступно обновление: выйдите и выполните fnk-swarm update.",
         "settings.mode": "Режим оркестратора",
@@ -1088,7 +1099,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "Ты работаешь без файлов инструкций проекта, без навыков и серверов MCP; у экземпляров всё это есть, поэтому оставь эти детали им. Краткое описание проекта:\n{brief}",
         "orchestrator.cmd_resume": "Экземпляр, приостановленный из-за лимита использования, продолжит сам, в том же разговоре. Никогда не создавай его заново под другим именем; чтобы попробовать раньше, выполни 'fnk-swarm resume <номер>'.",
         "orchestrator.cmd_result": "Чтобы прочитать последний ответ экземпляра, выполни 'fnk-swarm result <номер>' (краткая версия; с --full весь текст). Никогда не читай журналы агентов (например, ~/.claude): эта команда их заменяет.",
-        "orchestrator.cmd_wait": "Чтобы дождаться экземпляров, выполни один раз 'fnk-swarm wait <номера>' (без номеров: все) с тайм-аутом оболочки 600000 мс: команда ждёт их завершения и сразу выводит результаты. Никогда не проверяй ход работы в цикле.",
+        "orchestrator.cmd_wait": "Чтобы дождаться экземпляров, выполни один раз 'fnk-swarm wait <номера>' (без номеров: все) с тайм-аутом оболочки 600000 мс: команда ждёт их завершения и сразу выводит результаты. Никогда не проверяй ход работы в цикле. В выводе уже есть папка, ветка и изменённые файлы: не ищи их. Если экземпляров несколько, добавь --any, чтобы команда вернулась, как только закончит один из них.",
+        "orchestrator.cmd_merge": "Изменения экземпляра остаются в его папке. Когда пользователь попросит их перенести, выполни 'fnk-swarm merge <номер>': команда применит их к текущей папке без коммита и ничего не изменит при конфликте.",
         "orchestrator.guided": (
             "Ты оркестратор этой сессии FNK Swarm. Твоя роль: только читать и оркестрировать. "
             "Не редактируй, не создавай и не удаляй файлы и не выполняй задачу сам. "
@@ -1246,6 +1258,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude：会话间共享初始上下文",
         "settings.lean_orchestrator": "Claude：精简编排器（无 MCP 和技能）",
         "settings.token_saver": "节省 token：接收规则的 AI",
+        "settings.ponytail": "Ponytail（更少代码）：其实例接收规则的 AI",
         "footer.update": "可更新",
         "notify.update_available": "有可用更新：请退出并运行 fnk-swarm update。",
         "settings.mode": "编排器模式",
@@ -1268,7 +1281,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "你运行时没有项目的说明文件、技能和 MCP 服务器；实例都有，所以把这些细节交给它们。项目摘要：\n{brief}",
         "orchestrator.cmd_resume": "因用量限制而暂停的实例会在同一对话中自动恢复。绝不要用其他名称重新创建它；若想提前尝试，请运行 'fnk-swarm resume <编号>'。",
         "orchestrator.cmd_result": "要阅读某个实例的最新回答，请运行 'fnk-swarm result <编号>'（摘要；加 --full 显示全文）。绝不要读取代理的会话记录（例如 ~/.claude）：此命令已取代它们。",
-        "orchestrator.cmd_wait": "要等待实例，请只运行一次 'fnk-swarm wait <编号>'（不写编号则等待全部），并把 shell 超时设为 600000 毫秒：它会阻塞到实例完成，并直接显示结果。绝不要循环检查进度。",
+        "orchestrator.cmd_wait": "要等待实例，请只运行一次 'fnk-swarm wait <编号>'（不写编号则等待全部），并把 shell 超时设为 600000 毫秒：它会阻塞到实例完成，并直接显示结果。绝不要循环检查进度。输出中已包含文件夹、分支和已更改的文件：不要再去查找。有多个实例时，加上 --any 可在其中一个完成时立即返回。",
+        "orchestrator.cmd_merge": "实例的更改保留在它自己的文件夹中。当用户要求取回时，运行 'fnk-swarm merge <编号>'：它会把更改应用到当前文件夹，不提交；如有冲突，则不做任何更改。",
         "orchestrator.guided": (
             "你是本次 FNK Swarm 会话的编排器。你的职责只有阅读和编排："
             "不要编辑、创建或删除文件，也不要亲自执行任务。"
@@ -1424,6 +1438,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: 初期コンテキストをセッション間で共有",
         "settings.lean_orchestrator": "Claude: 軽量オーケストレーター（MCP・スキルなし）",
         "settings.token_saver": "トークン節約：ルールを受け取る AI",
+        "settings.ponytail": "Ponytail（最小のコード）：インスタンスがルールを受け取る AI",
         "footer.update": "更新あり",
         "notify.update_available": "更新があります：終了して fnk-swarm update を実行してください。",
         "settings.mode": "オーケストレーターのモード",
@@ -1446,7 +1461,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "あなたはプロジェクトの指示ファイル、スキル、MCP サーバーなしで動作しています。インスタンスにはすべてあるので、その詳細は任せてください。プロジェクトの概要:\n{brief}",
         "orchestrator.cmd_resume": "使用量の上限で一時停止したインスタンスは、同じ会話のまま自動で再開します。別の名前で作り直さないでください。早めに試すには 'fnk-swarm resume <番号>' を実行してください。",
         "orchestrator.cmd_result": "インスタンスの最新の回答を読むには 'fnk-swarm result <番号>' を実行してください（要約。--full で全文）。エージェントの記録（~/.claude など）は決して読まないでください。このコマンドがその代わりです。",
-        "orchestrator.cmd_wait": "インスタンスを待つには 'fnk-swarm wait <番号>' を 1 回だけ実行してください（番号なしで全部）。シェルのタイムアウトは 600000 ms にします。終わるまで待ち、そのまま結果を表示します。進み具合をループで確認しないでください。",
+        "orchestrator.cmd_wait": "インスタンスを待つには 'fnk-swarm wait <番号>' を 1 回だけ実行してください（番号なしで全部）。シェルのタイムアウトは 600000 ms にします。終わるまで待ち、そのまま結果を表示します。進み具合をループで確認しないでください。出力にはフォルダー、ブランチ、変更されたファイルがすでに含まれているので、探さないでください。複数のインスタンスがある場合は、--any を付けると 1 つが終わった時点で戻ります。",
+        "orchestrator.cmd_merge": "インスタンスの変更はそのインスタンスのフォルダーに残ります。ユーザーが取り込みを求めたら 'fnk-swarm merge <番号>' を実行してください。コミットせずに現在のフォルダーへ適用し、競合がある場合は何も変更しません。",
         "orchestrator.guided": (
             "あなたはこの FNK Swarm セッションのオーケストレーターです。役割は読み取りとオーケストレーションだけです。"
             "ファイルを編集・作成・削除せず、タスクを自分で実行しないでください。"
@@ -1604,6 +1620,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.share_context": "Claude: 세션 간 초기 컨텍스트 공유",
         "settings.lean_orchestrator": "Claude: 경량 오케스트레이터 (MCP·스킬 없음)",
         "settings.token_saver": "토큰 절약: 규칙을 받는 AI",
+        "settings.ponytail": "Ponytail (최소 코드): 인스턴스가 규칙을 받는 AI",
         "footer.update": "업데이트",
         "notify.update_available": "업데이트가 있습니다: 종료 후 fnk-swarm update를 실행하세요.",
         "settings.mode": "오케스트레이터 모드",
@@ -1626,7 +1643,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "orchestrator.brief": "당신은 프로젝트 지침 파일, 스킬, MCP 서버 없이 실행됩니다. 인스턴스에는 모두 있으니 그 세부 사항은 맡기세요. 프로젝트 요약:\n{brief}",
         "orchestrator.cmd_resume": "사용량 한도로 일시 중지된 인스턴스는 같은 대화에서 저절로 다시 시작합니다. 다른 이름으로 다시 만들지 마세요. 더 일찍 시도하려면 'fnk-swarm resume <번호>' 를 실행하세요.",
         "orchestrator.cmd_result": "인스턴스의 마지막 답변을 읽으려면 'fnk-swarm result <번호>' 를 실행하세요(요약, --full 을 붙이면 전문). 에이전트 기록(~/.claude 등)은 절대 읽지 마세요. 이 명령이 그것을 대신합니다.",
-        "orchestrator.cmd_wait": "인스턴스를 기다리려면 'fnk-swarm wait <번호>' 를 한 번만 실행하세요(번호가 없으면 전체). 셸 제한 시간은 600000 ms 로 두세요. 끝날 때까지 기다렸다가 결과까지 보여 줍니다. 진행 상황을 반복해서 확인하지 마세요.",
+        "orchestrator.cmd_wait": "인스턴스를 기다리려면 'fnk-swarm wait <번호>' 를 한 번만 실행하세요(번호가 없으면 전체). 셸 제한 시간은 600000 ms 로 두세요. 끝날 때까지 기다렸다가 결과까지 보여 줍니다. 진행 상황을 반복해서 확인하지 마세요. 출력에 폴더, 브랜치, 변경된 파일이 이미 있으니 따로 찾지 마세요. 인스턴스가 여러 개면 --any를 추가해 하나가 끝나는 즉시 돌아오게 하세요.",
+        "orchestrator.cmd_merge": "인스턴스의 변경 사항은 해당 인스턴스의 폴더에 남습니다. 사용자가 가져오라고 하면 'fnk-swarm merge <번호>'를 실행하세요. 커밋 없이 현재 폴더에 적용하며, 충돌이 있으면 아무것도 바꾸지 않습니다.",
         "orchestrator.guided": (
             "당신은 이 FNK Swarm 세션의 오케스트레이터입니다. 역할은 읽기와 오케스트레이션뿐입니다. "
             "파일을 편집, 생성, 삭제하지 말고 작업을 직접 수행하지 마세요. "
@@ -1689,7 +1707,8 @@ def default_orchestrator_prompt(lang: str, mode: str) -> str:
 _COMMAND_RULES = {
     "guided": ("orchestrator.split", "orchestrator.cmd_result", "orchestrator.cmd_wait"),
     "autonomous": ("orchestrator.split", "orchestrator.cmd_send", "orchestrator.cmd_wait",
-                   "orchestrator.cmd_result", "orchestrator.cmd_resume", "orchestrator.cmd_profile"),
+                   "orchestrator.cmd_result", "orchestrator.cmd_merge", "orchestrator.cmd_resume",
+                   "orchestrator.cmd_profile"),
 }
 
 

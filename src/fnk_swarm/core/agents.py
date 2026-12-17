@@ -100,7 +100,7 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
         "claude", "claude", ("-p",), description="Claude Code",
         first_run_args=("--session-id", "{session}"), next_run_args=("--resume", "{session}"),
         fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
-        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", *READ_COMMANDS),
+        autonomous_args=_allow("new", "delete", "spawn", "send", "resume", "merge", *READ_COMMANDS),
         guided_args=_allow(*READ_COMMANDS),
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
         model_args=("--model", "{model}"), models=("haiku", "sonnet", "opus"),

@@ -1,4 +1,4 @@
-"""Aba Settings: idioma, preset de cor, cor das respostas, agente padrão, economia de tokens por agente, Orquestrador (início automático,
+"""Aba Settings: idioma, preset de cor, cor das respostas, agente padrão, economia de tokens e Ponytail por agente, Orquestrador (início automático,
 modo, envio automático e prompt). Widgets nativos do Textual (Select, Switch, Input, TextArea, Button).
 
 Nada é aplicado até salvar (botão ou Ctrl+S): aí o app grava o config.json, troca o idioma
@@ -41,6 +41,7 @@ FIELD_LABELS = {
     "lbl-share": "settings.share_context",
     "lbl-lean": "settings.lean_orchestrator",
     "lbl-saver": "settings.token_saver",
+    "lbl-ponytail": "settings.ponytail",
     "lbl-mode": "settings.mode",
     "lbl-autosend": "settings.guided_auto_send",
     "lbl-prompt": "settings.prompt",
@@ -68,10 +69,13 @@ class SettingsView(VerticalScroll):
         self.config = config
         self.agents = list(dict.fromkeys(agents))
         self.available = set(available)
-        # Um Switch por agente. Inclui binários só da config; sem id: o nome pode ser um caminho.
-        names = dict.fromkeys([*self.agents, config.default_agent, *config.token_saver_agents])
+        # Um Switch por agente, em cada regra. Inclui binários só da config; sem id: o nome pode ser um caminho.
+        names = dict.fromkeys([*self.agents, config.default_agent, *config.token_saver_agents,
+                               *config.ponytail_agents])
         self.saver_switches = {n: Switch(n in config.token_saver_agents) for n in names}
+        self.ponytail_switches = {n: Switch(n in config.ponytail_agents) for n in names}
         self._saver_labels = {n: Label(classes="switch-label") for n in names}
+        self._ponytail_labels = {n: Label(classes="switch-label") for n in names}
         # Par (idioma, modo) cujo padrão está/estava no TextArea, para a sincronização.
         self._prompt_lang = config.language
         self._prompt_mode = config.orchestrator_mode
@@ -105,6 +109,11 @@ class SettingsView(VerticalScroll):
             with Horizontal(classes="switch-row -saver"):
                 yield switch
                 yield self._saver_labels[name]
+        yield Label(id="lbl-ponytail", classes="field-label")
+        for name, switch in self.ponytail_switches.items():
+            with Horizontal(classes="switch-row -saver"):
+                yield switch
+                yield self._ponytail_labels[name]
         yield Label(id="lbl-mode", classes="field-label")
         yield Select(self._mode_options(), value=c.orchestrator_mode, allow_blank=False, id="set-mode")
         with Horizontal(classes="switch-row"):
@@ -142,8 +151,9 @@ class SettingsView(VerticalScroll):
         self.query_one("#settings-title", Label).update(tr(self, "settings.title"))
         for widget_id, key in FIELD_LABELS.items():
             self.query_one(f"#{widget_id}", Label).update(tr(self, key))
-        for name, label in self._saver_labels.items():
-            label.update(Text(self._agent_label(name)))
+        for labels in (self._saver_labels, self._ponytail_labels):
+            for name, label in labels.items():
+                label.update(Text(self._agent_label(name)))
         self.query_one("#btn-restore", Button).label = tr(self, "settings.restore")
         self.query_one("#btn-save", Button).label = tr(self, "settings.save")
         for select_id, options in (
@@ -180,6 +190,8 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-lean", Switch).value = config.lean_orchestrator
         for name, switch in self.saver_switches.items():
             switch.value = name in config.token_saver_agents
+        for name, switch in self.ponytail_switches.items():
+            switch.value = name in config.ponytail_agents
         self.query_one("#set-autosend", Switch).value = config.guided_auto_send
         self.query_one("#set-prompt", TextArea).text = config.orchestrator_prompt
         self.relabel()
@@ -235,6 +247,7 @@ class SettingsView(VerticalScroll):
             "share_context": self.query_one("#set-share", Switch).value,
             "lean_orchestrator": self.query_one("#set-lean", Switch).value,
             "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
+            "ponytail_agents": [name for name, switch in self.ponytail_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,
             "guided_auto_send": self.query_one("#set-autosend", Switch).value,
             "orchestrator_prompt": self.prompt_area.text,

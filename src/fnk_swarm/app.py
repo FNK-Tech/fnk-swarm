@@ -39,6 +39,7 @@ from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config,
 from fnk_swarm.core.i18n import command_rules, t
 from fnk_swarm.core.limits import RESUME_GRACE, clock
 from fnk_swarm.core.models import Message, Role, Session, SessionKind, SessionStatus, instance_name
+from fnk_swarm.core.ponytail import PONYTAIL_RULE
 from fnk_swarm.core.prompts import SendBlock, extract_sends
 from fnk_swarm.core.shared import Seed, SharedContext, instruction_excludes, project_brief
 from fnk_swarm.styles import MAIN_CSS
@@ -423,6 +424,9 @@ class FnkSwarmApp(App[None]):
         """Regra de economia, no idioma atual, se `agent` está marcado nas Settings; senão, vazio."""
         return t("token_saver.rule", self.language) if agent in self.config.token_saver_agents else ""
 
+    def ponytail_rule(self, agent: str) -> str:
+        return PONYTAIL_RULE if agent in self.config.ponytail_agents else ""
+
     def orchestrator_rule(self) -> str:
         """Regra da config + instâncias atuais. Sem nada volátil (status...): mudou, é reenviada."""
         rows = [f"- {s.number} · {s.title} ({s.agent_label})" for s in self.instances]
@@ -471,7 +475,9 @@ class FnkSwarmApp(App[None]):
         panel = AgentPanel(session, spec_for(agent, self.agent_specs), cwd=self.cwd, env=self.agent_env(),
                            autonomous=autonomous,
                            rule=self.orchestrator_rule if orchestrator else None,
-                           saver=self.token_saver_rule, seed=lambda spec: self._seed_for(session, spec),
+                           saver=self.token_saver_rule,
+                           ponytail=None if orchestrator else self.ponytail_rule,
+                           seed=lambda spec: self._seed_for(session, spec),
                            forget_seed=self.shared.forget)
         self._set_options(session, panel)
         await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
@@ -611,14 +617,15 @@ class FnkSwarmApp(App[None]):
         if data_dir is None or not self.poll_spawn or session.id not in self.sessions:
             return
         waiting = not self._is_free(session) or bool(self._outbox.get(session.id))
-        result = session.result
+        result, tree = session.result, session.worktree
         with suppress(OSError):  # disco cheio ou arquivo preso: o agente segue
             results.publish(data_dir, self.app_id, results.Record(
                 session.number or 0, session.title, session.agent,
                 "limit" if session.status is SessionStatus.PAUSED else "running" if waiting
                 else result.status if result else "idle",
                 session.runs, result.text if result else "", dict(result.usage) if result else {},
-                result.resets_at if result else None, dict(session.usage), session.cost))
+                result.resets_at if result else None, dict(session.usage), session.cost,
+                {k: str(getattr(tree, k)) for k in ("path", "branch", "base", "repo")} if tree else None))
 
     def _reply(self, request_id: str, text: str, *, ok: bool = True) -> None:
         """Conta o desfecho a quem pôs o pedido na fila e está esperando."""
@@ -1207,8 +1214,11 @@ def build_parser() -> argparse.ArgumentParser:
     wait = sub.add_parser("wait", help="wait for instances to finish and print their results")
     wait.add_argument("numbers", nargs="*", type=instance_number, metavar="number",
                       help="instance numbers (default: all)")
+    wait.add_argument("--any", action="store_true", help="return as soon as one of them finishes")
     wait.add_argument("--timeout", type=wait_seconds, default=WAIT_SECONDS, metavar="S",
                       help=f"give up after this many seconds (default: {WAIT_SECONDS:.0f})")
+    merge = sub.add_parser("merge", help="bring the changes of an instance to the current checkout, without committing")
+    merge.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
     sub.add_parser("cost", help="tokens and cost (at API prices) of each session of the running FNK Swarm")
     sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
     sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
@@ -1343,6 +1353,21 @@ def open_app() -> tuple[Path, str]:
     return data_dir, owner
 
 
+def tree_of(record: results.Record) -> git_worktree.Worktree | None:
+    if not record.tree:
+        return None
+    path, repo = Path(record.tree["path"]), Path(record.tree["repo"])
+    return git_worktree.Worktree(path, path, record.tree["branch"], record.tree["base"], repo)
+
+
+def render_result(record: results.Record, *, full: bool = False) -> str:
+    changes = None
+    if (tree := tree_of(record)) and record.state not in ("idle", "running"):
+        with suppress(git_worktree.WorktreeError, OSError):  # a resposta importa mais que a lista
+            changes = git_worktree.changes(tree)
+    return results.render(record, full=full, changes=changes)
+
+
 def run_result(numbers: Sequence[int], full: bool) -> int:
     data_dir, owner = open_app()
     code = 0
@@ -1352,21 +1377,46 @@ def run_result(numbers: Sequence[int], full: bool) -> int:
             print(f"fnk-swarm: there is no instance {number}.", file=sys.stderr)
             code = 2
         else:
-            print(results.render(record, full=full))
+            print(render_result(record, full=full))
     return code
 
 
-def run_wait(numbers: Sequence[int], timeout: float) -> int:
+def run_wait(numbers: Sequence[int], timeout: float, first: bool = False) -> int:
     data_dir, owner = open_app()
-    states, finished = results.wait(data_dir, owner, numbers, timeout=timeout)
+    states, finished = results.wait(data_dir, owner, numbers, timeout=timeout, first=first)
     if not states:
-        print("there are no instances.")
+        print("no instance is running." if first else "there are no instances.")
     for number, record in states.items():
-        print(results.render(record) if record else f"## {number}: there is no such instance")
+        print(render_result(record) if record else f"## {number}: there is no such instance")
     if not finished:
         print(f"fnk-swarm: still running after {timeout:.0f} s. Run wait again to keep waiting.", file=sys.stderr)
         return 3
     return 0 if all(states.values()) else 2
+
+
+def run_merge(number: int) -> int:
+    data_dir, owner = open_app()
+    record = results.read(data_dir, owner, number)
+    if record is None:
+        raise ValueError(f"there is no instance {number}.")
+    if record.state in ("running", "limit"):
+        raise ValueError(f"instance {number} has not finished its task. Run: fnk-swarm wait {number}")
+    tree = tree_of(record)
+    if tree is None:
+        raise ValueError(f"instance {number} works in the current folder: there is nothing to merge.")
+    try:
+        files = git_worktree.merge(tree)
+    except git_worktree.WorktreeError as exc:
+        if exc.reason != "conflict":
+            raise ValueError(f"not merged: {exc}") from exc
+        raise ValueError(f"not merged: the changes conflict with {tree.repo}. Nothing was changed there.\n"
+                         f"{exc.detail[:results.SUMMARY_CHARS]}") from exc
+    if files:
+        print(f"merged instance {number} · {record.name} into {tree.repo}, without committing:")
+        print("\n".join(files))
+    else:
+        print(f"instance {number} · {record.name} has no new changes to merge.")
+    return 0
 
 
 def run_cost() -> int:
@@ -1383,7 +1433,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit(run_update())
         if args.command == "stop":
             raise SystemExit(run_stop())
-        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait", "cost"):
+        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait", "merge", "cost"):
             try:
                 if args.command == "new":
                     code = run_new(args.name, args.prompt, args.agent, not args.main, args.model, args.mcp)
@@ -1398,7 +1448,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                 elif args.command == "result":
                     code = run_result(args.numbers, args.full)
                 elif args.command == "wait":
-                    code = run_wait(args.numbers, args.timeout)
+                    code = run_wait(args.numbers, args.timeout, args.any)
+                elif args.command == "merge":
+                    code = run_merge(args.number)
                 else:
                     code = run_spawn(args.name, args.prompt, args.agent)
                 raise SystemExit(code)
