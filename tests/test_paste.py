@@ -305,3 +305,17 @@ async def test_key_hook_sees_the_keys_first():
         assert field.has_focus and not panel.session.messages
         field.replace_span(3, field.cursor_index, "/commit ")
         assert field.text == "oi /commit " and field.cursor_index == len(field.text)
+
+
+async def test_paste_in_normal_mode_goes_to_the_active_field():
+    app = app_with(DIGEST)
+    async with app.run_test(size=WIDE) as pilot:
+        await new_instance(pilot)
+        panel = app.active_panel()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.focused is not panel.prompt_input
+        await paste(pilot, TEXT)
+        assert app.focused is panel.prompt_input
+        assert panel.prompt_input.text == TEXT
+        assert panel.session.messages == []

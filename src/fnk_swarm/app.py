@@ -997,6 +997,15 @@ class FnkSwarmApp(App[None]):
             self.query_one(FolderTabs).select("terminal")
         panel.focus_input()
 
+    def on_paste(self, event: events.Paste) -> None:
+        """Colar em NORMAL (foco na saída ou na sidebar): o texto vai para o campo da sessão ativa."""
+        panel = self.active_panel()
+        if (panel is None or not event.text or isinstance(self.screen, ModalScreen)
+                or isinstance(self.focused, Input | TextArea)):
+            return
+        self.action_insert()
+        panel.prompt_input._insert(event.text, *panel.prompt_input.selection)
+
     def action_rename(self) -> None:
         session = self.active_session
         if session is None:
