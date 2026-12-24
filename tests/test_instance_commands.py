@@ -351,8 +351,13 @@ async def test_focus_while_the_active_panel_is_leaving_does_not_crash(tmp_path):
         app.action_escape()
 
 
-async def test_quit_in_the_middle_of_a_delete_does_not_crash(tmp_path, monkeypatch):
-    """Sair enquanto o `delete` da fila espera o painel sair não pode terminar em erro."""
+@pytest.mark.parametrize("queued", [True, False])
+@pytest.mark.parametrize("gone", [True, False])
+async def test_quit_in_the_middle_of_a_delete_does_not_crash(tmp_path, monkeypatch, gone, queued):
+    """Sair enquanto o `delete` espera o painel sair não pode terminar em erro.
+
+    `gone`: a tela já foi desmontada; senão, ela está lá, mas depois do `exit()` recusa widgets novos.
+    """
     app = make_app(tmp_path, auto_start_orchestrator=True)
     async with app.run_test(size=WIDE) as pilot:
         for _ in range(2):
@@ -362,9 +367,15 @@ async def test_quit_in_the_middle_of_a_delete_does_not_crash(tmp_path, monkeypat
 
         async def remove_while_leaving(self):
             await remove(self)
-            await app.query("#body").remove()
+            if gone:
+                await app.query("#body").remove()
+            else:
+                app.exit()
 
         monkeypatch.setattr(AgentPanel, "remove", remove_while_leaving)
-        spawn.enqueue_delete(tmp_path / "data", [1, 2], owner=app.app_id)
-        await app.drain_spawn_queue()
+        if queued:
+            spawn.enqueue_delete(tmp_path / "data", [1, 2], owner=app.app_id)
+            await app.drain_spawn_queue()
+        else:
+            await app._on_local_command(AgentPanel.LocalCommand("delete", "1 2"))
         assert not panel.is_attached and app.leaving and session.id in app.sessions

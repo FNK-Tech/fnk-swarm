@@ -381,8 +381,9 @@ class AgentPanel(Vertical):
         self._show(widget)
 
     def _show(self, widget: Widget, after: Widget | None = None) -> None:
-        # Com o painel sendo removido, a tarefa ainda termina, mas a saída já não existe.
-        if self.query("#output"):
+        # Com o painel sendo removido, a tarefa ainda termina, mas a saída já não existe. Com o app saindo
+        # (`is_attached` falso) ela existe, mas o Textual recusa novos widgets.
+        if self.is_attached and self.query("#output"):
             self.output.mount(widget, after=after)
 
     def _note(self, text: str, style: str = TOKENS["text-muted"]) -> None:
