@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import os
 import shutil
 import sys
@@ -65,8 +66,13 @@ class AgentSpec:
     models: tuple[str, ...] = ()
     # Sem nenhum servidor MCP; vazio = o CLI não tem a opção (nem a lista em `--settings`).
     no_mcp_args: tuple[str, ...] = ()
-    # Orquestrador enxuto: sem MCP nem skills, só com as ferramentas de comando e leitura.
-    lean_args: tuple[str, ...] = ()
+    # Contexto leve: só as ferramentas essenciais, sem MCP nem skills. O Orquestrador só lê e roda comandos.
+    light_args: tuple[str, ...] = ()
+    light_orchestrator_args: tuple[str, ...] = ()
+    # Sem terminal para perguntar, o CLI recusa o que pediria confirmação, até editar arquivos. Só para as
+    # instâncias (`AppConfig.permissions`): o próprio CLI revisa cada ação, ou só edições na pasta dela.
+    review_args: tuple[str, ...] = ()
+    edit_args: tuple[str, ...] = ()
     # Um processo por sessão, vivo entre mensagens: argumentos que ligam o stream-json nos dois
     # sentidos. Vazio = um processo por tarefa.
     live_args: tuple[str, ...] = ()
@@ -92,7 +98,25 @@ READ_COMMANDS = ("result", "wait", "cost")
 
 
 def _allow(*commands: str) -> tuple[str, ...]:
-    return ("--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in commands))
+    # No Windows, uma regra do Bash não vale para a ferramenta PowerShell.
+    shells = ("Bash", "PowerShell") if IS_WINDOWS else ("Bash",)
+    return ("--allowedTools", *(f"{shell}(fnk-swarm {c}:*)" for shell in shells for c in commands))
+
+
+DEFAULT_GIT = r"C:\Program Files\Git\cmd\git.exe"
+
+
+def _shell_tool() -> str:
+    """Ferramenta de shell do Claude Code no contexto leve. No Windows há o Bash (do Git for Windows, achado
+    como o Claude Code o acha) e o PowerShell: as definições dos dois juntas custam 4 mil tokens a mais."""
+    if not IS_WINDOWS or os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"):
+        return "Bash"
+    found = any(git and (Path(git).parent.parent / "bin" / "bash.exe").is_file()
+                for git in (shutil.which("git"), DEFAULT_GIT))
+    return "Bash" if found else "PowerShell"
+
+
+_SHELL = _shell_tool()
 
 
 KNOWN_AGENTS: tuple[AgentSpec, ...] = (
@@ -105,11 +129,15 @@ KNOWN_AGENTS: tuple[AgentSpec, ...] = (
         live_args=("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
         model_args=("--model", "{model}"), models=("haiku", "sonnet", "opus"),
         no_mcp_args=("--strict-mcp-config",),
-        lean_args=("--strict-mcp-config", "--disable-slash-commands", "--tools", "Bash,Read"),
+        light_args=("--strict-mcp-config", "--tools", f"{_SHELL},Read,Edit,Write,Glob,Grep,WebFetch,WebSearch"),
+        light_orchestrator_args=("--strict-mcp-config", "--tools", f"{_SHELL},Read"),
+        review_args=("--permission-mode", "auto"), edit_args=("--permission-mode", "acceptEdits"),
     ),
     AgentSpec("opencode", "opencode", ("run",), description="OpenCode", model_args=("--model", "{model}")),
-    AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI"),
-    AgentSpec("gemini", "gemini", (), description="Gemini CLI", model_args=("--model", "{model}")),
+    AgentSpec("codex", "codex", ("exec", "-"), description="OpenAI Codex CLI",
+              edit_args=("--sandbox", "workspace-write")),
+    AgentSpec("gemini", "gemini", (), description="Gemini CLI", model_args=("--model", "{model}"),
+              edit_args=("--approval-mode", "auto_edit")),
     AgentSpec("aider", "aider", ("--message",), prompt_via="arg", description="Aider"),
 )
 
@@ -120,6 +148,28 @@ def spec_for(name: str, specs: Sequence[AgentSpec] = KNOWN_AGENTS) -> AgentSpec:
         if spec.name == name:
             return spec
     return AgentSpec(name, name)
+
+
+def permission_args(spec: AgentSpec, choice: str, cwd: Path) -> tuple[str, ...]:
+    """Argumentos de permissão de uma instância que roda em `cwd` (ver `AppConfig.permissions`)."""
+    if choice == "edits":
+        return spec.edit_args
+    if choice != "auto" or (spec.name == "claude" and _claude_has_mode(cwd)):
+        return ()
+    return spec.review_args or spec.edit_args
+
+
+def _claude_has_mode(cwd: Path) -> bool:
+    """O usuário já escolheu um modo nas configurações do Claude Code? Então vale o dele."""
+    user = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+    root = next((folder for folder in (cwd, *cwd.parents) if (folder / ".git").exists()), cwd)
+    local = [folder / ".claude" / "settings.local.json" for folder in (root, cwd)]  # no Windows é o da pasta atual
+    for path in (user, cwd / ".claude" / "settings.json", *local):
+        with contextlib.suppress(OSError, ValueError, AttributeError):  # ausente ou malformado
+            mode = json.loads(path.read_text(encoding="utf-8")).get("permissions", {}).get("defaultMode")
+            if mode and (path == user or mode not in ("auto", "bypassPermissions")):  # num projeto, ele ignora os dois
+                return True
+    return False
 
 
 @dataclass(frozen=True)

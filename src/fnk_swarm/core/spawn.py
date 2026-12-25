@@ -21,7 +21,6 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from itertools import count
 from pathlib import Path
-from uuid import uuid4
 
 from fnk_swarm.core.paths import ensure_data_dir, spawn_queue_dir
 
@@ -49,6 +48,7 @@ class SpawnRequest:
     worktree: bool = True  # False = trabalha na pasta atual
     model: str | None = None  # None = o padrão do CLI
     mcp: tuple[str, ...] | None = None  # None = todos; () = nenhum
+    full: bool = False  # todas as ferramentas, skills e servidores MCP, em vez do contexto leve
     id: str = field(default="", compare=False)  # identifica a resposta do app a quem pediu
 
 
@@ -114,9 +114,9 @@ def parse(raw: object) -> Request:
     name, prompt = _text(raw, "name"), _text(raw, "prompt")
     if kind == "spawn" and (name is None or prompt is None):
         raise ValueError("spawn needs non-empty --name and --prompt")
-    worktree = raw.get("worktree", True)
-    if not isinstance(worktree, bool):
-        raise ValueError("worktree must be true or false")
+    worktree, full = raw.get("worktree", True), raw.get("full", False)
+    if not isinstance(worktree, bool) or not isinstance(full, bool):
+        raise ValueError("worktree and full must be true or false")
     if name is not None:
         name = " ".join(name.split())[:NAME_MAX].strip()  # uma linha só: vai na sidebar e na regra
     model, mcp = _text(raw, "model"), raw.get("mcp")
@@ -125,13 +125,13 @@ def parse(raw: object) -> Request:
     if mcp is not None and not (isinstance(mcp, list) and all(isinstance(m, str) and m.strip() for m in mcp)):
         raise ValueError("--mcp must be all, none or server names separated by commas")
     return SpawnRequest(name, prompt, _text(raw, "agent"), worktree, model,
-                        None if mcp is None else tuple(m.strip() for m in mcp))
+                        None if mcp is None else tuple(m.strip() for m in mcp), full)
 
 
 def _write(data_dir: Path, data: dict[str, object], owner: str | None) -> Path:
     parse(data)
     queue = ensure_data_dir(spawn_queue_dir(data_dir))
-    stem = f"{time.time_ns():020d}-{os.getpid():08d}-{next(_SEQUENCE):08d}-{uuid4().hex[:8]}"
+    stem = f"{time.time_ns():020d}-{os.getpid():08d}-{next(_SEQUENCE):08d}-{os.urandom(4).hex()}"
     tmp = queue / f"{stem}.tmp"
     final = queue / f"{stem}.json"
     tmp.write_text(json.dumps({**data, "owner": owner or None, "created_at": time.time()},
@@ -149,10 +149,10 @@ def enqueue(data_dir: Path, name: str, prompt: str, agent: str | None = None, *,
 
 def enqueue_new(data_dir: Path, *, name: str | None = None, prompt: str | None = None,
                 agent: str | None = None, worktree: bool = True, model: str | None = None,
-                mcp: Sequence[str] | None = None, owner: str | None = None) -> Path:
+                mcp: Sequence[str] | None = None, full: bool = False, owner: str | None = None) -> Path:
     return _write(data_dir, {"type": "new", "name": name, "prompt": prompt, "agent": agent,
                              "worktree": worktree, "model": model,
-                             "mcp": None if mcp is None else list(mcp)}, owner)
+                             "mcp": None if mcp is None else list(mcp), "full": full}, owner)
 
 
 def enqueue_delete(data_dir: Path, numbers: Sequence[int], *, owner: str | None) -> Path:

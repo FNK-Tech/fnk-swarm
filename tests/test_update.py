@@ -9,7 +9,7 @@ from contextlib import nullcontext
 
 import pytest
 
-from fnk_swarm.app import main
+from fnk_swarm.cli import main
 from fnk_swarm.core import update
 from fnk_swarm.core.update import InstallSource, install_source, update_available
 
@@ -87,7 +87,7 @@ def test_update_command_runs_uv(monkeypatch, capsys):
     monkeypatch.setattr(update, "install_source", lambda: SRC)
     monkeypatch.setattr(update, "executables_aside", nullcontext)  # não mexe no venv dos testes
     monkeypatch.setattr(update.shutil, "which", lambda name: f"/bin/{name}")
-    monkeypatch.setattr("fnk_swarm.app.subprocess.run",
+    monkeypatch.setattr("subprocess.run",
                         lambda argv, check: ran.append(argv) or type("R", (), {"returncode": 0})())
     with pytest.raises(SystemExit) as exc:
         main(["update"])

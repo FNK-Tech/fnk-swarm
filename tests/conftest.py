@@ -40,7 +40,8 @@ FAKE = AgentSpec("fake", sys.executable, ("-c", FAKE_SCRIPT), description="fake 
 # As conversas ficam em FAKE_STORE/<uuid>; como no CLI real, `--resume` do que não existe e
 # `--session-id` repetido são recusados antes de a vez começar. Palavras no pedido:
 # "slow" demora; "die" morre no meio; "early" morre antes de a conversa existir; "error" devolve
-# is_error; "quota" bate no limite de uso (libera em FAKE_RESETS_AT); "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
+# is_error; "refused" tem ferramentas recusadas por falta de permissão;
+# "quota" bate no limite de uso (libera em FAKE_RESETS_AT); "big" responde 200 KB; "raw" mistura linhas que não são JSON; "recall" lista os pedidos
 # da conversa; "tools" usa ferramentas e espera um arquivo
 # FAKE_STORE/go-N antes de cada etapa seguinte; "bg" abre depois uma vez não solicitada; "fold" encaixa a próxima mensagem numa delas.
 LIVE_SCRIPT = """\
@@ -153,7 +154,9 @@ for line in sys.stdin:
     count = len(store.read_text(encoding="utf-8").splitlines())
     spent = {"total_cost_usd": count / 4, "usage": {"input_tokens": 2, "output_tokens": 5,
              "cache_creation_input_tokens": 10, "cache_read_input_tokens": 100}}
-    emit(type="result", is_error=False, subtype="success", result="ok", **spent, **ids, **(origin if folding else {}))
+    denied = [{"tool_name": name} for name in ("Bash", "Write", "Bash")] if "refused" in prompt else []
+    emit(type="result", is_error=False, subtype="success", result="ok", permission_denials=denied, **spent, **ids,
+         **(origin if folding else {}))
     folding = "fold" in prompt
     if "bg" in prompt or folding:
         emit(type="system", subtype="init")
@@ -172,7 +175,9 @@ LIVE = AgentSpec("live", sys.executable, ("-c", LIVE_SCRIPT),
                  autonomous_args=("--auto",), live_args=("--live",))
 FORKS = replace(LIVE, name="forks", fork_args=("--resume", "{seed}", "--fork-session", "--session-id", "{session}"),
                 model_args=("--model", "{model}"), models=("haiku", "opus"), no_mcp_args=("--strict-mcp-config",),
-                lean_args=("--strict-mcp-config", "--tools", "Bash,Read"))
+                light_args=("--strict-mcp-config", "--tools", "Bash,Read,Edit"),
+                light_orchestrator_args=("--strict-mcp-config", "--tools", "Bash,Read"),
+                review_args=("--permission-mode", "auto"), edit_args=("--permission-mode", "acceptEdits"))
 MISSING = AgentSpec("ghost", "definitely-not-a-real-agent-xyz")
 AGENTS = (FAKE, MISSING)
 

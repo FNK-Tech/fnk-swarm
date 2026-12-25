@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from fnk_swarm.app import main
+from fnk_swarm.cli import main
 from fnk_swarm.core import spawn
 from fnk_swarm.core.paths import spawn_queue_dir
 

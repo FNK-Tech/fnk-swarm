@@ -1,3 +1,3 @@
-from fnk_swarm.app import main
+from fnk_swarm.cli import main
 
 main()

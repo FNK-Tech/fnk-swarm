@@ -23,6 +23,7 @@ from textual.widgets import Button, Input, Label, Select, Switch, TextArea
 from fnk_swarm.core.agents import first_available_agent
 from fnk_swarm.core.config import (
     ORCHESTRATOR_MODES,
+    PERMISSIONS,
     THEME_PRESET_NAMES,
     AppConfig,
     is_hex_color,
@@ -38,8 +39,9 @@ FIELD_LABELS = {
     "lbl-agent": "settings.default_agent",
     "lbl-autostart": "settings.auto_start",
     "lbl-updates": "settings.check_updates",
+    "lbl-permissions": "settings.permissions",
+    "lbl-light": "settings.light_context",
     "lbl-share": "settings.share_context",
-    "lbl-lean": "settings.lean_orchestrator",
     "lbl-saver": "settings.token_saver",
     "lbl-ponytail": "settings.ponytail",
     "lbl-mode": "settings.mode",
@@ -95,15 +97,20 @@ class SettingsView(VerticalScroll):
         yield Label(id="lbl-agent", classes="field-label")
         yield Select(self._agent_options(c.default_agent), value=c.default_agent, allow_blank=False,
                      id="set-agent")
+        yield Label(id="lbl-permissions", classes="field-label")
+        yield Select(self._permission_options(), value=c.permissions, allow_blank=False, id="set-permissions")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.light_context, id="set-light")
+            yield Label(id="lbl-light", classes="switch-label")
+        with Horizontal(classes="switch-row"):
+            yield Switch(c.share_context, id="set-share")
+            yield Label(id="lbl-share", classes="switch-label")
         with Horizontal(classes="switch-row"):
             yield Switch(c.auto_start_orchestrator, id="set-autostart")
             yield Label(id="lbl-autostart", classes="switch-label")
         with Horizontal(classes="switch-row"):
             yield Switch(c.check_updates, id="set-updates")
             yield Label(id="lbl-updates", classes="switch-label")
-        with Horizontal(classes="switch-row"):
-            yield Switch(c.share_context, id="set-share")
-            yield Label(id="lbl-share", classes="switch-label")
         yield Label(id="lbl-saver", classes="field-label")
         for name, switch in self.saver_switches.items():
             with Horizontal(classes="switch-row -saver"):
@@ -119,9 +126,6 @@ class SettingsView(VerticalScroll):
         with Horizontal(classes="switch-row"):
             yield Switch(c.guided_auto_send, id="set-autosend")
             yield Label(id="lbl-autosend", classes="switch-label")
-        with Horizontal(classes="switch-row"):
-            yield Switch(c.lean_orchestrator, id="set-lean")
-            yield Label(id="lbl-lean", classes="switch-label")
         yield Label(id="lbl-prompt", classes="field-label")
         yield TextArea(c.orchestrator_prompt, id="set-prompt", soft_wrap=True, tab_behavior="focus")
         with Horizontal(classes="settings-buttons"):
@@ -136,6 +140,9 @@ class SettingsView(VerticalScroll):
 
     def _theme_options(self) -> list[tuple[str, str]]:
         return [(tr(self, f"theme.{name}"), name) for name in THEME_PRESET_NAMES]
+
+    def _permission_options(self) -> list[tuple[str, str]]:
+        return [(tr(self, f"settings.permissions_{name}"), name) for name in PERMISSIONS]
 
     def _mode_options(self) -> list[tuple[str, str]]:
         return [(tr(self, f"settings.mode_{mode}"), mode) for mode in ORCHESTRATOR_MODES]
@@ -159,6 +166,7 @@ class SettingsView(VerticalScroll):
         for select_id, options in (
             ("#set-theme", self._theme_options()),
             ("#set-mode", self._mode_options()),
+            ("#set-permissions", self._permission_options()),
             ("#set-agent", self._agent_options(str(self.query_one("#set-agent", Select).value))),
         ):
             select = self.query_one(select_id, Select)
@@ -174,7 +182,8 @@ class SettingsView(VerticalScroll):
         self._prompt_lang = config.language
         self._prompt_mode = config.orchestrator_mode
         for select_id, value in (("#set-language", config.language), ("#set-theme", config.theme_preset),
-                                 ("#set-mode", config.orchestrator_mode)):
+                                 ("#set-mode", config.orchestrator_mode),
+                                 ("#set-permissions", config.permissions)):
             select = self.query_one(select_id, Select)
             with select.prevent(Select.Changed):
                 select.value = value
@@ -187,7 +196,7 @@ class SettingsView(VerticalScroll):
         self.query_one("#set-autostart", Switch).value = config.auto_start_orchestrator
         self.query_one("#set-updates", Switch).value = config.check_updates
         self.query_one("#set-share", Switch).value = config.share_context
-        self.query_one("#set-lean", Switch).value = config.lean_orchestrator
+        self.query_one("#set-light", Switch).value = config.light_context
         for name, switch in self.saver_switches.items():
             switch.value = name in config.token_saver_agents
         for name, switch in self.ponytail_switches.items():
@@ -245,7 +254,8 @@ class SettingsView(VerticalScroll):
             "auto_start_orchestrator": self.query_one("#set-autostart", Switch).value,
             "check_updates": self.query_one("#set-updates", Switch).value,
             "share_context": self.query_one("#set-share", Switch).value,
-            "lean_orchestrator": self.query_one("#set-lean", Switch).value,
+            "light_context": self.query_one("#set-light", Switch).value,
+            "permissions": self.query_one("#set-permissions", Select).value,
             "token_saver_agents": [name for name, switch in self.saver_switches.items() if switch.value],
             "ponytail_agents": [name for name, switch in self.ponytail_switches.items() if switch.value],
             "orchestrator_mode": self.query_one("#set-mode", Select).value,

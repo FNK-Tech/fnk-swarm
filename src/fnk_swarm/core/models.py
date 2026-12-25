@@ -62,6 +62,7 @@ class Session:
     result: TurnResult | None = None  # fim da última vez; None durante a primeira
     model: str | None = None  # None = o padrão do CLI
     mcp: tuple[str, ...] | None = None  # None = todos os servidores MCP; () = nenhum
+    light: bool = False  # contexto leve (`AgentSpec.light_args`): fixo, trocar as ferramentas perde o cache
     # Só instâncias: fixo enquanto a instância existir (`fnk-swarm delete <número>`).
     number: int | None = None
 

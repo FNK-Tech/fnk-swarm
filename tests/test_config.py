@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+import threading
 from pathlib import Path
 
 import platformdirs
@@ -95,7 +98,7 @@ def test_language_change_updates_untouched_prompt(lang):
 def test_mode_change_updates_untouched_prompt():
     c = AppConfig(language="pt").with_changes(orchestrator_mode="autonomous")
     assert c.orchestrator_prompt == default_orchestrator_prompt("pt", "autonomous")
-    assert "fnk-swarm new --name <nome> --prompt <instrucao>" in c.orchestrator_prompt
+    assert "fnk-swarm delete <numero>" in c.orchestrator_prompt
     back = c.with_changes(orchestrator_mode="guided", language="de")
     assert back.orchestrator_prompt == default_orchestrator_prompt("de", "guided")
 
@@ -161,6 +164,19 @@ def test_old_portuguese_default_is_frozen():
 def test_old_default_still_syncs_on_language_change():
     old = AppConfig(language="fr", orchestrator_prompt=LEGACY_PROMPTS["fr"]["guided"][0])
     assert old.with_changes(language="ja").orchestrator_prompt == default_orchestrator_prompt("ja", "guided")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="o Windows não tem FIFO")
+def test_dotenv_can_be_a_pipe(monkeypatch, tmp_path):
+    """Gerenciadores de senha entregam o `.env` assim, sem gravar as chaves em disco."""
+    monkeypatch.setenv("FNK_SWARM_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("FNK_A", "")  # para o monkeypatch desfazer o que o dotenv gravar
+    monkeypatch.delenv("FNK_A")
+    os.mkfifo(tmp_path / ".env")
+    writer = threading.Thread(target=lambda: (tmp_path / ".env").write_text("FNK_A=chave ✓\n", encoding="utf-8"), daemon=True)
+    writer.start()
+    load_settings(tmp_path)
+    assert Settings.api_key("FNK_A") == "chave ✓"
 
 
 def test_load_settings_uses_cwd_env_then_config_dir_env(monkeypatch, tmp_path):

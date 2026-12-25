@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -90,12 +91,72 @@ def test_claude_spec_continues_session_and_unlocks_spawn(monkeypatch):
     live = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
     assert first[1:] == ["-p", "--session-id", "abc-123", *live]  # prompt vai pelo stdin
     nxt = claude.argv("ignored", session="abc-123", first_run=False, autonomous=True)
+    shells = ("Bash", "PowerShell") if sys.platform == "win32" else ("Bash",)  # cada shell tem a sua regra
+    every = ("new", "delete", "spawn", "send", "resume", "merge", *READ_COMMANDS)
     assert nxt[1:] == ["-p", "--resume", "abc-123", *live, "--allowedTools",
-                       "Bash(fnk-swarm new:*)", "Bash(fnk-swarm delete:*)", "Bash(fnk-swarm spawn:*)",
-                       "Bash(fnk-swarm send:*)", "Bash(fnk-swarm resume:*)", "Bash(fnk-swarm merge:*)",
-                       *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]
+                       *(f"{shell}(fnk-swarm {c}:*)" for shell in shells for c in every)]
     guided = claude.argv("", session="abc-123", first_run=False, guided=True)
-    assert guided[-len(READ_COMMANDS) - 1:] == ["--allowedTools", *(f"Bash(fnk-swarm {c}:*)" for c in READ_COMMANDS)]
+    assert guided[guided.index("--allowedTools") + 1:] == [
+        f"{shell}(fnk-swarm {c}:*)" for shell in shells for c in READ_COMMANDS]
+
+
+def test_instances_can_edit_with_every_cli_that_refuses_it_without_a_terminal():
+    def args(name: str, choice: str) -> tuple[str, ...]:
+        return agents.permission_args(agents.spec_for(name), choice, Path("nowhere"))
+
+    assert args("codex", "auto") == args("codex", "edits") == ("--sandbox", "workspace-write")
+    assert args("gemini", "auto") == args("gemini", "edits") == ("--approval-mode", "auto_edit")
+    assert args("claude", "edits") == ("--permission-mode", "acceptEdits")
+    for name in ("claude", "codex", "gemini", "opencode", "aider", "my-cli"):
+        assert args(name, "agent") == ()
+    for spec in agents.KNOWN_AGENTS:  # aprovar tudo exige confirmação do usuário na tela
+        assert not {"--dangerously-skip-permissions", "bypassPermissions", "danger-full-access", "yolo", "--yolo",
+                    "--auto", "--yes-always"} & {*spec.review_args, *spec.edit_args, *spec.args}
+
+
+def test_automatic_permission_respects_the_mode_the_user_chose(tmp_path, monkeypatch):
+    claude, home, project = agents.spec_for("claude"), tmp_path / "home", tmp_path / "project"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home))
+    auto = ("--permission-mode", "auto")
+    assert agents.permission_args(claude, "auto", project) == auto
+    files = (home / "settings.json", project / ".claude" / "settings.json", project / ".claude" / "settings.local.json")
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for text in ("{", "[]", "{}", json.dumps({"permissions": {"allow": []}}), json.dumps({"permissions": None})):
+            path.write_text(text, encoding="utf-8")
+            assert agents.permission_args(claude, "auto", project) == auto, (path, text)
+        path.write_text(json.dumps({"permissions": {"defaultMode": "plan"}}), encoding="utf-8")
+        assert agents.permission_args(claude, "auto", project) == ()
+        assert agents.permission_args(claude, "edits", project) == ("--permission-mode", "acceptEdits")
+        for mode in ("auto", "bypassPermissions"):  # o Claude Code não aceita estes dois de um projeto
+            path.write_text(json.dumps({"permissions": {"defaultMode": mode}}), encoding="utf-8")
+            assert agents.permission_args(claude, "auto", project) == (() if path == files[0] else auto)
+        path.unlink()
+    (project / ".git").mkdir()
+    files[2].write_text(json.dumps({"permissions": {"defaultMode": "plan"}}), encoding="utf-8")
+    inner = project / "sub" / "pasta"
+    assert agents.permission_args(claude, "auto", inner) == ()  # aberto numa subpasta
+    (inner / ".claude").mkdir(parents=True)
+    files[2].replace(inner / ".claude" / "settings.local.json")
+    assert agents.permission_args(claude, "auto", inner) == () and agents.permission_args(claude, "auto", project) == auto
+
+
+def test_light_context_uses_the_shell_claude_code_will_find(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_GIT_BASH_PATH", raising=False)
+    monkeypatch.setattr(agents, "IS_WINDOWS", False)
+    assert agents._shell_tool() == "Bash"
+    monkeypatch.setattr(agents, "IS_WINDOWS", True)
+    git = tmp_path / "Git" / "cmd" / "git.exe"
+    monkeypatch.setattr(agents.shutil, "which", lambda name: str(git))
+    monkeypatch.setattr(agents, "DEFAULT_GIT", str(tmp_path / "outro" / "cmd" / "git.exe"))
+    assert agents._shell_tool() == "PowerShell"  # git sem o Bash dele (scoop, MinGit)
+    (tmp_path / "Git" / "bin").mkdir(parents=True)
+    (tmp_path / "Git" / "bin" / "bash.exe").touch()
+    assert agents._shell_tool() == "Bash"
+    monkeypatch.setattr(agents.shutil, "which", lambda name: None)
+    assert agents._shell_tool() == "PowerShell"
+    monkeypatch.setenv("CLAUDE_CODE_GIT_BASH_PATH", "x")
+    assert agents._shell_tool() == "Bash"
 
 
 def test_arg_mode_and_unknown_agents(monkeypatch):

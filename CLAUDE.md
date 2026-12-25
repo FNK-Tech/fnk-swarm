@@ -38,7 +38,8 @@ Dependências só com `uv add` / `uv add --dev`; nunca `pip install`. Python >= 
 
 ```
 src/fnk_swarm/
-├── app.py             # main() + CLI + FnkSwarmApp: sessões, foco, bindings, fila de pedidos
+├── cli.py             # main() e os comandos do terminal; NÃO importa Textual nem app.py (velocidade)
+├── app.py             # FnkSwarmApp: sessões, foco, bindings, fila de pedidos
 ├── background_host.py # processo de fundo (SocketDriver + Host); attach.py é o cliente (POSIX)
 ├── core/              # SEM imports de Textual
 │   ├── agents.py      # AgentSpec por CLI (KNOWN_AGENTS), subprocessos
@@ -76,6 +77,10 @@ src/fnk_swarm/
 - **Semente** (`share_context`): as conversas do Claude começam com `--fork-session`. O `claudeMdExcludes` do
   worktree só vale para conversa bifurcada (`fork_options`); sem semente, a instância tem de ler o CLAUDE.md dela. O
   `total_cost_usd` de quem bifurca inclui o custo da semente: desconte.
+- **Contexto leve** (`light_context`, padrão): sessões do Claude só com as ferramentas essenciais (`light_args`). A
+  escolha é fixa por instância (`Session.light`): trocar as ferramentas no meio perde o cache.
+- **Permissões** (`permissions`): sem elas o CLI recusa até editar arquivos, porque não há terminal para perguntar. Só as
+  instâncias recebem; o Orquestrador, nunca. O modo que o usuário escolheu no próprio Claude Code vence o `auto`.
 - **Limite de uso**: a sessão fica `PAUSED`, guarda a fila e retoma a mesma conversa. Nunca recrie com outro nome.
 - `fnk-swarm wait` depende de o estado ser publicado (`_publish`) **antes** da resposta ao pedido.
 - Foco: **INSERT** = campo da sessão com foco; **NORMAL** = atalhos de uma tecla. `Esc` sai do campo, depois para o

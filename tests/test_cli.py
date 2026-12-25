@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 
@@ -8,7 +9,8 @@ import pytest
 
 from fnk_swarm import __version__
 from fnk_swarm import app as app_module
-from fnk_swarm.app import FnkSwarmApp, main
+from fnk_swarm.app import FnkSwarmApp
+from fnk_swarm.cli import main
 from fnk_swarm.core.config import Settings
 from fnk_swarm.widgets import Banner
 
@@ -35,6 +37,28 @@ def test_module_entry_point_runs_from_any_folder(tmp_path):
     result = subprocess.run([sys.executable, "-m", "fnk_swarm", "--version"], cwd=tmp_path,
                             capture_output=True, text=True, encoding="utf-8", check=True)
     assert result.stdout.strip() == f"fnk-swarm {__version__}"
+
+
+def test_commands_do_not_load_the_interface():
+    """O Orquestrador roda `fnk-swarm` a cada passo; carregar o Textual custava mais de 2 s em cada um."""
+    code = ("import sys, fnk_swarm.cli\n"
+            "print(*sorted({m.split('.')[0] for m in sys.modules} & {'textual', 'rich', 'asyncio', 'dotenv', 'platformdirs'}))\n"
+            "print('fnk_swarm.app' in sys.modules)")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert result.stdout.split() == ["False"]
+
+
+def test_output_in_a_pipe_is_utf8_whatever_the_system_encoding(tmp_path):
+    """No Windows, a saída num pipe seria cp1252: um nome em japonês ou um emoji derrubava o comando."""
+    from fnk_swarm.core import results
+
+    results.open_board(tmp_path, "app")
+    results.publish(tmp_path, "app", results.Record(1, "日本語 ✅", "claude", "ok", 1, "feito → ok"))
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONUTF8", "PYTHONIOENCODING"}}
+    env |= {"FNK_SWARM_DATA_DIR": str(tmp_path), "FNK_SWARM_APP_ID": "app", "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run([sys.executable, "-m", "fnk_swarm", "result", "1"], env=env, capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "1 · 日本語 ✅ (claude): done" in result.stdout.decode("utf-8") and "feito → ok" in result.stdout.decode("utf-8")
 
 
 async def test_first_run_picks_installed_agent_and_saves(tmp_path, monkeypatch):

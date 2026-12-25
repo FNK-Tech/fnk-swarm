@@ -35,7 +35,7 @@ Repository = "https://github.com/FNK-Tech/fnk-swarm"
 Issues = "https://github.com/FNK-Tech/fnk-swarm/issues"
 
 [project.scripts]
-fnk-swarm = "fnk_swarm.app:main"
+fnk-swarm = "fnk_swarm.cli:main"
 
 [build-system]
 requires = ["hatchling>=1.26"]

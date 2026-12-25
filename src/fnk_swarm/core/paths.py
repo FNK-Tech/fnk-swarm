@@ -16,8 +16,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import platformdirs
-
 APP_NAME = "fnk-swarm"
 DB_NAME = "fnk-swarm.db"
 CONFIG_NAME = "config.json"
@@ -32,11 +30,15 @@ class UnsafeDataDirError(ValueError):
 
 
 def default_data_dir() -> Path:
+    import platformdirs  # só sem FNK_SWARM_DATA_DIR, que o app define para os agentes
+
     # appauthor=False evita a pasta dupla "fnk-swarm\fnk-swarm" no Windows.
     return Path(platformdirs.user_data_dir(APP_NAME, appauthor=False))
 
 
 def default_config_dir() -> Path:
+    import platformdirs
+
     return Path(platformdirs.user_config_dir(APP_NAME, appauthor=False))
 
 

@@ -12,14 +12,14 @@
 - Instalação: `scripts/install.sh` (Linux/macOS) e `scripts/install.ps1` (Windows, só ASCII para
   o PowerShell 5.1) instalam o uv se faltar e rodam `uv tool install --force git+https://...`;
   `FNK_SWARM_REPO` troca a origem (útil para testar com um caminho local).
-- Execução global: `main()` usa `Path.cwd()` como pasta dos agentes e carrega `<cwd>/.env` e depois
+- Execução global: `cli.main()` usa `Path.cwd()` como pasta dos agentes e carrega `<cwd>/.env` e depois
   `<user_config_dir>/.env` (nenhum sobrescreve o que já está no ambiente).
 - **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`
   → `gemini` → `aider`)
   vira o `default_agent` e a config é gravada. Sem nenhum agente no PATH, o Orquestrador não sobe
   e o banner mostra `banner.no_agents` (como instalar); nada é gravado, para detectar de novo.
 - **Aviso de atualização** (`core/update.py`): só em instalação `git+...` (o `direct_url.json` do
-  uv guarda o commit). `main()` liga `check_updates=True`; o app roda `git ls-remote` numa thread
+  uv guarda o commit). `cli.open_tui()` liga `check_updates=True`; o app roda `git ls-remote` numa thread
   (sem prompt de senha, timeout 8 s, cache de 1 dia em `update-check.json`) e, se o commit difere,
   mostra `↑ <footer.update>` no rodapé + notificação. Falha = silêncio. Testes nunca vão à rede.
 - **`fnk-swarm update` no Windows**: quem roda o comando é o Python do ambiente que o uv vai apagar, e o

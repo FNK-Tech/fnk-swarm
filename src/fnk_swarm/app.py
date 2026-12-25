@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
 import asyncio
-import os
 import re
-import subprocess
-import sys
 import time
 from collections import Counter, deque
 from collections.abc import Iterator, Mapping, Sequence
@@ -27,17 +23,17 @@ from textual.widget import MountError
 from textual.widgets import ContentSwitcher, Input, Label, TextArea
 from textual.worker import Worker, WorkerState
 
-from fnk_swarm.core import background, results, spawn, update, worktree as git_worktree
-from fnk_swarm import __version__
+from fnk_swarm.core import results, spawn, worktree as git_worktree
 from fnk_swarm.core.agents import (
     KNOWN_AGENTS,
     AgentSpec,
     detect_agents,
     find_executable,
     first_available_agent,
+    permission_args,
     spec_for,
 )
-from fnk_swarm.core.config import AppConfig, ConfigError, Settings, load_config, load_settings, save_config
+from fnk_swarm.core.config import AppConfig, Settings, load_config, save_config
 from fnk_swarm.core.i18n import command_rules, t
 from fnk_swarm.core.limits import RESUME_GRACE, clock
 from fnk_swarm.core.models import Message, Role, Session, SessionKind, SessionStatus, instance_name
@@ -69,7 +65,7 @@ WIDE_MIN_WIDTH = 105
 MEDIUM_MIN_WIDTH = 75
 COMPACT_MAX_HEIGHT = 20  # height < 20 força compact
 LAYOUT_MODES = ("wide", "medium", "compact")
-SPAWN_POLL_SECONDS = 1.0
+SPAWN_POLL_SECONDS = 0.25
 RESUME_CHECK_SECONDS = 15.0  # relógio, não cronômetro: o computador pode dormir no meio
 MAX_SENDS_PER_REPLY = 10  # envio automático: o que passar disso numa resposta vira aviso
 
@@ -261,6 +257,8 @@ class FnkSwarmApp(App[None]):
         for panel in self.query(AgentPanel):
             panel.recolor()
             panel.autonomous = autonomous and panel.session.kind is SessionKind.ORCHESTRATOR
+            if config.permissions != old.permissions:  # vale a partir da próxima mensagem de cada instância
+                self._set_options(panel.session, panel)
         # O Orquestrador usa sempre o agente padrão; as instâncias ficam com o agente delas.
         if self.orchestrator is not None:
             panel = self.panel_for(self.orchestrator)
@@ -312,6 +310,8 @@ class FnkSwarmApp(App[None]):
 
     async def check_for_update(self, **kwargs) -> bool:
         """Consulta o repositório numa thread (não trava a UI); avisa uma vez se houver commit novo."""
+        from fnk_swarm.core import update  # `importlib.metadata` pesa na abertura do app
+
         if not await asyncio.to_thread(update.update_available, self.settings.data_dir, **kwargs):
             return False
         self.update_ready = True
@@ -448,10 +448,11 @@ class FnkSwarmApp(App[None]):
         rows = [f"- {s.number} · {s.title} ({s.agent_label})" for s in self.instances]
         listing = ("\n".join([t("orchestrator.instances", self.language), *rows]) if rows
                    else t("orchestrator.no_instances", self.language))
-        parts = [self.config.orchestrator_prompt, command_rules(self.language, self.config.orchestrator_mode),
+        parts = [self.config.orchestrator_prompt,
+                 command_rules(self.language, self.config.orchestrator_mode, light=self.config.light_context),
                  listing]
         session = self.orchestrator
-        if session is not None and self.cwd is not None and self._is_lean(session, self.panel_for(session).spec):
+        if session is not None and self.cwd is not None and self._light_args(session, self.panel_for(session).spec):
             if brief := project_brief(self.cwd):
                 parts.append(t("orchestrator.brief", self.language, brief=brief))
         if self.config.sends_automatically:  # por último: prevalece sobre a instrução dos blocos ```text
@@ -470,16 +471,18 @@ class FnkSwarmApp(App[None]):
         worktree: bool = True,
         model: str | None = None,
         mcp: tuple[str, ...] | None = None,
+        light: bool | None = None,
     ) -> Session:
         """Cria a sessão e a mostra na hora.
 
         `worktree` (só instâncias): trabalha num git worktree próprio, em vez da pasta atual. O git
         roda em segundo plano; até terminar, a sessão fica ocupada e `prompt` espera.
+        `light` (só instâncias): contexto leve; None = o das configurações, a não ser que `mcp` peça servidores.
         """
         agent = agent or self.config.default_agent
         number = self.next_instance_number() if kind is SessionKind.INSTANCE else None
         session = Session(title=title or instance_name(number or 0), agent=agent, kind=kind, number=number,
-                          model=model, mcp=mcp)
+                          model=model, mcp=mcp, light=self.config.light_context and not mcp if light is None else light)
         prepare = self.cwd is not None and kind is SessionKind.INSTANCE
         if prepare:
             session.status = SessionStatus.RUNNING  # `send` recusa tarefas até a pasta existir
@@ -507,45 +510,50 @@ class FnkSwarmApp(App[None]):
         if self.leaving:  # nem o git nem o agente começam
             return session
         if prepare:
+            if prompt:  # o contexto comum fica pronto enquanto o git trabalha
+                self.run_worker(self._seed_for(session, panel.spec), group="seed")
             self.run_worker(self._prepare_workspace(session, panel, worktree, prompt), group="worktree")
         elif prompt:
             await panel.send(prompt)
         self._publish(session)
         return session
 
-    def _is_lean(self, session: Session, spec: AgentSpec) -> bool:
-        return (self.config.lean_orchestrator and session.kind is SessionKind.ORCHESTRATOR
-                and bool(spec.lean_args))
+    def _light_args(self, session: Session, spec: AgentSpec) -> tuple[str, ...]:
+        """Argumentos do contexto leve, se a sessão o usa. O Orquestrador segue a configuração atual."""
+        if session.kind is SessionKind.ORCHESTRATOR:
+            return spec.light_orchestrator_args if self.config.light_context else ()
+        return spec.light_args if session.light else ()
 
-    @staticmethod
-    def _model_args(session: Session, spec: AgentSpec) -> tuple[str, ...]:
-        return tuple(a.replace("{model}", session.model) for a in spec.model_args) if session.model else ()
+    def _context_args(self, session: Session, spec: AgentSpec) -> tuple[str, ...]:
+        """O que decide o contexto inicial: sessões com os mesmos argumentos dividem a semente."""
+        model = tuple(a.replace("{model}", session.model) for a in spec.model_args) if session.model else ()
+        return model + self._light_args(session, spec)
 
     async def _seed_for(self, session: Session, spec: AgentSpec) -> Seed | None:
         """Semente do contexto comum, ou None (desligado, CLI sem bifurcação, falha)."""
         if (not self.config.share_context or not spec.fork_args or self.cwd is None
-                or self._is_lean(session, spec)):
-            return None
-        model = self._model_args(session, spec)
-        return await self.shared.get(lambda seed: spec.argv("", session=seed, options=model), self.cwd,
-                                     self.agent_env(), session.model or "")
+                or (session.kind is SessionKind.ORCHESTRATOR and self._light_args(session, spec))):
+            return None  # o contexto do Orquestrador leve é só dele, e tão pequeno que não compensa
+        args = self._context_args(session, spec)
+        return await self.shared.get(lambda seed: spec.argv("", session=seed, options=args), self.cwd,
+                                     self.agent_env(), " ".join(args))
 
     def _set_options(self, session: Session, panel: AgentPanel) -> None:
-        """Argumentos próprios da sessão: modelo, servidores MCP e o que não repetir da semente."""
+        """Argumentos próprios da sessão: contexto, permissões, servidores MCP e o que não repetir da semente."""
         spec, tree = panel.spec, session.worktree
-        args = self._model_args(session, spec)
+        args, light = self._context_args(session, spec), self._light_args(session, spec)
         settings: dict[str, object] = {}
         excludes: list[str] = []
-        if self._is_lean(session, spec):
-            args += spec.lean_args
-            if self.cwd is not None:
-                settings["claudeMdExcludes"] = instruction_excludes(self.cwd, self.cwd)
-        elif session.mcp is not None and spec.no_mcp_args:
+        if session.kind is SessionKind.INSTANCE:
+            args += permission_args(spec, self.config.permissions, self.cwd or Path.cwd())
+        elif light and self.cwd is not None:
+            settings["claudeMdExcludes"] = instruction_excludes(self.cwd, self.cwd)
+        if session.mcp is not None and not light and spec.no_mcp_args:
             if session.mcp:
                 settings["allowedMcpServers"] = [{"serverName": name} for name in session.mcp]
             else:
                 args += spec.no_mcp_args
-        if tree is not None and self.config.share_context and spec.fork_args:
+        if tree is not None and spec.fork_args:
             excludes = instruction_excludes(tree.repo, tree.path)
         panel.options = args + self._settings_args(session.id, settings)
         # Só quem partiu da semente já conhece as instruções do projeto.
@@ -646,7 +654,8 @@ class FnkSwarmApp(App[None]):
                 else result.status if result else "idle",
                 session.runs, result.text if result else "", dict(result.usage) if result else {},
                 result.resets_at if result else None, dict(session.usage), session.cost,
-                {k: str(getattr(tree, k)) for k in ("path", "branch", "base", "repo")} if tree else None))
+                {k: str(getattr(tree, k)) for k in ("path", "branch", "base", "repo")} if tree else None,
+                result.denied if result else ""))
 
     def _reply(self, request_id: str, text: str, *, ok: bool = True) -> None:
         """Conta o desfecho a quem pôs o pedido na fila e está esperando."""
@@ -855,6 +864,7 @@ class FnkSwarmApp(App[None]):
                 session = await self.add_session(
                     SessionKind.INSTANCE, agent=request.agent, title=request.name, prompt=request.prompt,
                     activate=False, worktree=request.worktree, model=request.model, mcp=request.mcp,
+                    light=False if request.full else None,
                 )
                 created.append(session)
                 self._reply(request.id, f"created instance {session.number} · {session.title}{self._idle_hint(session)}")
@@ -997,19 +1007,20 @@ class FnkSwarmApp(App[None]):
         """`n` / `Ctrl+N`: pede o nome (próximo `instance N`) e o agente (o padrão) e cria."""
         suggested = self.next_instance_name()
         self.push_screen(
-            NameScreen(suggested, self.agent_options(), self.config.default_agent, self._models()),
+            NameScreen(suggested, self.agent_options(), self.config.default_agent, self._models(),
+                       self.config.light_context),
             lambda result: self._create_named_instance(result, suggested),
         )
 
-    async def _create_named_instance(self, result: tuple[str, str, bool, str | None, tuple[str, ...] | None] | None,
+    async def _create_named_instance(self, result: tuple[str, str, bool, str | None, bool] | None,
                                      suggested: str) -> None:
         if not result:
             return
-        name, agent, worktree, model, mcp = result
+        name, agent, worktree, model, light = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
         await self.add_session(SessionKind.INSTANCE, agent=agent, title=self._own_name(name, suggested),
-                               focus_input=True, worktree=worktree, model=model, mcp=mcp)
+                               focus_input=True, worktree=worktree, model=model, light=light)
 
     @staticmethod
     def _own_name(name: str, suggested: str) -> str | None:
@@ -1072,19 +1083,20 @@ class FnkSwarmApp(App[None]):
     def action_new_agent_prompt(self) -> None:
         suggested = self.next_instance_name()
         self.push_screen(
-            PromptScreen(suggested, self.agent_options(), self.config.default_agent, self._models()),
+            PromptScreen(suggested, self.agent_options(), self.config.default_agent, self._models(),
+                         self.config.light_context),
             lambda result: self._start_agent_with_prompt(result, suggested),
         )
 
-    async def _start_agent_with_prompt(self, result: tuple[str, str, str, bool, str | None, tuple[str, ...] | None] | None,
+    async def _start_agent_with_prompt(self, result: tuple[str, str, str, bool, str | None, bool] | None,
                                        suggested: str) -> None:
         if not result:
             return
-        name, prompt, agent, worktree, model, mcp = result
+        name, prompt, agent, worktree, model, light = result
         if self.view == "settings":
             self.query_one(FolderTabs).select("terminal")
         await self.add_session(SessionKind.INSTANCE, agent=agent, title=self._own_name(name, suggested),
-                               prompt=prompt, worktree=worktree, model=model, mcp=mcp)
+                               prompt=prompt, worktree=worktree, model=model, light=light)
 
     def action_open_settings(self) -> None:
         self.query_one(FolderTabs).select("settings")
@@ -1193,359 +1205,7 @@ class FnkSwarmApp(App[None]):
             self.set_focus(None)
 
 
-# ---------- linha de comando ----------
+if __name__ == "__main__":  # `textual run --dev src/fnk_swarm/app.py`
+    from fnk_swarm.cli import main
 
-WAIT_SECONDS = 570.0  # abaixo dos 10 minutos que o Bash do Claude Code aceita no máximo
-
-
-def instance_number(text: str) -> int:
-    if not re.fullmatch(r"[0-9]{1,6}", text) or int(text) == 0:
-        raise argparse.ArgumentTypeError(f"{text!r} is not an instance number (1, 2, 3...)")
-    return int(text)
-
-
-def wait_seconds(text: str) -> float:
-    try:
-        seconds = float(text)
-    except ValueError:
-        seconds = -1.0
-    if not 0 <= seconds <= 24 * 60 * 60:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds")
-    return seconds
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="fnk-swarm",
-        description="FNK Swarm: orchestrate terminal AI agents (Claude Code, OpenCode, Codex...) "
-        "in the current folder.",
-    )
-    parser.add_argument("-V", "--version", action="version", version=f"fnk-swarm {__version__}")
-    sub = parser.add_subparsers(dest="command")
-    sp = sub.add_parser("spawn", help="queue a new agent instance in the running FNK Swarm")
-    sp.add_argument("--name", required=True, help="instance name shown in the sidebar")
-    sp.add_argument("--prompt", required=True, help="task sent to the agent")
-    sp.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
-    new = sub.add_parser("new", help="create an instance in the running FNK Swarm")
-    new.add_argument("--name", default=None, help="instance name (default: 'instance N')")
-    new.add_argument("--prompt", default=None, help="task sent to the agent (default: none, stays idle)")
-    new.add_argument("--agent", default=None, help="agent CLI (default: the one in Settings)")
-    new.add_argument("--main", action="store_true",
-                     help="work in the current folder instead of a new git worktree")
-    new.add_argument("--model", default=None, help="model of the instance, such as haiku (default: the agent's own)")
-    new.add_argument("--mcp", type=mcp_servers, default=None, metavar="SERVERS",
-                     help="all (default), none, or the names of the MCP servers to load, separated by commas")
-    send = sub.add_parser("send", help="send another task to an instance, which keeps its context")
-    send.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
-    send.add_argument("--prompt", required=True, help="task sent to the agent")
-    resume = sub.add_parser("resume", help="resume an instance paused by the usage limit, in the same conversation")
-    resume.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
-    delete = sub.add_parser("delete", help="delete instances of the running FNK Swarm by number")
-    delete.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
-                        help="instance number shown in the sidebar")
-    result = sub.add_parser("result", help="print the last answer of an instance")
-    result.add_argument("numbers", nargs="+", type=instance_number, metavar="number",
-                        help="instance number shown in the sidebar")
-    result.add_argument("--full", action="store_true", help="the whole text instead of a summary")
-    wait = sub.add_parser("wait", help="wait for instances to finish and print their results")
-    wait.add_argument("numbers", nargs="*", type=instance_number, metavar="number",
-                      help="instance numbers (default: all)")
-    wait.add_argument("--any", action="store_true", help="return as soon as one of them finishes")
-    wait.add_argument("--timeout", type=wait_seconds, default=WAIT_SECONDS, metavar="S",
-                      help=f"give up after this many seconds (default: {WAIT_SECONDS:.0f})")
-    merge = sub.add_parser("merge", help="bring the changes of an instance to the current checkout, without committing")
-    merge.add_argument("number", type=instance_number, help="instance number shown in the sidebar")
-    sub.add_parser("cost", help="tokens and cost (at API prices) of each session of the running FNK Swarm")
-    sub.add_parser("list", help="show every folder where FNK Swarm is running, with its instances")
-    stop = sub.add_parser("stop", help="end FNK Swarm in the current folder, with all its agents")
-    stop.add_argument("--all", action="store_true", help="end it in every folder, from anywhere")
-    sub.add_parser("update", help="reinstall fnk-swarm from the git source it was installed from")
-    return parser
-
-
-def mcp_servers(text: str) -> list[str] | None:
-    """`--mcp`: None = todos, [] = nenhum."""
-    if text.strip() in ("all", "none"):
-        return None if text.strip() == "all" else []
-    names = [name.strip() for name in text.split(",") if name.strip()]
-    if not names:
-        raise argparse.ArgumentTypeError("expected all, none or server names")
-    return names
-
-
-def run_update() -> int:
-    """`fnk-swarm update`: `uv tool install --force git+<origem da instalação>`."""
-    source = update.install_source()
-    if source is None:
-        print("fnk-swarm: not installed from git (editable or local install): use git pull instead.",
-              file=sys.stderr)
-        return 1
-    argv = update.update_argv(source)
-    manual = f"uv tool install --force {source.requirement}"
-    if argv is None:
-        print(f"fnk-swarm: uv not found in PATH. Install uv and run: {manual}", file=sys.stderr)
-        return 1
-    print(f"$ {manual}", flush=True)
-    with update.executables_aside():
-        code = subprocess.run(argv, check=False).returncode
-    if code != 0:
-        print(f"fnk-swarm: update failed (code {code}). Close FNK Swarm and run: {manual}",
-              file=sys.stderr)
-    elif background.SUPPORTED:
-        print("fnk-swarm: sessions already running keep the old version. To switch, run "
-              "`fnk-swarm stop --all` (it ends the agents of every folder) and open them again.")
-    return code
-
-
-def run_stop(everywhere: bool = False) -> int:
-    """`fnk-swarm stop`: encerra o processo de fundo desta pasta (`--all`: de todas) e os agentes dele."""
-    if os.environ.get(spawn.OWNER_ENV):
-        print("fnk-swarm: stop can't be used by an agent.", file=sys.stderr)
-        return 2
-    settings = load_settings()
-    if everywhere:
-        return stop_everywhere(settings.data_dir)
-    running = (background.SUPPORTED and settings.data_dir is not None
-               and background.stop(background.endpoint(settings.data_dir, Path.cwd())))
-    print("stopped" if running
-          else "fnk-swarm: nothing is running in this folder (see where: fnk-swarm list; end all: fnk-swarm stop --all)")
-    return 0
-
-
-def run_list() -> int:
-    """`fnk-swarm list`: as pastas com processo de fundo vivo e as sessões de cada uma."""
-    data_dir = load_settings().data_dir
-    found = False
-    for where in background.known(data_dir) if background.SUPPORTED and data_dir is not None else []:
-        owner = background.owner_of(data_dir, where.cwd)
-        if owner is None:  # o processo morreu à força
-            continue
-        found = True
-        print(where.cwd)
-        for record in (results.read(data_dir, owner, 0), *results.read_all(data_dir, owner)):
-            if record is not None:
-                print(f"  {results.heading_of(record)}")
-    if not found:
-        print("fnk-swarm: nothing is running in any folder")
-    return 0
-
-
-def stop_everywhere(data_dir: Path | None) -> int:
-    """Encerra uma pasta por vez, dizendo qual; a que falhar não impede as outras."""
-    stopped = failed = 0
-    for where in background.known(data_dir) if background.SUPPORTED and data_dir is not None else []:
-        try:
-            if background.stop(where):
-                stopped += 1
-                print(f"stopped: {where.cwd}", flush=True)
-        except background.BackgroundError as exc:
-            failed += 1
-            print(f"fnk-swarm: {where.cwd}: {exc}", file=sys.stderr)
-    if not stopped and not failed:
-        print("fnk-swarm: nothing is running in any folder")
-    return 1 if failed else 0
-
-
-def run_attached(data_dir: Path, cwd: Path) -> int:
-    """Conecta este terminal ao processo de fundo da pasta, subindo-o se preciso."""
-    from fnk_swarm.attach import attach  # usa termios: não existe no Windows
-
-    message = attach(background.connect_or_start(background.endpoint(data_dir, cwd)))
-    if not message:
-        print("fnk-swarm: connection lost. Run fnk-swarm again to reconnect.", file=sys.stderr)
-        return 1
-    print(message)
-    return 0
-
-
-def queue_owner(data_dir: Path) -> str | None:
-    """Id do app que iniciou este agente ou, num terminal avulso, do que roda nesta pasta."""
-    return os.environ.get(spawn.OWNER_ENV, "").strip() or background.owner_of(data_dir, Path.cwd())
-
-
-def print_reply(data_dir: Path, path: Path, queued: str) -> int:
-    """Desfecho do pedido, se o app que o atende está aberto; senão, só avisa que entrou na fila."""
-    owner = queue_owner(data_dir)
-    answer = (results.wait_reply(data_dir, owner, path.stem)
-              if owner and results.is_open(data_dir, owner) else None)
-    if answer is None:
-        print(f"queued {queued} -> {path.name}")
-        return 0
-    ok, text = answer
-    print(text if ok else f"fnk-swarm: {text}", file=sys.stdout if ok else sys.stderr)
-    return 0 if ok else 2
-
-
-def run_spawn(name: str, prompt: str, agent: str | None) -> int:
-    settings = load_settings()
-    if settings.data_dir is None:  # pragma: no cover - load_settings sempre resolve
-        raise ConfigError("diretório de dados indefinido")
-    if agent and find_executable(agent) is None and agent not in {s.name for s in KNOWN_AGENTS}:
-        print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
-    path = spawn.enqueue(settings.data_dir, name, prompt, agent, owner=queue_owner(settings.data_dir))
-    return print_reply(settings.data_dir, path, repr(name))
-
-
-def run_new(name: str | None, prompt: str | None, agent: str | None, worktree: bool,
-            model: str | None = None, mcp: Sequence[str] | None = None) -> int:
-    data_dir = load_settings().data_dir
-    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
-        raise ConfigError("diretório de dados indefinido")
-    path = spawn.enqueue_new(data_dir, name=name, prompt=prompt, agent=agent, worktree=worktree,
-                             model=model, mcp=mcp, owner=queue_owner(data_dir))
-    if agent and find_executable(agent.strip()) is None:
-        print(f"fnk-swarm: warning: agent {agent!r} not found in PATH", file=sys.stderr)
-    return print_reply(data_dir, path, f"new {name or 'instance'!r}")
-
-
-def run_send(number: int, prompt: str) -> int:
-    data_dir, owner = open_app()
-    path = spawn.enqueue_send(data_dir, number, prompt, owner=owner)
-    return print_reply(data_dir, path, f"message for instance {number}")
-
-
-def run_resume(number: int) -> int:
-    data_dir, owner = open_app()
-    return print_reply(data_dir, spawn.enqueue_resume(data_dir, number, owner=owner), f"resume {number}")
-
-
-def run_delete(numbers: Sequence[int]) -> int:
-    data_dir = load_settings().data_dir
-    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
-        raise ConfigError("diretório de dados indefinido")
-    path = spawn.enqueue_delete(data_dir, numbers, owner=queue_owner(data_dir))
-    print(f"queued delete {', '.join(map(str, numbers))} -> {path.name}")
-    return 0
-
-
-def open_app() -> tuple[Path, str]:
-    """(pasta de dados, id do app) de quem responde aos comandos que leem as instâncias."""
-    data_dir = load_settings().data_dir
-    if data_dir is None:  # pragma: no cover - load_settings sempre resolve
-        raise ConfigError("diretório de dados indefinido")
-    owner = queue_owner(data_dir)
-    if not owner or not results.is_open(data_dir, owner):
-        raise ValueError("no FNK Swarm is running in this folder.")
-    return data_dir, owner
-
-
-def tree_of(record: results.Record) -> git_worktree.Worktree | None:
-    if not record.tree:
-        return None
-    path, repo = Path(record.tree["path"]), Path(record.tree["repo"])
-    return git_worktree.Worktree(path, path, record.tree["branch"], record.tree["base"], repo)
-
-
-def render_result(record: results.Record, *, full: bool = False) -> str:
-    changes = None
-    if (tree := tree_of(record)) and record.state not in ("idle", "running"):
-        with suppress(git_worktree.WorktreeError, OSError):  # a resposta importa mais que a lista
-            changes = git_worktree.changes(tree)
-    return results.render(record, full=full, changes=changes)
-
-
-def run_result(numbers: Sequence[int], full: bool) -> int:
-    data_dir, owner = open_app()
-    code = 0
-    for number in dict.fromkeys(numbers):
-        record = results.read(data_dir, owner, number)
-        if record is None:
-            print(f"fnk-swarm: there is no instance {number}.", file=sys.stderr)
-            code = 2
-        else:
-            print(render_result(record, full=full))
-    return code
-
-
-def run_wait(numbers: Sequence[int], timeout: float, first: bool = False) -> int:
-    data_dir, owner = open_app()
-    states, finished = results.wait(data_dir, owner, numbers, timeout=timeout, first=first)
-    if not states:
-        print("no instance is running." if first else "there are no instances.")
-    for number, record in states.items():
-        print(render_result(record) if record else f"## {number}: there is no such instance")
-    if not finished:
-        print(f"fnk-swarm: still running after {timeout:.0f} s. Run wait again to keep waiting.", file=sys.stderr)
-        return 3
-    return 0 if all(states.values()) else 2
-
-
-def run_merge(number: int) -> int:
-    data_dir, owner = open_app()
-    record = results.read(data_dir, owner, number)
-    if record is None:
-        raise ValueError(f"there is no instance {number}.")
-    if record.state in ("running", "limit"):
-        raise ValueError(f"instance {number} has not finished its task. Run: fnk-swarm wait {number}")
-    tree = tree_of(record)
-    if tree is None:
-        raise ValueError(f"instance {number} works in the current folder: there is nothing to merge.")
-    try:
-        files = git_worktree.merge(tree)
-    except git_worktree.WorktreeError as exc:
-        if exc.reason != "conflict":
-            raise ValueError(f"not merged: {exc}") from exc
-        raise ValueError(f"not merged: the changes conflict with {tree.repo}. Nothing was changed there.\n"
-                         f"{exc.detail[:results.SUMMARY_CHARS]}") from exc
-    if files:
-        print(f"merged instance {number} · {record.name} into {tree.repo}, without committing:")
-        print("\n".join(files))
-    else:
-        print(f"instance {number} · {record.name} has no new changes to merge.")
-    return 0
-
-
-def run_cost() -> int:
-    rows = results.read_costs(*open_app())
-    print(results.render_costs(rows) if rows else "nothing spent yet (only Claude Code reports its usage).")
-    return 0
-
-
-def main(argv: Sequence[str] | None = None) -> None:
-    """Ponto de entrada do comando `fnk-swarm` (Linux, Windows e macOS)."""
-    args = build_parser().parse_args(argv)
-    try:
-        if args.command == "update":
-            raise SystemExit(run_update())
-        if args.command == "list":
-            raise SystemExit(run_list())
-        if args.command == "stop":
-            raise SystemExit(run_stop(args.all))
-        if args.command in ("spawn", "new", "send", "resume", "delete", "result", "wait", "merge", "cost"):
-            try:
-                if args.command == "new":
-                    code = run_new(args.name, args.prompt, args.agent, not args.main, args.model, args.mcp)
-                elif args.command == "delete":
-                    code = run_delete(args.numbers)
-                elif args.command == "send":
-                    code = run_send(args.number, args.prompt)
-                elif args.command == "resume":
-                    code = run_resume(args.number)
-                elif args.command == "cost":
-                    code = run_cost()
-                elif args.command == "result":
-                    code = run_result(args.numbers, args.full)
-                elif args.command == "wait":
-                    code = run_wait(args.numbers, args.timeout, args.any)
-                elif args.command == "merge":
-                    code = run_merge(args.number)
-                else:
-                    code = run_spawn(args.name, args.prompt, args.agent)
-                raise SystemExit(code)
-            except (ValueError, OSError) as exc:
-                print(f"fnk-swarm: {exc}", file=sys.stderr)
-                raise SystemExit(2) from exc
-        cwd = Path.cwd()  # agentes e Orquestrador rodam na pasta de onde o usuário chamou
-        settings = load_settings(cwd)
-        if (background.SUPPORTED and settings.data_dir is not None
-                and sys.stdin.isatty() and sys.stdout.isatty()):
-            raise SystemExit(run_attached(settings.data_dir, cwd))
-        app = FnkSwarmApp(settings=settings, persist=True, poll_spawn=True, cwd=cwd, check_updates=True)
-    except (ConfigError, background.BackgroundError) as exc:
-        print(f"fnk-swarm: {exc}", file=sys.stderr)
-        raise SystemExit(2) from exc
-    app.run()
-
-
-if __name__ == "__main__":
     main()
