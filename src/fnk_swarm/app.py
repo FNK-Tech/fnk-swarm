@@ -347,7 +347,8 @@ class FnkSwarmApp(App[None]):
     # ---------- responsividade ----------
 
     def on_resize(self, event: events.Resize) -> None:
-        self._apply_layout_mode(event.size.width, event.size.height)
+        if not self.leaving:
+            self._apply_layout_mode(event.size.width, event.size.height)
 
     def _apply_layout_mode(self, width: int, height: int) -> None:
         mode = layout_mode(width, height)
@@ -907,6 +908,8 @@ class FnkSwarmApp(App[None]):
             workspace.current = "diff-view"
 
     def _focus_workspace(self, focus_input: bool = False) -> None:
+        if self.leaving:  # agendada por `activate`: a tela pode ter sumido antes
+            return
         panel = self.active_panel()
         if self.view == "settings":
             settings = self.query_one(SettingsView)
