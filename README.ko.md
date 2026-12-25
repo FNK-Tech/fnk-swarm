@@ -20,6 +20,8 @@ AI 코딩 에이전트(Claude Code, OpenCode, Codex, Gemini, Aider)를 프로젝
 
 🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · **한국어**
 
+<img src="assets/screenshot.png" alt="터미널에서 실행 중인 FNK Swarm: 오케스트레이터가 작업을 두 인스턴스에 나눴고, 세 번째 인스턴스는 아직 실행 중" width="900">
+
 </div>
 
 ---
@@ -47,12 +49,14 @@ AI 코딩 에이전트(Claude Code, OpenCode, Codex, Gemini, Aider)를 프로젝
 ## 요구 사항
 
 - `PATH`에 에이전트 CLI가 하나 이상:
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code), 최신 버전 (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI 또는 Aider
 - [uv](https://docs.astral.sh/uv/). 아래 설치 스크립트가 알아서 준비하며, Python 3.12+도 uv가
   자동으로 설치합니다.
+- [Git](https://git-scm.com/downloads): 설치와 worktree에 필요합니다. Windows에서는 Claude Code가
+  Git for Windows에 포함된 Bash도 사용합니다.
 - Windows에서는 [Windows Terminal](https://aka.ms/terminal)을 사용하세요. 기존 콘솔은 블록
   문자와 CJK 문자를 제대로 표시하지 못합니다.
 
@@ -123,11 +127,11 @@ FNK Swarm 설정 폴더의 전역 `.env`에서 불러옵니다. 셸에 이미 ex
 스크립트나 오케스트레이터에서 인스턴스를 대기열에 넣으려면:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "src/auth에 JWT 로그인을 구현해 줘" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -137,17 +141,26 @@ fnk-swarm stop [--all]
 
 오케스트레이터도 같은 명령을 사용합니다. `new` 는 인스턴스 번호를 알려 주고, `send` 는 다음 작업을 전달하며, `wait` 는
 끝날 때까지 기다렸다가 결과를 가져옵니다. `result` 는 마지막 답변을 보여 주고 `cost` 는 세션별 토큰과 비용을 합산합니다
-(현재는 Claude Code 만 지원). `--model` 과 `--mcp none` 은 단순한 작업의 비용을 줄입니다. 사용량 한도에 도달하면 Claude
+(현재는 Claude Code 만 지원). `--model haiku` 는 단순한 작업의 비용을 줄입니다. 사용량 한도에 도달하면 Claude
 인스턴스는 일시 중지되고, 한도가 초기화된 뒤(또는 `resume` 으로) 같은 대화를 이어 갑니다.
 
 `wait` 와 `result` 는 폴더, 브랜치, 변경된 파일도 보여 주고, `wait --any` 는 인스턴스 하나가 끝나면 바로 돌아옵니다.
 `merge` 는 인스턴스의 변경 사항을 커밋 없이 내 폴더로 가져오며, 충돌이 있으면 아무것도 바꾸지 않습니다. 이후
 worktree 를 지우려면 git 을 사용하세요. `delete` 는 변경 사항이 있는 폴더를 남겨 둡니다.
 
+**가벼운 컨텍스트.** Claude Code 세션은 토큰을 아끼기 위해 파일, 셸, 웹, 프로젝트 지침만으로 시작합니다. 작업에 스킬,
+하위 에이전트, MCP 서버가 필요하면 인스턴스를 만들 때 전체 컨텍스트를 선택하거나 `--full` 을 사용하세요. 기본값은
+설정에서 바꿀 수 있습니다.
+
 인스턴스에는 사이드바에서 번호가 붙으며, 요청에서 그 번호를 언급할 수 있습니다. `delete`는 실행한
 폴더의 앱에 적용되고, 남은 작업이 있는 worktree는 보존합니다. 가이드 모드에서는 설정의 자동
 전송 옵션으로 오케스트레이터가 인스턴스에 직접 메시지를 보내며, 전체 내용이 화면에 표시됩니다.
 Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
+
+**인스턴스가 할 수 있는 일.** 인스턴스에는 물어볼 터미널이 없으므로, 확인이 필요한 작업은 CLI가 거부합니다. 기본적으로
+Claude Code는 분류기가 각 작업을 검토하는 자동 모드(또는 Claude Code에서 이미 고른 모드)로 실행되고, Codex와 Gemini는
+인스턴스 폴더의 파일을 편집할 수 있습니다. 설정에서 파일 편집만 허용하거나 에이전트 자체가 허용하는 것만 하도록 제한할 수
+있습니다. 거부된 작업은 화면에 표시됩니다. 모든 확인을 건너뛰는 옵션으로 실행되는 에이전트는 없습니다.
 
 **백그라운드(Linux, WSL, macOS).** `q`, `Ctrl+C` 또는 창 닫기는 터미널 연결만 끊습니다. 오케스트레이터와
 인스턴스는 계속 작업합니다. 같은 폴더에서 `fnk-swarm`을 실행하면 기록과 닫혀 있는 동안 한 일까지 그대로 돌아옵니다.
@@ -176,7 +189,7 @@ Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
 | `Ctrl+PgDn` / `Ctrl+PgUp`(`Alt+↓` / `Alt+↑`) | 다음 / 이전 세션 |
 | `Ctrl+B` | 사이드바 보이기·숨기기 |
 | `Ctrl+W` | 활성 세션에 `d`: 확인 후 인스턴스 삭제 |
-| `,` | 설정: 언어, 강조색, 응답 색상, 기본 에이전트, 에이전트별 토큰 절약과 Ponytail(최소 코드), 오케스트레이터 모드와 프롬프트(`Ctrl+S`로 저장) |
+| `,` | 설정: 언어, 강조색, 응답 색상, 기본 에이전트, 인스턴스 권한, 에이전트별 토큰 절약과 Ponytail(최소 코드), 오케스트레이터 모드와 프롬프트(`Ctrl+S`로 저장) |
 | `?` | 도움말 |
 | `q` / `Ctrl+Q` | 화면 닫기. 에이전트는 백그라운드에서 계속 실행 |
 
@@ -191,6 +204,9 @@ Claude Code의 단계(도구와 파일)는 실시간으로 표시됩니다.
 | 데이터(spawn 대기열, 기록) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 둘 다 `FNK_SWARM_CONFIG_DIR`와 `FNK_SWARM_DATA_DIR`로 바꿀 수 있습니다.
+
+FNK Swarm은 사용 데이터를 수집하거나 보내지 않습니다. 유일한 네트워크 연결은 새 버전을 알리기 위해 하루 한 번 저장소를
+확인하는 것이며, 각 에이전트는 해당 공급업체의 정책을 따릅니다.
 
 ## 기여하기
 
@@ -223,3 +239,6 @@ FNK Swarm은 **source-available**(소스 공개)이며 오픈 소스가 아닙�
   없습니다**.
 
 전체 조건은 [`LICENSE`](LICENSE)(영문)에 있습니다.
+
+FNK Swarm은 독립 프로젝트이며 Anthropic, OpenAI, Google 및 언급된 다른 에이전트의 제작자와 관련이 없습니다. 상표는 각
+소유자의 것입니다. 각 에이전트는 따로 설치하고 각자의 조건에 따라 요금을 냅니다.

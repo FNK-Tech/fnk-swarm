@@ -47,7 +47,8 @@ packages = ["src/fnk_swarm"]
 include = ["src/fnk_swarm/**/*.py", "src/fnk_swarm/styles/*.tcss"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/fnk_swarm", "tests", "scripts", "assets", "README*.md", "LICENSE", "CONTRIBUTING.md"]
+include = ["src/fnk_swarm", "tests", "scripts", "assets", "README*.md", "LICENSE", "CONTRIBUTING.md",
+           "CHANGELOG.md", "SECURITY.md"]
 
 [dependency-groups]
 dev = [

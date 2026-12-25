@@ -20,6 +20,8 @@ Hecho por [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 
 🌐 [Português](README.md) · [English](README.en.md) · **Español** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="FNK Swarm en una terminal: el Orquestador repartió el trabajo entre dos instancias y una tercera sigue en marcha" width="900">
+
 </div>
 
 ---
@@ -49,12 +51,14 @@ Hecho por [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 ## Requisitos
 
 - Al menos un CLI de agente en tu `PATH`:
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code), actualizado (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI o Aider
 - [uv](https://docs.astral.sh/uv/). Los instaladores de abajo se encargan de él, y él instala
   Python 3.12+ automáticamente.
+- [Git](https://git-scm.com/downloads), para la instalación y los worktrees. En Windows, Claude Code usa
+  además el Bash que viene con Git for Windows.
 - En Windows, usa [Windows Terminal](https://aka.ms/terminal). La consola antigua dibuja mal los
   bloques y los caracteres CJK.
 
@@ -125,11 +129,11 @@ ya esté exportado en tu shell siempre tiene prioridad.
 Para poner en cola una instancia desde un script o desde el Orquestador:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "Implementa el login con JWT en src/auth" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -139,7 +143,7 @@ fnk-swarm stop [--all]
 
 El Orquestador usa los mismos comandos: `new` responde con el número de la instancia, `send` le envía otra
 tarea, `wait` espera a que termine y trae el resultado, `result` muestra la última respuesta y `cost` suma
-tokens y costo por sesión (hoy solo Claude Code los informa). `--model` y `--mcp none` abaratan las tareas
+tokens y costo por sesión (hoy solo Claude Code los informa). `--model haiku` abarata las tareas
 simples. Si se agota el límite de uso, la instancia de Claude queda en pausa y reanuda la misma conversación
 cuando se restablece, o con `resume`.
 
@@ -147,11 +151,21 @@ cuando se restablece, o con `resume`.
 termina una instancia. `merge` trae los cambios de una instancia a tu carpeta, sin commit; si hay un conflicto,
 no cambia nada. Para borrar después el worktree, usa git: `delete` conserva las carpetas con cambios.
 
+**Contexto ligero.** Las sesiones de Claude Code empiezan solo con archivos, shell, web y las instrucciones del
+proyecto, para gastar menos tokens. Si una tarea necesita skills, subagentes o servidores MCP, elige el contexto
+completo al crear la instancia o usa `--full`. El valor predeterminado se cambia en Ajustes.
+
 Las instancias están numeradas en la barra lateral y puedes citar el número en tus peticiones. `delete`
 actúa sobre la app de la carpeta en la que se ejecuta, y conserva el worktree con trabajo pendiente.
 En el modo Guiado, la opción de envío automático en Ajustes permite que el Orquestador envíe los mensajes
 a las instancias por sí mismo, con el texto completo en pantalla. Los pasos de Claude Code (herramientas
 y archivos) se muestran en vivo.
+
+**Qué pueden hacer las instancias.** Trabajan sin una terminal donde preguntarte, así que el CLI rechaza lo que
+pediría confirmación. De forma predeterminada, Claude Code funciona en su modo automático, en el que un clasificador
+revisa cada acción (o en el modo que ya elegiste en él), y Codex y Gemini pueden editar archivos en la carpeta de la
+instancia. En Ajustes puedes limitarlas a editar archivos o permitir solo lo que el propio agente permite. Lo que se
+rechace aparece en pantalla. Ningún agente se inicia con la opción que omite todas las confirmaciones.
 
 **Segundo plano (Linux, WSL y macOS).** `q`, `Ctrl+C` o cerrar la ventana solo desconecta la terminal: el
 Orquestador y las instancias siguen trabajando. Ejecuta `fnk-swarm` en la misma carpeta para volver, con el
@@ -181,7 +195,7 @@ La insignia del encabezado muestra el modo del teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Sesión siguiente / anterior |
 | `Ctrl+B` | Mostrar u ocultar la barra lateral |
 | `Ctrl+W` | `d` en la sesión activa: eliminar la instancia, con confirmación |
-| `,` | Ajustes: idioma, color de acento, color de las respuestas, agente por defecto, ahorro de tokens y Ponytail (menos código) por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
+| `,` | Ajustes: idioma, color de acento, color de las respuestas, agente por defecto, permisos de las instancias, ahorro de tokens y Ponytail (menos código) por agente, modo y prompt del Orquestador (`Ctrl+S` guarda) |
 | `?` | Ayuda |
 | `q` / `Ctrl+Q` | Cerrar la pantalla; los agentes siguen en segundo plano |
 
@@ -197,6 +211,9 @@ WezTerm y la mayoría de las terminales modernas lo admiten. En tmux, activa
 | Datos (cola de spawn, historial) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 Puedes cambiar ambos con `FNK_SWARM_CONFIG_DIR` y `FNK_SWARM_DATA_DIR`.
+
+FNK Swarm no recopila ni envía datos de uso. La única conexión que abre es la consulta diaria al repositorio para
+avisar de una versión nueva; cada agente sigue la política de su propio proveedor.
 
 ## Contribuir
 
@@ -230,3 +247,6 @@ FNK Swarm es **source-available** (código disponible), no open source:
   publicar versiones renombradas o derivadas.
 
 Los términos completos están en [`LICENSE`](LICENSE) (en inglés).
+
+FNK Swarm es un proyecto independiente, sin relación con Anthropic, OpenAI, Google ni los demás autores de los agentes
+mencionados; las marcas pertenecen a sus dueños. Cada agente se instala y se cobra por separado, según sus términos.

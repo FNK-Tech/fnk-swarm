@@ -20,6 +20,8 @@ Gemini、Aider）。<br>
 
 🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · **中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="终端中的 FNK Swarm：编排器把工作分给了两个实例，第三个实例仍在运行" width="900">
+
 </div>
 
 ---
@@ -46,11 +48,13 @@ Gemini、Aider）。<br>
 ## 环境要求
 
 - `PATH` 中至少有一个智能体 CLI：
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)，保持最新版本（`claude update`）
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI 或 Aider
 - [uv](https://docs.astral.sh/uv/)。下面的安装脚本会帮你装好，它也会自动安装 Python 3.12+。
+- [Git](https://git-scm.com/downloads)，用于安装和 worktree。在 Windows 上，Claude Code 还会使用 Git for Windows
+  自带的 Bash。
 - 在 Windows 上请使用 [Windows Terminal](https://aka.ms/terminal)。旧版控制台无法正确显示方块
   字符和 CJK 字符。
 
@@ -119,11 +123,11 @@ fnk-swarm
 从脚本或编排器中排队创建一个实例：
 
 ```bash
-fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "在 src/auth 中实现 JWT 登录" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -132,15 +136,22 @@ fnk-swarm stop [--all]
 ```
 
 编排器使用同样的命令：`new` 返回实例编号，`send` 给它新任务，`wait` 等待完成并带回结果，`result` 显示最后一次回答，
-`cost` 按会话汇总 token 和费用（目前只有 Claude Code 提供）。`--model` 和 `--mcp none` 可降低简单任务的成本。
+`cost` 按会话汇总 token 和费用（目前只有 Claude Code 提供）。`--model haiku` 可降低简单任务的成本。
 用量限制耗尽时，Claude 实例会暂停，并在重置后（或用 `resume`）继续同一对话。
 
 `wait` 和 `result` 还会显示文件夹、分支和已更改的文件；`wait --any` 在任一实例完成时立即返回。`merge` 把实例的更改
 带到你的文件夹，不提交；如有冲突，则不做任何更改。之后要删除 worktree，请使用 git：`delete` 会保留有更改的文件夹。
 
+**精简上下文。** Claude Code 会话启动时只带文件、shell、网络和项目说明，以减少 token 消耗。如果任务需要技能、子智能体或
+MCP 服务器，请在创建实例时选择完整上下文，或使用 `--full`。默认值可在设置中更改。
+
 实例在侧边栏中有编号，你可以在请求中引用编号。`delete` 作用于运行它的文件夹中的应用，
 并会保留仍有未完成工作的 worktree。在引导模式下，设置中的自动发送选项可让编排器自行向实例发送消息，
 并在屏幕上显示完整内容。Claude Code 的步骤（工具和文件）会实时显示。
+
+**实例可以做什么。** 实例工作时没有可以询问你的终端，因此 CLI 会拒绝需要确认的操作。默认情况下，Claude Code 以其自动模式
+运行，由分类器审查每个操作（或使用你已在其中选择的模式）；Codex 和 Gemini 可以编辑实例文件夹中的文件。你可以在设置中将其
+限制为仅编辑文件，或只允许智能体自身许可的操作。被拒绝的操作会显示在屏幕上。任何智能体都不会以跳过所有确认的选项启动。
 
 **后台运行（Linux、WSL 和 macOS）。** `q`、`Ctrl+C` 或关闭窗口只会断开终端：编排器和实例会继续工作。在同一文件夹
 运行 `fnk-swarm` 即可返回，历史记录和关闭期间完成的内容都在。只有 `d` 或 `delete` 会结束实例；`fnk-swarm stop`
@@ -168,7 +179,7 @@ fnk-swarm stop [--all]
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 下一个 / 上一个会话 |
 | `Ctrl+B` | 显示或隐藏侧边栏 |
 | `Ctrl+W` | 对当前会话执行 `d`：确认后删除实例 |
-| `,` | 设置：语言、强调色、回复颜色、默认智能体、按智能体节省 token 和 Ponytail（更少代码）、编排器模式和提示词（`Ctrl+S` 保存） |
+| `,` | 设置：语言、强调色、回复颜色、默认智能体、实例权限、按智能体节省 token 和 Ponytail（更少代码）、编排器模式和提示词（`Ctrl+S` 保存） |
 | `?` | 帮助 |
 | `q` / `Ctrl+Q` | 关闭界面；智能体继续在后台运行 |
 
@@ -183,6 +194,8 @@ fnk-swarm stop [--all]
 | 数据（spawn 队列、历史记录） | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 两者都可以通过 `FNK_SWARM_CONFIG_DIR` 和 `FNK_SWARM_DATA_DIR` 修改。
+
+FNK Swarm 不收集也不发送使用数据。它唯一的网络连接是每天检查仓库是否有新版本；各智能体遵循其供应商的政策。
 
 ## 参与贡献
 
@@ -213,3 +226,6 @@ FNK Swarm 是 **source-available**（源码可见），不是开源软件：
 - **你不可以** 再分发、再许可、转售、作为商业服务托管，或发布改名或衍生版本。
 
 完整条款见 [`LICENSE`](LICENSE)（英文）。
+
+FNK Swarm 是独立项目，与 Anthropic、OpenAI、Google 及文中提到的其他智能体的作者均无关联；商标归各自所有者所有。每个智能体
+需单独安装和付费，并遵循其自身条款。

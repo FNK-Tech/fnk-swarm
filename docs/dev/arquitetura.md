@@ -56,7 +56,7 @@ src/fnk_swarm/
   `SettingsView.Saved`) e o `app.py` faz o roteamento.
 - O Orquestrador roda os comandos `fnk-swarm` a cada passo: `cli.py` não importa o Textual nem o `app.py` (só para
   abrir a tela), e o que um único comando usa é importado dentro dele. Um teste em `tests/test_cli.py` confere. Com
-  tudo importado no topo, cada comando levava 3,5 s no Windows; assim, 0,75 s.
+  tudo importado no topo, cada comando levava 3,5 s no Windows; assim, 0,5 s.
 - Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo, `prompt_via`, e
   opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`, `light_args` e `edit_args`/`review_args`).
 - Execução em `@work(exclusive=True, group="run")` por painel; `Esc` cancela o grupo.

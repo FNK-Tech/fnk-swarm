@@ -20,6 +20,8 @@ Conçu par [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 
 🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="FNK Swarm dans un terminal : l'Orchestrateur a réparti le travail entre deux instances et une troisième est encore en cours" width="900">
+
 </div>
 
 ---
@@ -50,12 +52,14 @@ Conçu par [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 ## Prérequis
 
 - Au moins un CLI d'agent dans votre `PATH` :
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code), à jour (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI ou Aider
 - [uv](https://docs.astral.sh/uv/). Les installateurs ci-dessous s'en occupent, et il installe
   Python 3.12+ automatiquement.
+- [Git](https://git-scm.com/downloads), pour l'installation et les worktrees. Sous Windows, Claude Code
+  utilise aussi le Bash fourni avec Git for Windows.
 - Sous Windows, utilisez [Windows Terminal](https://aka.ms/terminal). L'ancienne console affiche
   mal les blocs et les caractères CJK.
 
@@ -127,11 +131,11 @@ configuration de FNK Swarm. Ce qui est déjà exporté dans votre shell est touj
 Pour mettre une instance en file d'attente depuis un script ou depuis l'Orchestrateur :
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "Implémente la connexion JWT dans src/auth" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -141,19 +145,31 @@ fnk-swarm stop [--all]
 
 L'Orchestrateur utilise les mêmes commandes : `new` répond avec le numéro de l'instance, `send` lui donne une
 autre tâche, `wait` attend la fin et rapporte le résultat, `result` affiche la dernière réponse et `cost`
-additionne les tokens et le coût par session (seul Claude Code les fournit aujourd'hui). `--model` et
-`--mcp none` réduisent le coût des tâches simples. Quand la limite d'utilisation est atteinte, l'instance
+additionne les tokens et le coût par session (seul Claude Code les fournit aujourd'hui). `--model haiku`
+réduit le coût des tâches simples. Quand la limite d'utilisation est atteinte, l'instance
 Claude se met en pause et reprend la même conversation à la réinitialisation, ou avec `resume`.
 
 `wait` et `result` affichent aussi le dossier, la branche et les fichiers modifiés ; `wait --any` revient dès
-qu'une instance termine. `merge` apporte les modifications d'une instance dans ton dossier, sans commit ; en cas
-de conflit, rien ne change. Pour supprimer ensuite le worktree, utilise git : `delete` garde les dossiers modifiés.
+qu'une instance termine. `merge` apporte les modifications d'une instance dans votre dossier, sans commit ; en cas
+de conflit, rien ne change. Pour supprimer ensuite le worktree, utilisez git : `delete` garde les dossiers modifiés.
+
+**Contexte léger.** Les sessions Claude Code démarrent avec seulement les fichiers, le shell, le web et les
+instructions du projet, pour dépenser moins de tokens. Si une tâche a besoin de skills, de sous-agents ou de
+serveurs MCP, choisissez le contexte complet en créant l'instance, ou utilisez `--full`. La valeur par défaut se
+change dans les Paramètres.
 
 Les instances sont numérotées dans la barre latérale, et vous pouvez citer ce numéro dans vos demandes.
 `delete` agit sur l'app du dossier où il est lancé, et il conserve tout worktree
 contenant du travail en attente. En mode Guidé, l'option d'envoi automatique des Paramètres permet à
 l'Orchestrateur d'envoyer lui-même les messages aux instances, avec le texte complet à l'écran. Les étapes
 de Claude Code (outils et fichiers) s'affichent en direct.
+
+**Ce que les instances peuvent faire.** Elles travaillent sans terminal pour vous demander, donc le CLI refuse ce qui
+exigerait une confirmation. Par défaut, Claude Code tourne dans son mode automatique, où un classificateur vérifie
+chaque action (ou dans le mode que vous y avez déjà choisi), et Codex et Gemini peuvent modifier les fichiers du dossier
+de l'instance. Dans les Paramètres, vous pouvez les limiter à la modification de fichiers ou n'autoriser que ce que
+l'agent permet lui-même. Ce qui est refusé s'affiche à l'écran. Aucun agent n'est lancé avec l'option qui saute toutes
+les confirmations.
 
 **Arrière-plan (Linux, WSL et macOS).** `q`, `Ctrl+C` ou fermer la fenêtre ne fait que déconnecter le
 terminal : l'Orchestrateur et les instances continuent de travailler. Lancez `fnk-swarm` dans le même
@@ -183,7 +199,7 @@ Le badge de l'en-tête indique le mode du clavier :
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Session suivante / précédente |
 | `Ctrl+B` | Afficher ou masquer la barre latérale |
 | `Ctrl+W` | `d` sur la session active : supprimer l'instance, avec confirmation |
-| `,` | Paramètres : langue, couleur d'accent, couleur des réponses, agent par défaut, économie de tokens et Ponytail (moins de code) par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
+| `,` | Paramètres : langue, couleur d'accent, couleur des réponses, agent par défaut, autorisations des instances, économie de tokens et Ponytail (moins de code) par agent, mode et prompt de l'Orchestrateur (`Ctrl+S` enregistre) |
 | `?` | Aide |
 | `q` / `Ctrl+Q` | Fermer l'écran ; les agents continuent en arrière-plan |
 
@@ -199,6 +215,9 @@ kitty, WezTerm et la plupart des terminaux modernes le prennent en charge. Dans 
 | Données (file de spawn, historique) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 Vous pouvez changer les deux avec `FNK_SWARM_CONFIG_DIR` et `FNK_SWARM_DATA_DIR`.
+
+FNK Swarm ne collecte ni n'envoie de données d'utilisation. La seule connexion qu'il ouvre est la vérification
+quotidienne du dépôt, pour signaler une nouvelle version ; chaque agent suit la politique de son fournisseur.
 
 ## Contribuer
 
@@ -234,3 +253,7 @@ FNK Swarm est **source-available** (code source disponible), pas open source :
   commercial ni publier des versions renommées ou dérivées.
 
 Les conditions complètes sont dans [`LICENSE`](LICENSE) (en anglais).
+
+FNK Swarm est un projet indépendant, sans lien avec Anthropic, OpenAI, Google ni les autres auteurs des agents cités ;
+les marques appartiennent à leurs propriétaires. Chaque agent est installé et facturé à part, selon ses propres
+conditions.

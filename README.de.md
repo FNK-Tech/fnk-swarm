@@ -20,6 +20,8 @@ Entwickelt von [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuve
 
 🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="FNK Swarm im Terminal: Der Orchestrator hat die Arbeit auf zwei Instanzen verteilt, eine dritte läuft noch" width="900">
+
 </div>
 
 ---
@@ -51,12 +53,14 @@ Entwickelt von [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuve
 ## Voraussetzungen
 
 - Mindestens ein Agenten-CLI in deinem `PATH`:
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code) in der aktuellen Version (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI oder Aider
 - [uv](https://docs.astral.sh/uv/). Die Installer unten richten es für dich ein, und es
   installiert Python 3.12+ automatisch.
+- [Git](https://git-scm.com/downloads) für die Installation und die Worktrees. Unter Windows nutzt Claude
+  Code außerdem das Bash aus Git for Windows.
 - Unter Windows nutze [Windows Terminal](https://aka.ms/terminal). Die alte Konsole stellt
   Blockzeichen und CJK-Zeichen schlecht dar.
 
@@ -128,11 +132,11 @@ Shell bereits exportiert ist, hat immer Vorrang.
 Um eine Instanz aus einem Skript oder vom Orchestrator aus einzureihen:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "Implementiere den JWT-Login in src/auth" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -142,19 +146,30 @@ fnk-swarm stop [--all]
 
 Der Orchestrator nutzt dieselben Befehle: `new` antwortet mit der Nummer der Instanz, `send` gibt ihr eine
 weitere Aufgabe, `wait` wartet auf das Ende und liefert das Ergebnis, `result` zeigt die letzte Antwort und
-`cost` summiert Tokens und Kosten pro Sitzung (derzeit meldet sie nur Claude Code). `--model` und `--mcp none`
-machen einfache Aufgaben günstiger. Ist das Nutzungslimit erreicht, pausiert eine Claude-Instanz und setzt
+`cost` summiert Tokens und Kosten pro Sitzung (derzeit meldet sie nur Claude Code). `--model haiku` macht
+einfache Aufgaben günstiger. Ist das Nutzungslimit erreicht, pausiert eine Claude-Instanz und setzt
 dasselbe Gespräch nach dem Zurücksetzen fort, oder mit `resume`.
 
 `wait` und `result` zeigen auch Ordner, Branch und geänderte Dateien; `wait --any` kehrt zurück, sobald eine
 Instanz fertig ist. `merge` übernimmt die Änderungen einer Instanz ohne Commit in deinen Ordner; bei einem
 Konflikt ändert sich nichts. Den Worktree entfernst du danach mit git: `delete` behält Ordner mit Änderungen.
 
+**Schlanker Kontext.** Claude-Code-Sitzungen starten nur mit Dateien, Shell, Web und den Anweisungen des Projekts,
+um weniger Tokens zu verbrauchen. Braucht eine Aufgabe Skills, Subagenten oder MCP-Server, wähle beim Erstellen der
+Instanz den vollen Kontext oder nutze `--full`. Die Vorgabe änderst du in den Einstellungen.
+
 Die Instanzen sind in der Seitenleiste nummeriert, und du kannst die Nummer in deinen Aufträgen nennen.
 `delete` gilt für die App des Ordners, in dem du es ausführst, und behält Worktrees mit
 offener Arbeit. Im geführten Modus lässt die Option zum automatischen Senden in den Einstellungen den
 Orchestrator Nachrichten selbst an die Instanzen schicken, mit dem vollständigen Text auf dem Bildschirm.
 Die Schritte von Claude Code (Werkzeuge und Dateien) erscheinen live.
+
+**Was Instanzen dürfen.** Sie arbeiten ohne Terminal, in dem sie nachfragen könnten, deshalb lehnt das CLI alles ab,
+was eine Bestätigung bräuchte. Standardmäßig läuft Claude Code in seinem Auto-Modus, in dem ein Klassifikator jede
+Aktion prüft (oder in dem Modus, den du dort schon gewählt hast), und Codex und Gemini dürfen Dateien im Ordner der
+Instanz bearbeiten. In den Einstellungen kannst du sie auf Dateiänderungen beschränken oder nur erlauben, was der Agent
+selbst zulässt. Abgelehntes erscheint auf dem Bildschirm. Kein Agent startet mit der Option, die alle Bestätigungen
+überspringt.
 
 **Hintergrund (Linux, WSL und macOS).** `q`, `Ctrl+C` oder das Schließen des Fensters trennt nur das
 Terminal: Orchestrator und Instanzen arbeiten weiter. Starte `fnk-swarm` im selben Ordner, um
@@ -184,7 +199,7 @@ Das Badge in der Kopfzeile zeigt den Tastaturmodus:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Nächste / vorherige Sitzung |
 | `Ctrl+B` | Seitenleiste ein- oder ausblenden |
 | `Ctrl+W` | `d` für die aktive Sitzung: Instanz löschen, mit Bestätigung |
-| `,` | Einstellungen: Sprache, Akzentfarbe, Antwortfarbe, Standardagent, Token-Sparen und Ponytail (weniger Code) je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
+| `,` | Einstellungen: Sprache, Akzentfarbe, Antwortfarbe, Standardagent, Rechte der Instanzen, Token-Sparen und Ponytail (weniger Code) je Agent, Modus und Prompt des Orchestrators (`Ctrl+S` speichert) |
 | `?` | Hilfe |
 | `q` / `Ctrl+Q` | Ansicht schließen; die Agenten laufen im Hintergrund weiter |
 
@@ -200,6 +215,9 @@ kitty, WezTerm und die meisten modernen Terminals unterstützen es. In tmux akti
 | Daten (Spawn-Warteschlange, Verlauf) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 Beides lässt sich mit `FNK_SWARM_CONFIG_DIR` und `FNK_SWARM_DATA_DIR` ändern.
+
+FNK Swarm sammelt und sendet keine Nutzungsdaten. Die einzige Verbindung, die es aufbaut, ist die tägliche Abfrage des
+Repositorys nach einer neuen Version; für jeden Agenten gilt die Richtlinie seines Anbieters.
 
 ## Mitwirken
 
@@ -234,3 +252,7 @@ FNK Swarm ist **Source-Available** (Quellcode einsehbar), nicht Open Source:
   hosten oder umbenannte bzw. abgeleitete Versionen veröffentlichen.
 
 Die vollständigen Bedingungen stehen in [`LICENSE`](LICENSE) (auf Englisch).
+
+FNK Swarm ist ein unabhängiges Projekt ohne Verbindung zu Anthropic, OpenAI, Google oder den anderen Autoren der
+genannten Agenten; Marken gehören ihren Inhabern. Jeder Agent wird separat installiert und abgerechnet, zu seinen
+eigenen Bedingungen.

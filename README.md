@@ -20,6 +20,8 @@ Feito pela [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 
 🌐 **Português** · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="FNK Swarm num terminal: o Orquestrador dividiu o trabalho entre duas instâncias, e uma terceira ainda está rodando" width="900">
+
 </div>
 
 ---
@@ -49,12 +51,14 @@ Feito pela [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 ## Requisitos
 
 - Pelo menos um CLI de agente no seu `PATH`:
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code), atualizado (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI ou Aider
 - [uv](https://docs.astral.sh/uv/). Os instaladores abaixo cuidam dele, e ele instala o Python
   3.12+ sozinho.
+- [Git](https://git-scm.com/downloads), usado na instalação e nos worktrees. No Windows, o Claude Code usa
+  também o Bash que vem no Git for Windows.
 - No Windows, use o [Windows Terminal](https://aka.ms/terminal). O console antigo desenha mal
   blocos e caracteres CJK.
 
@@ -125,11 +129,11 @@ exportado no seu shell sempre vence.
 Para enfileirar uma instância a partir de um script ou do Orquestrador:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "Implemente o login com JWT em src/auth" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -139,7 +143,7 @@ fnk-swarm stop [--all]
 
 O Orquestrador usa os mesmos comandos: `new` responde com o número da instância, `send` manda outra
 tarefa a ela, `wait` espera terminar e traz o resultado, `result` mostra a última resposta e `cost` soma
-tokens e custo por sessão (hoje só o Claude Code informa). `--model` e `--mcp none` barateiam tarefas
+tokens e custo por sessão (hoje só o Claude Code informa). `--model haiku` barateia tarefas
 simples. Se o limite de uso acabar, a instância do Claude fica pausada e retoma a mesma conversa quando
 ele liberar, ou com `resume`.
 
@@ -147,11 +151,21 @@ ele liberar, ou com `resume`.
 instância termina. `merge` traz as mudanças de uma instância para a sua pasta, sem commit; se houver conflito,
 nada muda. Para apagar depois o worktree, use o git: o `delete` mantém pastas com alterações.
 
+**Contexto leve.** As sessões do Claude Code começam só com arquivos, shell, web e as instruções do projeto, para
+gastar menos tokens. Se a tarefa precisar de skills, subagentes ou servidores MCP, escolha o contexto completo ao
+criar a instância ou use `--full`. O padrão muda em Configurações.
+
 As instâncias são numeradas na sidebar, e você pode citar o número nos pedidos. `delete` vale
 para o app da pasta em que é rodado, e mantém o worktree que tiver trabalho pendente.
 No modo Guiado, a opção de envio automático em Configurações faz o Orquestrador mandar as mensagens
 às instâncias sozinho, com o texto completo na tela. Os passos do Claude Code (ferramentas e arquivos)
 aparecem ao vivo.
+
+**O que as instâncias podem fazer.** Elas trabalham sem um terminal para perguntar, então o CLI recusa o que pediria
+confirmação. Por padrão, o Claude Code roda no modo automático dele, em que um classificador revisa cada ação (ou no
+modo que você já escolheu nele), e o Codex e o Gemini podem editar arquivos na pasta da instância. Em Configurações dá
+para limitar a edições de arquivos ou deixar só o que o próprio agente permite. O que for recusado aparece na tela.
+Nenhum agente é iniciado com a opção que pula todas as confirmações.
 
 **Segundo plano (Linux, WSL e macOS).** `q`, `Ctrl+C` ou fechar a janela só desconecta o terminal: o
 Orquestrador e as instâncias continuam trabalhando. Rode `fnk-swarm` na mesma pasta para voltar, com o
@@ -181,7 +195,7 @@ O badge no cabeçalho mostra o modo do teclado:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Próxima / sessão anterior |
 | `Ctrl+B` | Mostrar ou esconder a sidebar |
 | `Ctrl+W` | `d` na sessão ativa: apagar a instância, com confirmação |
-| `,` | Configurações: idioma, cor de acento, cor das respostas, agente padrão, economia de tokens e Ponytail (menos código) por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
+| `,` | Configurações: idioma, cor de acento, cor das respostas, agente padrão, permissões das instâncias, economia de tokens e Ponytail (menos código) por agente, modo e prompt do Orquestrador (`Ctrl+S` salva) |
 | `?` | Ajuda |
 | `q` / `Ctrl+Q` | Fechar a tela; os agentes continuam em segundo plano |
 
@@ -197,6 +211,9 @@ kitty, WezTerm e a maioria dos terminais modernos têm suporte. No tmux, ative
 | Dados (fila de spawn, histórico) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 Dá para trocar os dois com `FNK_SWARM_CONFIG_DIR` e `FNK_SWARM_DATA_DIR`.
+
+O FNK Swarm não coleta nem envia dados de uso. A única conexão que ele abre é a consulta diária ao repositório, para
+avisar de versão nova; cada agente segue a política do próprio fornecedor.
 
 ## Contribuindo
 
@@ -230,3 +247,6 @@ O FNK Swarm é **source-available** (código disponível), não é open source:
   publicar versões renomeadas ou derivadas.
 
 Os termos completos estão no [`LICENSE`](LICENSE) (em inglês).
+
+O FNK Swarm é um projeto independente, sem vínculo com a Anthropic, a OpenAI, o Google nem os outros autores dos agentes
+citados; as marcas são dos respectivos donos. Cada agente é instalado e cobrado à parte, nos termos dele.

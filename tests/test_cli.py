@@ -105,6 +105,25 @@ def test_package_metadata_matches_and_ships_css():
         assert (root / name).is_file(), name
 
 
+def test_installer_stops_at_once_without_git(tmp_path):
+    """Sem git o `uv` falharia no meio, e o app não criaria worktrees: avisa antes de instalar qualquer coisa."""
+    from pathlib import Path
+
+    windows = sys.platform == "win32"
+    script = Path(__file__).resolve().parents[1] / "scripts" / ("install.ps1" if windows else "install.sh")
+    text = script.read_text(encoding="utf-8")
+    assert text.index("git is required") < text.index("astral.sh")  # se cair, o teste não chega a baixar nada
+    argv = [str(script)]
+    if windows:
+        shell = Path(os.environ["SYSTEMROOT"], "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+        argv = [str(shell), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", *argv]
+    else:
+        argv = ["/bin/sh", *argv]
+    done = subprocess.run(argv, env={**os.environ, "PATH": str(tmp_path)}, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60)
+    assert done.returncode == 1 and "git is required" in done.stderr and "Installing" not in done.stdout
+
+
 def test_readme_in_all_nine_languages_with_switcher():
     """README.md (pt, principal) + README.<idioma>.md para os outros 8 idiomas da ferramenta."""
     import re

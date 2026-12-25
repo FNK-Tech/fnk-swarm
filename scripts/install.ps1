@@ -8,6 +8,12 @@ $PathChanged = $false
 
 function Say($Text) { Write-Host "$([char]0x25C6) " -ForegroundColor DarkYellow -NoNewline; Write-Host $Text }
 
+# uv downloads FNK Swarm with git, and each instance works in its own git worktree.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Error "fnk-swarm: git is required. Install it from https://git-scm.com/downloads, open a new terminal and run this again"
+    exit 1
+}
+
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Say "uv not found: installing it with the official Astral installer..."
     $env:UV_PRINT_QUIET = "1"

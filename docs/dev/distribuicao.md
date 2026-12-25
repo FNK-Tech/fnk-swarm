@@ -11,7 +11,8 @@
   `__init__.py` tem de ser igual ao `version` do `pyproject.toml` (há teste).
 - Instalação: `scripts/install.sh` (Linux/macOS) e `scripts/install.ps1` (Windows, só ASCII para
   o PowerShell 5.1) instalam o uv se faltar e rodam `uv tool install --force git+https://...`;
-  `FNK_SWARM_REPO` troca a origem (útil para testar com um caminho local).
+  `FNK_SWARM_REPO` troca a origem (útil para testar com um caminho local). Sem git, os dois param antes de instalar.
+- `SECURITY.md` (falhas vão em particular, nunca em issue), modelos de issue e de PR em `.github/`.
 - Execução global: `cli.main()` usa `Path.cwd()` como pasta dos agentes e carrega `<cwd>/.env` e depois
   `<user_config_dir>/.env` (nenhum sobrescreve o que já está no ambiente).
 - **Zero-config**: sem `config.json`, `first_available_agent()` (`claude` → `opencode` → `codex`
@@ -26,6 +27,11 @@
   Windows não apaga nem sobrescreve `.exe` em uso (a instalação ficava sem os pacotes).
   `update.executables_aside` renomeia os `.exe` do ambiente e o do PATH (`*.exe.fnk-swarm-old-*`) antes de
   chamar o uv, devolve os que ele não recriar e apaga as sobras na atualização seguinte.
+- **Lançar uma versão**: `uv version X.Y.Z` (muda o `pyproject.toml` e o `uv.lock`), o mesmo número no `__init__.py` e
+  uma seção `## [X.Y.Z]` no `CHANGELOG.md`, em inglês; depois do merge no `main`, `git tag vX.Y.Z` e
+  `git push origin vX.Y.Z`. O `release.yml` roda o CI nos três sistemas e só então publica a release no GitHub, com o
+  wheel e as notas daquela seção. Tag diferente da versão do pacote, ou sem seção, falha antes de publicar. Nada vai para
+  o PyPI. Quem instalou pelos scripts segue o `main`, não as tags: o `main` tem de estar sempre bom para uso.
 - CI: além do pytest, `uv build`, `uv tool install dist/*.whl` e `fnk-swarm --version` numa pasta
   vazia fora do repo, conferindo que o `main.tcss` foi no wheel (Ubuntu, Windows e macOS).
 - README em **português** no `README.md` (principal, também é o `readme` do pacote) e nos outros
@@ -35,3 +41,5 @@
   `assets/logo.svg`, badges em `0C0E12`. A logo é própria do FNK Swarm: uma
   colmeia com seis células `#0C0E12` (os agentes) em volta de uma `#EA580C` com `>` (o Orquestrador), sobre cartão
   creme `#F5F2EB`. São as cores do avatar da FNK Tech, não as da paleta do app. Só formas, sem `<text>`.
+- `assets/screenshot.png`: o app de verdade em inglês, 112×36, com um agente encenado (nenhum dado real), tirado com
+  `App.export_screenshot()`. Mudou a cara da tela? Tire outra.

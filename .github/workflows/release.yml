@@ -1,0 +1,36 @@
+name: Release
+
+# `git tag v0.1.0 && git push origin v0.1.0`: roda o CI e, se passar nos três sistemas, publica a release no
+# GitHub com o wheel e com as notas da seção da versão no CHANGELOG.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ls "dist/fnk_swarm-$version-py3-none-any.whl"   # a tag tem de ser a versão do pacote
+          awk -v v="[$version]" '/^## /{on = index($0, v); next} on' CHANGELOG.md > section.md
+          grep -q '[^[:space:]]' section.md                # e a versão, ter uma seção no CHANGELOG
+          # A página da release mostra cada quebra de linha: junta as linhas partidas dos itens.
+          sed ':a;N;$!ba;s/\n  \([^ -]\)/ \1/g' section.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "FNK Swarm $version" --notes-file notes.md

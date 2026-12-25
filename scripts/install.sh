@@ -9,6 +9,13 @@ path_changed=0
 
 say() { printf '\033[38;2;255;153;0m◆\033[0m %s\n' "$1"; }
 
+# uv downloads FNK Swarm with git, and each instance works in its own git worktree.
+# `git --version`, not `command -v`: macOS has a placeholder git until the developer tools are installed.
+if ! git --version >/dev/null 2>&1; then
+    echo "fnk-swarm: git is required. Install it from https://git-scm.com/downloads and run this again" >&2
+    exit 1
+fi
+
 if ! command -v uv >/dev/null 2>&1; then
     say "uv not found: installing it with the official Astral installer..."
     if command -v curl >/dev/null 2>&1; then

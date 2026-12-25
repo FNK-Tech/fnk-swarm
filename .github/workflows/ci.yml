@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -16,6 +17,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     # Sem PYTHONUTF8: o Windows roda em cp1252 de propósito, para pegar encoding implícito.
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +46,9 @@ jobs:
           fnk-swarm --help > /dev/null
           uv run --no-project --isolated --with "$WHEEL" python -c \
             "from fnk_swarm.styles import MAIN_CSS; assert MAIN_CSS.is_file(), MAIN_CSS; print('css ok:', MAIN_CSS)"
+      # O que a release publica é o mesmo arquivo que passou nos testes.
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: dist
+          path: dist/
