@@ -10,8 +10,8 @@ import subprocess
 import sys
 import time
 from collections import Counter, deque
-from collections.abc import Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +21,9 @@ from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.screen import ModalScreen
+from textual.widget import MountError
 from textual.widgets import ContentSwitcher, Input, Label, TextArea
 from textual.worker import Worker, WorkerState
 
@@ -369,8 +371,21 @@ class FnkSwarmApp(App[None]):
 
     @property
     def leaving(self) -> bool:
-        """O app está saindo: os widgets já foram desmontados, mas um `delete` pode estar no meio."""
-        return not self.query(Sidebar)
+        """O app está saindo: depois de um `await`, confira antes de mexer nos widgets.
+
+        A partir do `exit()` (que define `return_code`), montar qualquer coisa levanta MountError; com o
+        app parado, os widgets somem um a um, e a sidebar perde os filhos antes de sair.
+        """
+        return self.return_code is not None or not self.is_running or not self.query(Sidebar)
+
+    @contextmanager
+    def _until_leaving(self) -> Iterator[None]:
+        """Para mexer nos widgets em vários passos: se o app começa a sair no meio, para ali, sem erro."""
+        try:
+            yield
+        except (NoMatches, MountError):
+            if not self.leaving:
+                raise
 
     @property
     def sidebar(self) -> Sidebar:
@@ -480,13 +495,16 @@ class FnkSwarmApp(App[None]):
                            seed=lambda spec: self._seed_for(session, spec),
                            forget_seed=self.shared.forget)
         self._set_options(session, panel)
-        await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
-        if number is not None:
-            await panel.header.mount(Label(f"{number} ·", classes="session-number"), before="#session-info")
-            self._show_number(session)
-        await self.sidebar.add_session(session)
-        if activate or self.active_id is None:
-            self.activate(session.id, focus_input=focus_input)
+        with self._until_leaving():
+            await self.query_one("#terminal-view", ContentSwitcher).mount(panel)
+            if number is not None:
+                await panel.header.mount(Label(f"{number} ·", classes="session-number"), before="#session-info")
+                self._show_number(session)
+            await self.sidebar.add_session(session)
+            if activate or self.active_id is None:
+                self.activate(session.id, focus_input=focus_input)
+        if self.leaving:  # nem o git nem o agente começam
+            return session
         if prepare:
             self.run_worker(self._prepare_workspace(session, panel, worktree, prompt), group="worktree")
         elif prompt:
@@ -568,6 +586,8 @@ class FnkSwarmApp(App[None]):
         if session.id not in self.sessions:  # fechada enquanto o git rodava
             await self._discard_worktree(session, [])
             return
+        if self.leaving:  # o worktree fica no disco, como o das outras instâncias abertas
+            return
         if failure:
             panel._error(failure)
             self.notify(failure, severity="warning", markup=False)
@@ -606,7 +626,7 @@ class FnkSwarmApp(App[None]):
             self._note_orchestrator(text)
 
     def _note_orchestrator(self, text: str) -> None:
-        if self.orchestrator is not None:
+        if self.orchestrator is not None and not self.leaving:
             self.panel_for(self.orchestrator)._note(text)
 
     # ---------- resultados (`fnk-swarm result`) ----------
@@ -690,7 +710,7 @@ class FnkSwarmApp(App[None]):
 
     def _warn_orchestrator(self, text: str) -> None:
         self.notify(text, severity="warning", markup=False)
-        if self.orchestrator is not None:
+        if self.orchestrator is not None and not self.leaving:
             self.panel_for(self.orchestrator)._error(text)
 
     async def _on_turn_end(self, session: Session) -> None:
@@ -734,6 +754,8 @@ class FnkSwarmApp(App[None]):
         if session is None:
             session = await self.add_session(
                 title=block.name and block.name[:spawn.NAME_MAX].strip(), activate=False)
+            if self.leaving:  # a sessão pode ter ficado sem painel
+                return
         await self._deliver(session, block.text)
 
     async def _deliver(self, session: Session, text: str) -> bool:
@@ -808,8 +830,7 @@ class FnkSwarmApp(App[None]):
             for request in spawn.drain(self.settings.data_dir, owner=self.app_id, unowned=unowned):
                 if isinstance(request, spawn.DeleteRequest):
                     for number in request.numbers:
-                        if not self.leaving:
-                            await self._delete_by_command(number)
+                        await self._delete_by_command(number)
                     continue
                 if isinstance(request, (spawn.SendRequest, spawn.ResumeRequest)):
                     if self.leaving:
@@ -839,6 +860,8 @@ class FnkSwarmApp(App[None]):
         return created
 
     async def _delete_by_command(self, number: int) -> None:
+        if self.leaving:  # a saída pode ter começado no número anterior
+            return
         session = self.instance_by_number(number)
         if session is None:
             text = t("notify.no_instance", self.language, number=number)
@@ -924,6 +947,8 @@ class FnkSwarmApp(App[None]):
 
     @on(AgentPanel.StatusChanged)
     async def _on_status_changed(self, event: AgentPanel.StatusChanged) -> None:
+        if self.leaving:  # nem mostra, nem entrega o que esperava o fim da vez
+            return
         self.sidebar.update_session(event.session)
         if event.session.id == self.active_id and self.view == "diff":
             self._sync_workspace()
@@ -1102,14 +1127,13 @@ class FnkSwarmApp(App[None]):
         if session.worktree is not None:
             self.run_worker(self._discard_worktree(session, runs, by_command), group="worktree")
         await panel.remove()
-        if self.leaving:
-            return
-        await self.sidebar.remove_session(session_id)
-        if self.active_id != session_id:
-            self._refresh_chrome()
-            return
-        remaining = list(self.sessions)
-        self.activate(remaining[min(index, len(remaining) - 1)] if remaining else None)
+        with self._until_leaving():
+            await self.sidebar.remove_session(session_id)
+            if self.active_id != session_id:
+                self._refresh_chrome()
+                return
+            remaining = list(self.sessions)
+            self.activate(remaining[min(index, len(remaining) - 1)] if remaining else None)
 
     def action_delete_agent(self) -> None:
         """`d`: deleta a instância selecionada na sidebar (ou a ativa), após confirmação."""

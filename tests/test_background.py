@@ -9,6 +9,8 @@ import signal
 import subprocess
 import sys
 import time
+from codecs import getincrementaldecoder
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -56,11 +58,12 @@ class Terminal:
         self.slave = slave
         os.set_blocking(self.master, False)
         self.raw = ""
+        self.decode = getincrementaldecoder("utf-8")("replace").decode  # um caractere pode vir em duas leituras
 
     def read(self) -> str:
         try:
             while data := os.read(self.master, 65536):
-                self.raw += data.decode("utf-8", "replace")
+                self.raw += self.decode(data)
         except OSError:
             pass
         return _ESCAPES.sub("", self.raw)
@@ -118,8 +121,19 @@ class Swarm:
         return terminal
 
     def cli(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, "-P", "-m", "fnk_swarm", *args], cwd=self.cwd, env=self.env,
-                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+        """Roda o comando lendo os terminais abertos, como uma janela de verdade.
+
+        Sem leitura o PTY enche (no macOS, com poucos KB) e prende o cliente: num `stop`, a despedida não chega
+        a tempo e ele sai com 1, "connection lost".
+        """
+        with ThreadPoolExecutor(1) as pool:
+            command = pool.submit(subprocess.run, [sys.executable, "-P", "-m", "fnk_swarm", *args], cwd=self.cwd,
+                                  env=self.env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+            while not command.done():
+                for terminal in self.terminals:
+                    terminal.read()
+                time.sleep(0.02)
+        return command.result()
 
     @property
     def pid(self) -> int:

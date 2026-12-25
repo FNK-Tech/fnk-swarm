@@ -56,5 +56,8 @@ src/fnk_swarm/
 - Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo,
   `prompt_via`, e opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`).
 - Execução em `@work(exclusive=True, group="run")` por painel; `Esc` cancela o grupo.
+- Depois de um `await`, o app pode estar saindo: os widgets somem um a um e, já no `exit()`, montar um novo
+  levanta `MountError`. Antes de mexer neles, confira `FnkSwarmApp.leaving` ou, em vários passos, use
+  `_until_leaving()`. Casos em `tests/test_leaving.py`.
 - O app abre no empty state (ou com o Orquestrador parado, se habilitado), sempre em modo NORMAL.
   Ações globais ficam bloqueadas com diálogo modal aberto (`FnkSwarmApp.check_action`).
