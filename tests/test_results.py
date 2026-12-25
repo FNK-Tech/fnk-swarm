@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import io
 import os
+import sys
 import threading
 import time
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -203,6 +205,182 @@ def test_wait_ends_if_the_app_closes(tmp_path):
 @pytest.mark.parametrize("value", ["-1", "x", "nan", "inf"])
 def test_wait_rejects_bad_timeouts(value):
     assert cli("wait", "--timeout", value)[0] == 2
+
+
+# ---------- o app grava enquanto o comando lê ----------
+
+
+def denied(path) -> PermissionError:
+    return PermissionError(errno.EACCES, "Permission denied", str(path))
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """Um leitor com o arquivo aberto: o Windows recusa trocá-lo ou apagá-lo. Nos outros sistemas, o teste recusa."""
+    busy: set[str] = set()
+
+    def refusing(real):
+        def call(*args, **kwargs):  # replace(origem, destino) ou unlink(caminho)
+            if Path(args[-1]).name in busy:
+                raise denied(args[-1])
+            return real(*args, **kwargs)
+        return call
+
+    if sys.platform != "win32":
+        monkeypatch.setattr(os, "replace", refusing(os.replace))
+        monkeypatch.setattr(os, "unlink", refusing(os.unlink))
+
+    @contextmanager
+    def hold(path: Path):
+        with path.open(encoding="utf-8"):
+            busy.add(path.name)
+            try:
+                yield
+            finally:
+                busy.discard(path.name)
+    return hold
+
+
+@pytest.fixture
+def refuse_open(monkeypatch):
+    """Recusa as próximas aberturas de um arquivo, como o Windows no instante em que o app o troca."""
+    left: dict[str, float] = {}
+    real = Path.open
+
+    def opening(self, *args, **kwargs):
+        if left.get(self.name, 0) > 0:
+            left[self.name] -= 1
+            raise denied(self)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", opening)
+    return left
+
+
+@pytest.mark.parametrize("numbers", [(), (1,)])
+def test_wait_does_not_take_a_refused_file_for_a_missing_instance(tmp_path, refuse_open, numbers):
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    refuse_open["1.json"] = 2
+    states, finished = results.wait(tmp_path, "app", numbers, timeout=0)
+    assert not finished and states[1].state == "running" and refuse_open["1.json"] == 0
+
+
+@pytest.mark.parametrize("numbers", [(), (1,)])
+def test_wait_in_the_middle_of_a_replacement(tmp_path, numbers):
+    """No Windows a troca não é atômica para quem lê: por um instante, só o `.tmp` está na pasta."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    final = results_dir(tmp_path) / "app" / "1.json"
+    tmp = final.rename(final.with_name("1.json.0.tmp"))
+    threading.Timer(0.1, tmp.replace, (final,)).start()  # o app termina a troca
+    states, finished = results.wait(tmp_path, "app", numbers, timeout=0)
+    assert not finished and states[1].state == "running"
+
+
+def test_result_and_cost_survive_a_refused_file(tmp_path, refuse_open, monkeypatch):
+    monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app")
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "ok", "fim")
+    results.publish_others(tmp_path, "app", [results.Spent("shared context", {}, 1.0)])
+    refuse_open.update({"1.json": 1, "others.json": 1})
+    assert cli("result", "1") == (0, "## 1 · n1 (claude): done\nfim\n")
+    assert [r.name for r in results.read_costs(tmp_path, "app")] == ["shared context"]
+    # Preso de vez não é a troca: o comando diz isso, e não que a instância não existe.
+    monkeypatch.setattr(results, "READ_SECONDS", 0.05)
+    refuse_open["1.json"] = float("inf")
+    code, text = cli("result", "1")
+    assert code == 2 and "Permission denied" in text and "no instance" not in text
+
+
+def test_the_last_state_is_not_lost_to_a_reader(tmp_path, held):
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    publish(tmp_path, 2, "running")
+    folder = results_dir(tmp_path) / "app"
+    with held(folder / "1.json"), held(folder / "2.json"):
+        publish(tmp_path, 1, "error")
+        publish(tmp_path, 1, "ok", "fim")  # vale o mais novo
+        results.withdraw(tmp_path, "app", 2)
+    states, finished = results.wait(tmp_path, "app", [1, 2], timeout=10, poll=0.01)
+    assert finished and (states[1].state, states[1].text, states[2]) == ("ok", "fim", None)
+
+
+async def test_no_outdated_tmp_is_left_behind(tmp_path, held):
+    """Um `.tmp` que sobrasse pareceria uma troca em curso, mesmo com a instância já apagada."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    folder = results_dir(tmp_path) / "app"
+    with held(folder / "1.json"):
+        publish(tmp_path, 1, "error")
+        [outdated] = folder.glob("*.tmp")
+        with held(outdated):
+            publish(tmp_path, 1, "ok")
+            assert outdated.exists()
+    await until(lambda: [p.name for p in folder.iterdir()] == ["1.json"])
+    assert results.read(tmp_path, "app", 1).state == "ok"
+
+
+def test_publishing_does_not_block_the_screen(tmp_path, held, monkeypatch):
+    """`publish` roda no laço do app: esperar o leitor ali travaria a tela."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    caller, sleep = threading.current_thread(), time.sleep
+
+    def sleeping(seconds: float) -> None:
+        assert threading.current_thread() is not caller, "publish esperou o leitor"
+        sleep(seconds)
+
+    with held(results_dir(tmp_path) / "app" / "1.json"), monkeypatch.context() as patch:
+        patch.setattr(time, "sleep", sleeping)
+        publish(tmp_path, 1, "ok")
+
+
+def test_reply_waits_for_the_state_published_before_it(tmp_path, held):
+    """Se a resposta do `send` saísse antes, o `wait` seguinte veria o fim da vez anterior."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "ok", "vez anterior")
+    with held(results_dir(tmp_path) / "app" / "1.json"):
+        publish(tmp_path, 1, "running")
+        results.reply(tmp_path, "app", "a", "sent")
+        publish(tmp_path, 1, "running", "mais novo")
+        assert results.wait_reply(tmp_path, "app", "a", timeout=0.2) is None
+    assert results.wait_reply(tmp_path, "app", "a", timeout=10) == (True, "sent")
+    assert results.read(tmp_path, "app", 1).text == "mais novo"
+
+
+def test_wait_in_the_middle_of_the_closing_says_the_app_closed(tmp_path, monkeypatch):
+    """Os arquivos somem antes da pasta: nesse meio, a instância não pode parecer inexistente."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    folder, rmdir, seen = results_dir(tmp_path) / "app", os.rmdir, []
+
+    def last_step(path, **kwargs) -> None:
+        seen.append([p.name for p in folder.iterdir()])
+        for numbers in ((), (1,)):
+            with pytest.raises(ValueError, match="closed"):
+                results.wait(tmp_path, "app", numbers, timeout=0)
+        rmdir(path, **kwargs)
+
+    monkeypatch.setattr(os, "rmdir", last_step)
+    results.close_board(tmp_path, "app")
+    assert seen == [[]] and not list(results_dir(tmp_path).iterdir())
+
+
+def test_closing_counts_even_if_a_reader_keeps_the_folder(tmp_path, held):
+    """No Windows a pasta fica se alguém está lendo: ela conta como fechada, e o próximo app a apaga."""
+    results.open_board(tmp_path, "app")
+    publish(tmp_path, 1, "running")
+    folder = results_dir(tmp_path) / "app"
+    with held(folder / "1.json"):
+        publish(tmp_path, 1, "ok")  # recusado: não pode voltar depois
+        results.close_board(tmp_path, "app")
+        assert folder.is_dir() and not results.is_open(tmp_path, "app")
+        with pytest.raises(ValueError, match="closed"):
+            results.wait(tmp_path, "app", timeout=0)
+    results.open_board(tmp_path, "new")
+    assert [p.name for p in results_dir(tmp_path).iterdir()] == ["new"]
 
 
 async def test_new_tells_the_number_and_wait_prints_the_result(board_app):

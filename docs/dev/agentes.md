@@ -74,6 +74,14 @@
 
 - O app publica cada instância em `<user_data_dir>/results/<app>/<número>.json` (`_publish`); `result`, `wait` e
   `cost` só leem. O estado tem de ser publicado **antes** da resposta ao pedido, ou o `wait` seguinte passa direto.
+- O comando lê enquanto o app grava, e uma leitura errada faz o Orquestrador seguir sem o resultado. `core/results.py`
+  cuida disso (cada caso tem um teste em `tests/test_results.py`):
+  - No Windows, `Path.replace` não é atômico para quem lê: por um instante o arquivo não abre, ou só o `.tmp` dele está
+    na pasta. A instância só não existe se faltarem os dois.
+  - No Windows, um arquivo aberto não pode ser trocado nem apagado. O que for recusado é refeito por uma thread, com o
+    estado mais novo e sem travar a tela; a resposta ao pedido espera o estado que veio antes dela.
+  - Ao fechar, `<app>.closed` aparece ao lado da pasta antes de o primeiro arquivo sumir. Leia primeiro e confira
+    `is_open` depois, nunca ao contrário.
 - `result` e `wait` mostram também pasta, branch e arquivos ainda não trazidos (`worktree.changes`), calculados pelo
   comando na hora. Sem isso, o Orquestrador gastava comandos procurando o worktree.
 - `wait --any` volta quando a primeira terminar; sem números, olha só as que estão trabalhando.
