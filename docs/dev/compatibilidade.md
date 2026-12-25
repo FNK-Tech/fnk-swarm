@@ -6,7 +6,9 @@
   macOS `~/Library/Application Support/fnk-swarm`.
 - **`encoding="utf-8"` explícito** em todo `read_text`, `write_text`, `open`, `load_dotenv`,
   `json` em disco e na leitura/escrita de subprocessos. O padrão do Windows é cp1252.
-- Escrita de arquivos compartilhados (config, fila): arquivo `.tmp` + `Path.replace` (atômico).
+- Escrita de arquivos compartilhados (config, fila): arquivo `.tmp` + `Path.replace`. No Windows isso não basta quando
+  outro processo lê ao mesmo tempo: a troca é recusada com o destino aberto (`PermissionError`) e, durante ela, o
+  destino pode não abrir ou nem existir. Use `core/results.py` como modelo (`_load` e `_store`).
 - Agentes (`core/agents.py`): `shutil.which()` (pega `.exe`/`.cmd` via PATHEXT) e
   `asyncio.create_subprocess_exec`. Proibido `tmux`, `pty`, `fcntl`, `termios`, `os.fork`,
   sinais POSIX e `shell=True` (exceção: `attach.py` e `background_host.py`, que o Windows nunca importa). O filho recebe `PYTHONIOENCODING=utf-8`/`PYTHONUTF8=1`; saída
