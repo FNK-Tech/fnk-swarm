@@ -11,7 +11,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from io import TextIOWrapper
 from pathlib import Path
@@ -301,17 +301,29 @@ def render_result(record: results.Record, *, full: bool = False) -> str:
     return results.render(record, full=full, changes=changes)
 
 
-def run_result(numbers: Sequence[int], full: bool) -> int:
-    data_dir, owner = open_app()
+def read_record(data_dir: Path, owner: str, number: int) -> results.Record:
+    record = results.read(data_dir, owner, number)
+    if record is None:
+        open_app()  # ao fechar, os arquivos somem antes da pasta: diz que fechou, não que a instância não existe
+        raise ValueError(f"there is no instance {number}.")
+    return record
+
+
+def for_each(numbers: Sequence[int], line: Callable[[int], str]) -> int:
+    """Uma instância de cada vez: a que falhar não impede as outras."""
     code = 0
     for number in dict.fromkeys(numbers):
-        record = results.read(data_dir, owner, number)
-        if record is None:
-            print(f"fnk-swarm: there is no instance {number}.", file=sys.stderr)
+        try:
+            print(line(number))
+        except ValueError as exc:
+            print(f"fnk-swarm: {exc}", file=sys.stderr)
             code = 2
-        else:
-            print(render_result(record, full=full))
     return code
+
+
+def run_result(numbers: Sequence[int], full: bool) -> int:
+    data_dir, owner = open_app()
+    return for_each(numbers, lambda n: render_result(read_record(data_dir, owner, n), full=full))
 
 
 def run_wait(numbers: Sequence[int], timeout: float, first: bool = False) -> int:
@@ -337,22 +349,12 @@ def run_wait(numbers: Sequence[int], timeout: float, first: bool = False) -> int
 
 
 def run_merge(numbers: Sequence[int]) -> int:
-    """Uma de cada vez: a que falhar não muda nada e não impede as outras."""
     data_dir, owner = open_app()
-    code = 0
-    for number in dict.fromkeys(numbers):
-        try:
-            print(merge_one(data_dir, owner, number))
-        except ValueError as exc:
-            print(f"fnk-swarm: {exc}", file=sys.stderr)
-            code = 2
-    return code
+    return for_each(numbers, lambda n: merge_one(data_dir, owner, n))
 
 
 def merge_one(data_dir: Path, owner: str, number: int) -> str:
-    record = results.read(data_dir, owner, number)
-    if record is None:
-        raise ValueError(f"there is no instance {number}.")
+    record = read_record(data_dir, owner, number)
     if record.state in ("running", "limit"):
         raise ValueError(f"instance {number} has not finished its task. Run: fnk-swarm wait {number}")
     tree = tree_of(record)

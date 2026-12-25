@@ -146,6 +146,31 @@ def test_folder_of_a_crashed_app_is_removed_later(tmp_path):
     assert {p.name for p in results_dir(tmp_path).iterdir()} == {"recent", "new"}
 
 
+async def test_an_idle_open_app_is_not_taken_for_a_crashed_one(board_app, tmp_path, monkeypatch):
+    """Um app parado há dias não grava nada: o próximo que abria apagava a pasta dele, e os comandos paravam."""
+    monkeypatch.setattr("fnk_swarm.app.RESUME_CHECK_SECONDS", 0.05)
+    app, data = board_app(), tmp_path / "data"
+    async with app.run_test(size=WIDE):
+        await app.add_session(title="api", worktree=False)
+        folder, past = results_dir(data) / app.app_id, time.time() - results.STALE_SECONDS - 60
+        for path in (*folder.iterdir(), folder):
+            os.utime(path, (past, past))
+        await until(lambda: folder.stat().st_mtime > past + 60, 5)
+        results.open_board(data, "outro")
+        assert record_of(app).name == "api"
+
+
+def test_result_and_merge_say_that_the_app_is_closing(tmp_path, monkeypatch):
+    monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app")
+    for command in ("result", "merge"):
+        results.open_board(tmp_path, "app")
+        assert cli(command, "1") == (2, "fnk-swarm: there is no instance 1.\n")
+        with monkeypatch.context() as patch:  # fecha entre a abertura do comando e a leitura
+            patch.setattr(results, "read", lambda *_: results.close_board(tmp_path, "app"))
+            assert cli(command, "1") == (2, "fnk-swarm: no FNK Swarm is running in this folder.\n")
+
+
 def test_usage_ignores_invalid_values():
     assert results.read_usage({"usage": {"input_tokens": 3, "output_tokens": "x"}}) == {
         "input_tokens": 3, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}

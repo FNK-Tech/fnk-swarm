@@ -104,6 +104,8 @@
     estado mais novo e sem travar a tela; a resposta ao pedido espera o estado que veio antes dela.
   - Ao fechar, `<app>.closed` aparece ao lado da pasta antes de o primeiro arquivo sumir. Leia primeiro e confira
     `is_open` depois, nunca ao contrário.
+- A pasta de um app que caiu some quando outro abre, depois de 24 h. Um app aberto e parado renova a data da dele a
+  cada 15 s (`keep_open`), ou perderia os comandos e o arquivo do `--settings`.
 - `result` e `wait` mostram também pasta, branch e arquivos ainda não trazidos (`worktree.changes`), calculados pelo
   comando na hora. Sem isso, o Orquestrador gastava comandos procurando o worktree.
 - `wait --any` volta quando a primeira terminar; sem números, olha só as que estão trabalhando.

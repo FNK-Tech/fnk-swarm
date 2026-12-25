@@ -31,7 +31,7 @@ from fnk_swarm.core.paths import ensure_data_dir, results_dir
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 MAX_CHANGES = 30  # arquivos listados por instância
 SUMMARY_CHARS = 1500  # resumo padrão de `fnk-swarm result`
-# App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo.
+# App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo sem `keep_open`.
 STALE_SECONDS = 24 * 60 * 60
 CLOSED = ".closed"  # `<app>.closed`, ao lado da pasta do app
 RETRY_SECONDS = 0.01
@@ -208,6 +208,12 @@ def open_board(data_dir: Path, app_id: str) -> None:
             if time.time() - newest > STALE_SECONDS:
                 _remove(old)
     ensure_data_dir(_folder(data_dir, app_id))
+
+
+def keep_open(data_dir: Path, app_id: str) -> None:
+    """Renova a data da pasta. Um app aberto pode passar dias sem gravar nada, e outro que abrisse a apagaria."""
+    with suppress(OSError):
+        os.utime(_folder(data_dir, app_id))
 
 
 def close_board(data_dir: Path, app_id: str) -> None:

@@ -296,6 +296,8 @@ class FnkSwarmApp(App[None]):
             await self.start_orchestrator()
         if polls:
             self.set_interval(SPAWN_POLL_SECONDS, self.drain_spawn_queue)
+            # Tão curto quanto o de baixo porque o computador pode ter passado dias dormindo.
+            self.set_interval(RESUME_CHECK_SECONDS, lambda: results.keep_open(self.settings.data_dir, self.app_id))
         self.set_interval(RESUME_CHECK_SECONDS, self.resume_due)
         self._start_update_check()
 
