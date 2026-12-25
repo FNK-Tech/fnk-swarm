@@ -8,7 +8,8 @@ import json
 import pytest
 from textual.widgets import Input
 
-from fnk_swarm.app import FnkSwarmApp, main
+from fnk_swarm.app import FnkSwarmApp
+from fnk_swarm.cli import main
 from fnk_swarm.core import spawn
 from fnk_swarm.core.config import AppConfig, Settings, load_config
 from fnk_swarm.core.i18n import command_rules, LANGUAGES, default_orchestrator_prompt, t

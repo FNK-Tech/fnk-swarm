@@ -24,7 +24,7 @@
 - [x] `core/storage.py` (SQLite) com testes; ainda não plugado na UI
 - [x] Paleta estrita de 7 cores com teste contra hex estranho; banner com o lockup ◆ FNK
 - [x] CI em matriz ubuntu/windows/macos; `.gitattributes` com LF
-- [x] Clone de trabalho no Windows (`C:\Users\Erick\Desktop\repositorios\fnk-tech\fnk-swarm`)
+- [x] Clone de trabalho no Windows
 
 ## Fase 0.7: agents-only, Settings, Orquestrador e 9 idiomas (concluída)
 - [x] Remover chat via API (`core/providers.py`, seção CHATS, MockProvider)
@@ -49,7 +49,6 @@
 - [x] Zero-config (detecta claude/opencode/codex/gemini/aider) e aviso no banner sem agentes
 - [x] `scripts/install.sh` e `scripts/install.ps1`; logo `assets/logo.svg` (selo FNK); README em pt + 8 idiomas
 - [x] CI: `uv build` + `uv tool install` do wheel + `fnk-swarm --version` fora do repo
-- [ ] Tornar o repositório público (os instaladores e o `uv tool install git+https` dependem disso)
 
 ## Fase 0.9.1: logo nas sessões, deletar e criar com nome (concluída)
 - [x] `SessionLogo` no topo da saída de toda sessão (antes do "pronto" e do prompt inicial)
@@ -75,7 +74,7 @@
 - [x] Guiado com envio automático às instâncias (Settings, desligado por padrão)
 - [x] Campo de tarefa de várias linhas: colar texto longo sem perder nada
 - [ ] Listar e limpar worktrees antigos
-- [ ] Devolver ao Orquestrador o resultado das instâncias
+- [x] Devolver ao Orquestrador o resultado das instâncias (`fnk-swarm wait` e `result`)
 - [ ] `Esc` também parar uma vez que o Claude iniciou sozinho
 - [ ] Testar de verdade em Windows e macOS, e com OpenCode/Codex/Gemini/Aider
 
@@ -92,6 +91,18 @@
 - [x] `fnk-swarm stop`; `fnk-swarm delete` de um terminal avulso; `Ctrl+W` confirma
 - [ ] Windows nativo (hoje fechar o app ainda encerra os agentes)
 - [ ] Guardar as sessões em disco para sobreviver a reinício da máquina
+
+## Fase 0.9.7: mais leve, mais rápido e pronto para o público
+- [x] Comandos `fnk-swarm` sem carregar o Textual (de 3,5 s para 0,5 s no Windows)
+- [x] Contexto leve para o Claude, com `--full` e `--mcp` por instância; medição em `docs/plans/custo-swarm.md`
+- [x] Permissões das instâncias nas Settings, e aviso do que foi recusado
+- [x] `SECURITY.md`, `CHANGELOG.md`, modelos de issue e PR, `release.yml` e captura de tela nos 9 READMEs
+- [x] Repositório público (desde 11/12/2026): os instaladores e o `uv tool install git+https` dependem disso
+- [x] Um app aberto e parado há mais de 24 h não perde mais a pasta de resultados quando outro abre
+- [ ] No GitHub: relato privado de falhas (o `SECURITY.md` aponta para ele), descrição do repositório e proteção do `main`
+- [ ] Lançar a v0.1.0 (passos em `docs/dev/distribuicao.md`)
+- [ ] Ver o classificador do modo `auto` recusar uma ação, e conferir se ela aparece no painel e no `result`
+- [ ] Testar as permissões com Codex e Gemini de verdade (hoje só seguem a documentação)
 
 ## Fase 1: agentes mais ricos (antigo "providers reais")
 - [ ] Continuidade de sessão para OpenCode/Codex (hoje só o Claude continua o contexto)

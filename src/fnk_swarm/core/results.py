@@ -14,18 +14,16 @@ O app grava enquanto o comando lê, e um `wait` errado faz o Orquestrador seguir
 from __future__ import annotations
 
 import json
+import os
 import re
-import shutil
 import threading
 import time
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
-from uuid import uuid4
-
-from rich.cells import cell_len
 
 from fnk_swarm.core.limits import clock
 from fnk_swarm.core.paths import ensure_data_dir, results_dir
@@ -33,7 +31,7 @@ from fnk_swarm.core.paths import ensure_data_dir, results_dir
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 MAX_CHANGES = 30  # arquivos listados por instância
 SUMMARY_CHARS = 1500  # resumo padrão de `fnk-swarm result`
-# App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo.
+# App que caiu sem apagar a pasta: some quando outro app abre, depois deste tempo sem `keep_open`.
 STALE_SECONDS = 24 * 60 * 60
 CLOSED = ".closed"  # `<app>.closed`, ao lado da pasta do app
 RETRY_SECONDS = 0.01
@@ -51,6 +49,15 @@ class TurnResult:
     text: str
     usage: Mapping[str, int] = field(default_factory=dict)
     resets_at: float | None = None  # só com `limit`: quando o uso libera, se o agente informou
+    denied: str = ""  # ferramentas recusadas por falta de permissão: "Bash ×2, Write"
+
+
+def read_denied(event: Mapping[str, Any]) -> str:
+    """O que o CLI recusou nesta vez porque precisaria da aprovação de alguém."""
+    raw = event.get("permission_denials")
+    names = [d.get("tool_name") for d in raw if isinstance(d, dict)] if isinstance(raw, list) else []
+    counts = Counter(name for name in names if isinstance(name, str))
+    return ", ".join(f"{name} ×{n}" if n > 1 else name for name, n in counts.items())
 
 
 def read_usage(event: Mapping[str, Any]) -> dict[str, int]:
@@ -75,6 +82,7 @@ class Record:
     total_usage: Mapping[str, int] = field(default_factory=dict)  # de todas as vezes
     cost: float = 0.0
     tree: Mapping[str, str] | None = None  # worktree: path, branch, base e repo; None = pasta atual
+    denied: str = ""  # como em `TurnResult`
     updated_at: float = field(default_factory=time.time)
 
     @classmethod
@@ -163,7 +171,7 @@ def _retry() -> None:
 
 
 def write_json(path: Path, data: object) -> None:
-    tmp = path.with_name(f"{path.name}.{uuid4().hex[:8]}.tmp")
+    tmp = path.with_name(f"{path.name}.{os.urandom(4).hex()}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     _store(path, tmp)
 
@@ -177,6 +185,8 @@ def _remove(folder: Path) -> None:
 
     No Windows a pasta fica, com a marca, se alguém está lendo: o próximo app a apaga.
     """
+    import shutil
+
     with suppress(OSError):
         _closed(folder).touch()
     shutil.rmtree(folder, ignore_errors=True)
@@ -198,6 +208,12 @@ def open_board(data_dir: Path, app_id: str) -> None:
             if time.time() - newest > STALE_SECONDS:
                 _remove(old)
     ensure_data_dir(_folder(data_dir, app_id))
+
+
+def keep_open(data_dir: Path, app_id: str) -> None:
+    """Renova a data da pasta. Um app aberto pode passar dias sem gravar nada, e outro que abrisse a apagaria."""
+    with suppress(OSError):
+        os.utime(_folder(data_dir, app_id))
 
 
 def close_board(data_dir: Path, app_id: str) -> None:
@@ -260,7 +276,7 @@ def wait_reply(data_dir: Path, app_id: str, request_id: str, timeout: float = 15
 
 
 def wait(data_dir: Path, app_id: str, numbers: Sequence[int] = (), *, timeout: float,
-         poll: float = 0.5, first: bool = False) -> tuple[dict[int, Record | None], bool]:
+         poll: float = 0.2, first: bool = False) -> tuple[dict[int, Record | None], bool]:
     """Espera as instâncias (todas, sem `numbers`) saírem de `running`.
 
     Com `first`, basta uma terminar; sem `numbers`, olha só as que estão trabalhando. Devolve o último
@@ -305,6 +321,8 @@ def read_costs(data_dir: Path, app_id: str) -> list[Spent]:
 
 def render_costs(rows: Sequence[Spent]) -> str:
     """Tabela alinhada pela largura visual (nomes podem ser CJK)."""
+    from rich.cells import cell_len
+
     total = Spent("total", {k: sum(r.usage.get(k, 0) for r in rows) for k in USAGE_FIELDS},
                   sum(r.cost for r in rows))
     table = [["session", "input", "output", "cache write", "cache read", "cost"]]
@@ -352,6 +370,9 @@ def render(record: Record, *, full: bool = False, changes: Sequence[str] | None 
     if changes is not None:
         more = f" (+{len(changes) - MAX_CHANGES} more)" if len(changes) > MAX_CHANGES else ""
         heading += f"\nchanges not merged yet: {', '.join(changes[:MAX_CHANGES]) or 'none'}{more}"
+    if record.denied:
+        heading += (f"\nrefused for lack of permission: {record.denied}. "
+                    "Only the user can allow it, in the app's Settings")
     if not record.text.strip():
         return heading
     text = record.text.strip()

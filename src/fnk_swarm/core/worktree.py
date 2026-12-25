@@ -120,11 +120,12 @@ def create(cwd: Path, data_dir: Path | None, name: str) -> Worktree:
     base = head.stdout.strip()
 
     digest = hashlib.sha256(str(repo).encode("utf-8", "replace")).hexdigest()[:8]
-    parent = worktrees_dir(data_dir).resolve() / f"{slugify(repo.name)}-{digest}"
     slug = slugify(name)
     with _create_lock:
         try:
             ensure_data_dir(data_dir)
+            # Só resolve o que já existe: se a pasta surge no meio, o Windows devolve `\\?\C:\...`, que o git recusa.
+            parent = ensure_data_dir(worktrees_dir(data_dir)).resolve() / f"{slugify(repo.name)}-{digest}"
             ensure_data_dir(parent)
         except OSError as exc:
             raise WorktreeError("failed", str(exc)) from exc

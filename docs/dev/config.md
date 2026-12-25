@@ -16,7 +16,8 @@
 | `token_saver_agents` | lista de nomes de agentes que recebem a regra de economia; inválida → `[]` | `[]` (desligado) |
 | `ponytail_agents` | lista de nomes de agentes cujas instâncias recebem a regra do Ponytail; inválida → `[]` | `[]` (desligado) |
 | `share_context` | bool (sessões do Claude partem de um contexto inicial comum) | `true` |
-| `lean_orchestrator` | bool (Orquestrador do Claude sem MCP, skills nem CLAUDE.md) | `false` |
+| `light_context` | bool (sessões do Claude só com as ferramentas essenciais; `fnk-swarm new --full` ignora) | `true` |
+| `permissions` | `auto` \| `edits` \| `agent`: o que as instâncias fazem sem perguntar (`docs/dev/agentes.md`) | `"auto"` |
 | `orchestrator_mode` | `guided` \| `autonomous` | `"guided"` |
 | `orchestrator_prompt` | regra enviada junto com o pedido do usuário; texto livre; vazio → padrão do i18n para (idioma, modo) | padrão `guided` em `en` |
 

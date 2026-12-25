@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
+import shlex
 import string
 
 import pytest
 from rich.cells import cell_len
 
+from fnk_swarm.cli import build_parser
 from fnk_swarm.core.i18n import (
     KEYS,
     LANGUAGE_LABELS,
@@ -68,16 +70,14 @@ def test_portuguese_orchestrator_prompts_match_spec():
         "Você é o orquestrador desta sessão do FNK Swarm: você lê e coordena, e as instâncias fazem as "
         "mudanças. Não edite, crie nem apague arquivos você mesmo. Aja apenas sobre o que o usuário pedir e, "
         "se o pedido não estiver claro, pergunte antes. Se o pedido só exigir ler, explicar ou planejar, faça "
-        "você mesmo e responda. Se exigir mudanças, entregue o trabalho a instâncias, criadas com o comando "
-        "'fnk-swarm new --name <nome> --prompt <instrucao>', que mostra o número da instância. "
-        "Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'."
+        "você mesmo e responda. Se exigir mudanças, entregue o trabalho a instâncias. Só apague instâncias quando o usuário pedir, com o comando 'fnk-swarm delete <numero>'."
     )
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_autonomous_prompt_teaches_new_and_delete(lang):
+def test_autonomous_prompt_teaches_delete_and_leaves_new_to_the_command_rules(lang):
     prompt = default_orchestrator_prompt(lang, "autonomous")
-    assert re.search(r"'fnk-swarm new --name <[^>]+> --prompt <[^>]+>'", prompt)
+    assert "fnk-swarm new" not in prompt
     assert re.search(r"'fnk-swarm delete <[^>]+>'", prompt) and "spawn" not in prompt
     assert re.search(r"FNK[ -]Swarm", prompt)  # alemão: "FNK-Swarm-Sitzung"
     assert default_orchestrator_prompt(lang, "guided") != prompt
@@ -86,10 +86,19 @@ def test_autonomous_prompt_teaches_new_and_delete(lang):
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_command_rules_teach_the_real_commands(lang):
     guided, autonomous = command_rules(lang, "guided"), command_rules(lang, "autonomous")
-    for command in ("result", "wait"):
-        assert f"'fnk-swarm {command} <" in guided and f"'fnk-swarm {command} <" in autonomous
-    assert "'fnk-swarm send <" in autonomous and "fnk-swarm send" not in guided
-    assert "~/.claude" in guided and "--full" in guided
+    for rule in (guided, autonomous):
+        assert "'fnk-swarm result <" in rule and "'fnk-swarm wait'" in rule and "600000" in rule
+        assert "~/.claude" in rule and "--full" in rule
+    assert "'fnk-swarm send <" in autonomous and "fnk-swarm send" not in guided and "fnk-swarm new" not in guided
+    # O que a regra manda digitar é o que o comando aceita, e o texto chega por um heredoc sem expansão.
+    line, prompt, end, wait = autonomous[autonomous.index("fnk-swarm new --name"):].splitlines()[:4]
+    line, heredoc = line.split(" <<")
+    args = build_parser().parse_args([a for a in shlex.split(line)[1:] if a not in ("--prompt", "-")])
+    assert args.command == "new" and args.name and line.endswith("--prompt -")
+    assert (heredoc, end, wait) == ("'EOF'", "EOF", "fnk-swarm wait") and prompt.startswith("<")
+    commands = set(re.findall(r"fnk-swarm ([a-z]+)", autonomous))
+    assert commands == {"new", "wait", "send", "result", "merge", "resume"}
+    assert "'--mcp <" in autonomous and "'--mcp <" not in command_rules(lang, "autonomous", light=False)
 
 
 def test_prompts_are_actually_translated():
@@ -120,7 +129,7 @@ def test_guided_prompt_asks_for_isolated_text_blocks(lang):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-@pytest.mark.parametrize("mode,other,count", [("guided", "autonomous", 2), ("autonomous", "guided", 3)])
+@pytest.mark.parametrize("mode,other,count", [("guided", "autonomous", 2), ("autonomous", "guided", 4)])
 def test_old_defaults_are_still_recognized(lang, mode, other, count):
     current = default_orchestrator_prompt(lang, mode)
     assert is_default_prompt(current, lang, mode)

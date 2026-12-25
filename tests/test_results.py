@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from fnk_swarm.app import FnkSwarmApp, main
+from fnk_swarm.app import FnkSwarmApp
+from fnk_swarm.cli import main
 from fnk_swarm.core import results, spawn
 from fnk_swarm.core.config import Settings
 from fnk_swarm.core.paths import results_dir
@@ -145,6 +146,31 @@ def test_folder_of_a_crashed_app_is_removed_later(tmp_path):
     assert {p.name for p in results_dir(tmp_path).iterdir()} == {"recent", "new"}
 
 
+async def test_an_idle_open_app_is_not_taken_for_a_crashed_one(board_app, tmp_path, monkeypatch):
+    """Um app parado há dias não grava nada: o próximo que abria apagava a pasta dele, e os comandos paravam."""
+    monkeypatch.setattr("fnk_swarm.app.RESUME_CHECK_SECONDS", 0.05)
+    app, data = board_app(), tmp_path / "data"
+    async with app.run_test(size=WIDE):
+        await app.add_session(title="api", worktree=False)
+        folder, past = results_dir(data) / app.app_id, time.time() - results.STALE_SECONDS - 60
+        for path in (*folder.iterdir(), folder):
+            os.utime(path, (past, past))
+        await until(lambda: folder.stat().st_mtime > past + 60, 5)
+        results.open_board(data, "outro")
+        assert record_of(app).name == "api"
+
+
+def test_result_and_merge_say_that_the_app_is_closing(tmp_path, monkeypatch):
+    monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app")
+    for command in ("result", "merge"):
+        results.open_board(tmp_path, "app")
+        assert cli(command, "1") == (2, "fnk-swarm: there is no instance 1.\n")
+        with monkeypatch.context() as patch:  # fecha entre a abertura do comando e a leitura
+            patch.setattr(results, "read", lambda *_: results.close_board(tmp_path, "app"))
+            assert cli(command, "1") == (2, "fnk-swarm: no FNK Swarm is running in this folder.\n")
+
+
 def test_usage_ignores_invalid_values():
     assert results.read_usage({"usage": {"input_tokens": 3, "output_tokens": "x"}}) == {
         "input_tokens": 3, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
@@ -192,6 +218,29 @@ def test_wait_any_returns_with_the_first_one(tmp_path, monkeypatch):
     monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
     monkeypatch.setenv(spawn.OWNER_ENV, "app")
     assert cli("wait", "--any") == (0, "no instance is running.\n")
+
+
+def test_wait_without_numbers_prints_only_the_new_answers(tmp_path, monkeypatch):
+    monkeypatch.setenv("FNK_SWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv(spawn.OWNER_ENV, "app")
+    results.open_board(tmp_path, "app")
+    results.publish(tmp_path, "app", Record(1, "n1", "claude", "ok", text="resposta antiga",
+                                            updated_at=time.time() - 3600))
+    publish(tmp_path, 2, "running")
+    publish(tmp_path, 3, "error", "falhou logo ao começar")
+    threading.Timer(0.3, publish, (tmp_path, 2, "ok", "resposta nova")).start()
+    code, text = cli("wait", "--timeout", "10")
+    assert code == 0 and "resposta nova" in text and "falhou logo" in text  # a 3 acabou antes do `wait`
+    assert "resposta antiga" not in text and "## 1 · n1 (claude): done" in text
+    assert "resposta antiga" in cli("wait", "1")[1]  # pedida pelo número
+    monkeypatch.setattr("fnk_swarm.cli.RECENT_SECONDS", 0)
+    assert "resposta antiga" in cli("wait")[1]  # nenhuma novidade: mostra tudo
+
+
+def test_refused_tools_are_counted():
+    denied = [{"tool_name": "Bash"}, {"tool_name": "Write"}, {"tool_name": "Bash"}, {"tool_name": 3}, "x"]
+    assert results.read_denied({"permission_denials": denied}) == "Bash ×2, Write"
+    assert results.read_denied({}) == results.read_denied({"permission_denials": "x"}) == ""
 
 
 def test_wait_ends_if_the_app_closes(tmp_path):
@@ -473,6 +522,22 @@ async def test_result_tells_where_the_work_is_and_merge_brings_it(board_app, rep
         code, text = await asyncio.to_thread(cli, "merge", "2")
         assert code == 2 and "nothing to merge" in text
         assert (await asyncio.to_thread(cli, "merge", "9"))[0] == 2
+
+
+async def test_merge_brings_several_and_one_failure_does_not_stop_the_others(board_app, repo):  # noqa: F811
+    app = board_app("fake")
+    app.cwd = repo
+    async with app.run_test(size=WIDE):
+        for name in ("a", "b", "c"):
+            await asyncio.to_thread(cli, "new", "--name", name, "--prompt", "oi")
+        await asyncio.to_thread(cli, "wait")
+        for session in app.instances:
+            name = "igual.txt" if session.title in "ab" else "c.txt"
+            (session.worktree.path / name).write_text(session.title, encoding="utf-8")
+        code, text = await asyncio.to_thread(cli, "merge", "1", "2", "3", "1")
+        assert code == 2 and "merged instance 1 · a" in text and "merged instance 3 · c" in text
+        assert text.count("conflict") == 1 and text.count("merged instance 1") == 1
+        assert (repo / "igual.txt").read_text(encoding="utf-8") == "a" and (repo / "c.txt").exists()
 
 
 def test_long_list_of_changes_is_cut():

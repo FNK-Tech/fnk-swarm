@@ -35,7 +35,7 @@ from fnk_swarm.core.limits import LimitWatch
 from fnk_swarm.core.live import Event, LiveAgent, Turn, result_text
 from fnk_swarm.core.models import Message, Role, Session, SessionStatus
 from fnk_swarm.core.prompts import extract_code_blocks, with_rule
-from fnk_swarm.core.results import TurnResult, read_usage
+from fnk_swarm.core.results import TurnResult, read_denied, read_usage
 from fnk_swarm.core.shared import Seed
 from fnk_swarm.core.slash import parse_local
 from fnk_swarm.core.stream import (
@@ -774,14 +774,16 @@ class AgentPanel(Vertical):
                 self._live_reply = None  # o que vier agora já é de outra vez
 
     def _read_result(self, event: Event) -> TurnResult:
-        text, usage = result_text(event), read_usage(event)
+        text, usage, denied = result_text(event), read_usage(event), read_denied(event)
         self._count(usage, event.get("total_cost_usd"))
+        if denied and self.rule is None:  # o Orquestrador só lê e coordena: recusar é o esperado
+            self._error(tr(self, "terminal.denied", tools=denied))
         if not event.get("is_error"):
             self._limit.clear()
-            return TurnResult("ok", text, usage)
+            return TurnResult("ok", text, usage, denied=denied)
         if self._limit.hit(text):
-            return TurnResult("limit", text, usage, self._limit.resets_at(text))
-        return TurnResult("error", text, usage)
+            return TurnResult("limit", text, usage, self._limit.resets_at(text), denied)
+        return TurnResult("error", text, usage, denied=denied)
 
     def _count(self, usage: Mapping[str, int], total: object) -> None:
         self.session.usage.update(usage)

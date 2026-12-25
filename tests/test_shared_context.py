@@ -35,6 +35,7 @@ def conversations(store: Path) -> list[list[str]]:
 
 
 def forks_app(tmp_path, cwd, agent=FORKS, **config) -> FnkSwarmApp:
+    config = {"light_context": False, **config}  # tudo carregado: o Orquestrador divide a semente das instâncias
     return FnkSwarmApp(Settings(data_dir=tmp_path / "data"), make_config(default_agent=agent.name, **config),
                        agents=(agent, LIVE), cwd=cwd, poll_spawn=True)
 
@@ -62,13 +63,30 @@ async def test_sessions_fork_one_seed_and_worktrees_skip_repeated_instructions(t
         assert firsts == [SEED_PROMPT] * 4  # a semente e três bifurcações: uma semente só
         assert all("--fork-session" in r for r in replies)
         assert "-fork.json" in replies[0] and "--settings" not in replies[2]
-        settings = json.loads(Path(app.panel_for(one).fork_options[1]).read_text(encoding="utf-8"))
+        options = app.panel_for(one).fork_options
+        settings = json.loads(Path(options[options.index("--settings") + 1]).read_text(encoding="utf-8"))
         assert settings == {"claudeMdExcludes": [(one.worktree.path / "CLAUDE.md").as_posix()]}
         reply = await run(app, one, "recall")  # mesma conversa, mesmo processo
         assert SEED_PROMPT in reply and "um" in reply and "dois" not in reply
         app.panel_for(one)._retire_live()
         assert "--resume" in await run(app, one, "de novo")  # retoma a própria conversa, não a semente
         assert len(conversations(store)) == 4
+
+
+async def test_light_instances_share_a_seed_of_their_own(tmp_path, store, repo):  # noqa: F811
+    app = forks_app(tmp_path, repo, auto_start_orchestrator=True, light_context=True)
+    async with app.run_test(size=WIDE):
+        assert "--fork-session" not in await run(app, app.orchestrator, "oi")  # o contexto dele é outro, e pequeno
+        assert SEED_PROMPT not in [c[0] for c in conversations(store)]
+        one, two = await app.add_session(title="a", prompt="um"), await app.add_session(title="b", prompt="dois")
+        await until(lambda: all(s.runs == 1 and not s.is_busy for s in (one, two)))
+        for session in (one, two):
+            assert "--fork-session" in (reply := app.panel_for(session).last_reply())
+            assert "--tools Bash,Read,Edit" in reply
+        assert [c[0] for c in conversations(store)].count(SEED_PROMPT) == 3  # a semente e as duas bifurcações
+        full = await app.add_session(title="c", light=False)
+        assert "--tools" not in await run(app, full, "três")
+        assert [c[0] for c in conversations(store)].count(SEED_PROMPT) == 5  # outro contexto, outra semente
 
 
 async def test_lost_seed_falls_back_to_a_common_start(tmp_path, store):

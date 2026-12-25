@@ -89,15 +89,15 @@ class SharedContext:
         self._tasks: dict[tuple[str, ...], asyncio.Task[Seed | None]] = {}
 
     async def get(self, argv: Callable[[str], Sequence[str]], cwd: Path,
-                  env: Mapping[str, str] | None = None, model: str = "") -> Seed | None:
+                  env: Mapping[str, str] | None = None, profile: str = "") -> Seed | None:
         """Semente válida para `cwd`, criada se preciso; None = siga sem ela.
 
-        O cache do provedor é separado por modelo: cada `model` tem a sua.
+        O cache do provedor é separado por modelo e por lista de ferramentas: cada `profile` tem a sua.
 
         `argv(sessão)` é a linha de comando de uma conversa nova. Quem chega durante a criação espera
         a mesma; um chamador cancelado não a interrompe.
         """
-        key = (str(cwd), await asyncio.to_thread(fingerprint, cwd), model)
+        key = (str(cwd), await asyncio.to_thread(fingerprint, cwd), profile)
         seed = self._seeds.get(key)
         if seed is not None and seed.fresh:
             seed.used_at = time.monotonic()

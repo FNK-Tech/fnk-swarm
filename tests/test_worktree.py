@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -99,6 +100,17 @@ def test_create_and_collision(repo, data):
     git(repo, "branch", "fnk/api-nova-3")  # só a branch
     (one.path.parent / "api-nova-4").mkdir()  # só a pasta
     assert wt.create(repo, data, "api nova").branch == "fnk/api-nova-5"
+
+
+def test_first_instances_created_at_the_same_time(repo, tmp_path):
+    """Com a pasta de dados ainda por criar, uma delas falhava no Windows e ia trabalhar na pasta do usuário."""
+    for turn in range(3):
+        with ThreadPoolExecutor(4) as pool:
+            trees = list(pool.map(lambda _: wt.create(repo, tmp_path / f"data{turn}", "api"), range(4)))
+        assert sorted(tree.path.name for tree in trees) == ["api", "api-2", "api-3", "api-4"]
+        for tree in trees:
+            assert (tree.path / ".git").is_file() and "?" not in str(tree.path)
+            assert wt.remove(tree) == wt.Removal(True, True)
 
 
 def test_subfolder_is_kept_when_it_exists(repo, data):

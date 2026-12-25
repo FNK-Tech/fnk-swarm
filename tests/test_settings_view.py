@@ -102,7 +102,8 @@ async def test_restore_resets_every_field_only_after_save(tmp_path, monkeypatch,
         view.query_one("#set-autostart", Switch).value = False
         view.query_one("#set-updates", Switch).value = False
         view.query_one("#set-share", Switch).value = False
-        view.query_one("#set-lean", Switch).value = True
+        view.query_one("#set-light", Switch).value = False
+        view.query_one("#set-permissions", Select).value = "edits"
         view.query_one("#set-autosend", Switch).value = True
         view.saver_switches["fake"].value = True
         view.ponytail_switches["fake"].value = True

@@ -4,8 +4,9 @@
 src/fnk_swarm/
 ├── __init__.py        # só __version__ (não importa Textual)
 ├── __main__.py        # python -m fnk_swarm
-├── app.py             # main() + CLI `spawn` + FnkSwarmApp: sessões, foco, bindings,
-│                      # breakpoints, idioma (relabel), acento ao vivo, fila de spawn
+├── cli.py             # main() e os comandos (`new`, `wait`, `merge`...), sem importar o Textual
+├── app.py             # FnkSwarmApp: sessões, foco, bindings, breakpoints, idioma (relabel),
+│                      # acento ao vivo, fila de pedidos
 ├── background_host.py # processo de fundo: roda o app sem terminal (SocketDriver + Host)
 ├── attach.py          # cliente: repassa teclado e tela pelo socket (termios, só POSIX)
 ├── core/              # SEM imports de Textual: testável e reaproveitável
@@ -53,8 +54,11 @@ src/fnk_swarm/
 - `core/` nunca importa `textual`. Widgets se comunicam por `Message` do Textual
   (`Sidebar.SessionSelected`, `FolderTabs.Changed`, `AgentPanel.StatusChanged`,
   `SettingsView.Saved`) e o `app.py` faz o roteamento.
-- Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo,
-  `prompt_via`, e opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`).
+- O Orquestrador roda os comandos `fnk-swarm` a cada passo: `cli.py` não importa o Textual nem o `app.py` (só para
+  abrir a tela), e o que um único comando usa é importado dentro dele. Um teste em `tests/test_cli.py` confere. Com
+  tudo importado no topo, cada comando levava 3,5 s no Windows; assim, 0,5 s.
+- Agente novo = `AgentSpec` em `core/agents.py::KNOWN_AGENTS` (args do modo não interativo, `prompt_via`, e
+  opcionalmente `first_run_args`/`next_run_args`/`autonomous_args`, `light_args` e `edit_args`/`review_args`).
 - Execução em `@work(exclusive=True, group="run")` por painel; `Esc` cancela o grupo.
 - Depois de um `await`, o app pode estar saindo: os widgets somem um a um e, já no `exit()`, montar um novo
   levanta `MountError`. Antes de mexer neles, confira `FnkSwarmApp.leaving` ou, em vários passos, use

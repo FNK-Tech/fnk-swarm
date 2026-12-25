@@ -178,14 +178,19 @@ def clean_environment(work: Path) -> None:
     os.environ["PATH"] = os.pathsep.join((str(shim), os.environ.get("PATH", "")))
 
 
+def stamped(event: dict[str, Any], started: float) -> dict[str, Any]:
+    """O evento com o instante em que chegou, em segundos desde o começo da rodada."""
+    return {**event, "_at": round(time.monotonic() - started, 1)}
+
+
 async def run_solo(repo: Path, prompts: list[str], events: list, timeout: float, model: str) -> None:
     from fnk_swarm.core.agents import spec_for
     from fnk_swarm.core.live import LiveAgent
 
-    turn = 1
+    turn, started = 1, time.monotonic()
     argv = spec_for("claude").argv("", session=str(uuid4()))
     agent = LiveAgent([*argv, *(("--model", model) if model else ())], cwd=repo,
-                      on_event=lambda e, _t: events.append((SOLO, turn, e)), on_text=print)
+                      on_event=lambda e, _t: events.append((SOLO, turn, stamped(e, started))), on_text=print)
     await agent.start()
     try:
         for turn, prompt in enumerate(prompts, 1):
@@ -203,7 +208,7 @@ async def run_swarm(repo: Path, work: Path, prompts: list[str], events: list, ti
     from fnk_swarm.core.live import LiveAgent
     from fnk_swarm.core.paths import spawn_queue_dir
 
-    original = LiveAgent.__init__
+    original, started = LiveAgent.__init__, time.monotonic()
     names: dict[str, str] = {}
 
     def name_of(conversation: str) -> str:
@@ -222,7 +227,7 @@ async def run_swarm(repo: Path, work: Path, prompts: list[str], events: list, ti
         def on_event(event: dict, turn: object) -> None:
             who = name_of(conversation)
             done = sum(w == who and e.get("type") == "result" for w, _, e in events)
-            events.append((who, done + 1, event))
+            events.append((who, done + 1, stamped(event, started)))
             forward(event, turn)
 
         original(self, argv, on_event=on_event, **kwargs)
@@ -309,13 +314,14 @@ def bench(home: Path, label: str, who: str, task: str, index: int, args: argpars
     if who == "solo":
         replies[SOLO] = next((e.get("result") or "" for _, _, e in reversed(events)
                               if e.get("type") == "result"), "")
-    commands = [(s, n, b["name"], json.dumps(b["input"], ensure_ascii=False)[:400])
+    commands = [(s, n, b["name"], json.dumps(b["input"], ensure_ascii=False)[:400], e["_at"])
                 for s, n, e in events if e.get("type") == "assistant"
                 for b in e["message"].get("content") or () if b.get("type") == "tool_use"]
     run = {
         "label": label, "task": task, "who": who, "index": index, "seconds": seconds, "failure": failure,
         "config": args.config, "model": args.model, "at": time.time(), "rows": turn_rows(events),
         "checks": check_parts(roots) if task == "medium" else {}, "replies": replies, "commands": commands,
+        "timeline": [(e["_at"], s, n, e["type"]) for s, n, e in events if e.get("type") in ("assistant", "result")],
     }
     out = home / "runs" / label
     out.mkdir(parents=True, exist_ok=True)

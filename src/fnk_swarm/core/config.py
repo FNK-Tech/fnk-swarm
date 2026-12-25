@@ -20,8 +20,6 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from dotenv import load_dotenv
-
 from fnk_swarm.core.i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGES,
@@ -40,6 +38,8 @@ from fnk_swarm.core.paths import (
 
 ThemePreset = Literal["fnk-orange", "terminal-green", "arctic-white", "custom"]
 THEME_PRESET_NAMES: tuple[ThemePreset, ...] = get_args(ThemePreset)
+Permissions = Literal["auto", "edits", "agent"]
+PERMISSIONS: tuple[Permissions, ...] = get_args(Permissions)
 ORCHESTRATOR_MODES: tuple[OrchestratorMode, ...] = get_args(OrchestratorMode)
 
 # Cor de acento de cada preset (o preset "custom" usa `custom_accent`).
@@ -90,14 +90,24 @@ class Settings:
         return config_file(self.config_dir) if self.config_dir else None
 
 
+def _load_env(folder: Path) -> None:
+    """`<folder>/.env`, sem sobrescrever o ambiente. Sem o arquivo, nem importa o dotenv: os comandos
+    `fnk-swarm` rodam a cada passo do Orquestrador."""
+    path = folder / ".env"
+    if os.path.exists(path):  # não `is_file()`: pode ser um FIFO, que o dotenv lê (é como o 1Password o entrega)
+        from dotenv import load_dotenv
+
+        load_dotenv(path, override=False, encoding="utf-8")  # encoding explícito: Windows = cp1252
+
+
 def load_settings(cwd: Path | None = None) -> Settings:
     """Ambiente: `<cwd>/.env` (projeto de onde `fnk-swarm` foi chamado) e, como fallback,
     `<user_config_dir>/.env`. Nenhum dos dois sobrescreve variáveis já exportadas no shell."""
     cwd = cwd or Path.cwd()
-    load_dotenv(cwd / ".env", override=False, encoding="utf-8")  # encoding explícito: Windows = cp1252
+    _load_env(cwd)
     try:
         config_dir = resolve_config_dir(os.environ.get("FNK_SWARM_CONFIG_DIR") or None)
-        load_dotenv(config_dir / ".env", override=False, encoding="utf-8")
+        _load_env(config_dir)
         return Settings(
             data_dir=resolve_data_dir(os.environ.get("FNK_SWARM_DATA_DIR") or None),
             config_dir=config_dir,
@@ -120,8 +130,12 @@ class AppConfig:
     check_updates: bool = True
     # Sessões do Claude partem de um contexto inicial comum, pago uma vez (`core/shared.py`).
     share_context: bool = True
-    # Orquestrador sem MCP, skills nem as instruções do projeto (recebe só um resumo).
-    lean_orchestrator: bool = False
+    # Sessões do Claude só com as ferramentas essenciais, sem MCP nem skills; o Orquestrador, também sem as
+    # instruções do projeto (recebe um resumo). Uma instância pode pedir tudo (`fnk-swarm new --full`).
+    light_context: bool = True
+    # O que as instâncias fazem sem perguntar. `auto`: o agente revisa cada ação, ou o modo que o usuário já
+    # escolheu no CLI; `edits`: só editar arquivos na pasta delas; `agent`: nada além do configurado no CLI.
+    permissions: Permissions = "auto"
     token_saver_agents: tuple[str, ...] = ()  # agentes que recebem a regra de economia; vazio = desligado
     ponytail_agents: tuple[str, ...] = ()  # agentes cujas instâncias recebem a regra do Ponytail
     orchestrator_mode: OrchestratorMode = "guided"
@@ -182,7 +196,8 @@ class AppConfig:
         agent = raw.get("default_agent")
         auto = raw.get("auto_start_orchestrator")
         updates = raw.get("check_updates")
-        share, lean = raw.get("share_context"), raw.get("lean_orchestrator")
+        share, light = raw.get("share_context"), raw.get("light_context")
+        permissions = raw.get("permissions")
         mode = raw.get("orchestrator_mode")
         auto_send = raw.get("guided_auto_send")
         prompt = raw.get("orchestrator_prompt")
@@ -195,7 +210,8 @@ class AppConfig:
             auto_start_orchestrator=auto if isinstance(auto, bool) else d.auto_start_orchestrator,
             check_updates=updates if isinstance(updates, bool) else d.check_updates,
             share_context=share if isinstance(share, bool) else d.share_context,
-            lean_orchestrator=lean if isinstance(lean, bool) else d.lean_orchestrator,
+            light_context=light if isinstance(light, bool) else d.light_context,
+            permissions=permissions if permissions in PERMISSIONS else d.permissions,
             token_saver_agents=_agent_names(raw.get("token_saver_agents")),
             ponytail_agents=_agent_names(raw.get("ponytail_agents")),
             orchestrator_mode=mode if mode in ORCHESTRATOR_MODES else d.orchestrator_mode,

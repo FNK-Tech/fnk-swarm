@@ -20,6 +20,8 @@ Made by [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 
 🌐 [Português](README.md) · **English** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="FNK Swarm in a terminal: the Orchestrator split the work between two instances, and a third one is still running" width="900">
+
 </div>
 
 ---
@@ -48,12 +50,14 @@ Made by [FNK Tech](https://fnktech.com.br) · *do on-premises até a nuvem.*
 ## Requirements
 
 - At least one agent CLI on your `PATH`:
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code), up to date (`claude update`)
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI or Aider
 - [uv](https://docs.astral.sh/uv/). The installers below set it up for you, and it provides
   Python 3.12+ automatically.
+- [Git](https://git-scm.com/downloads), for the installation and the worktrees. On Windows, Claude Code also
+  uses the Bash that comes with Git for Windows.
 - On Windows, use [Windows Terminal](https://aka.ms/terminal). The legacy console draws block
   and CJK characters poorly.
 
@@ -124,11 +128,11 @@ exported in your shell always win.
 To queue an instance from a script or from the Orchestrator:
 
 ```bash
-fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "Implement JWT login in src/auth" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -138,7 +142,7 @@ fnk-swarm stop [--all]
 
 The Orchestrator uses the same commands: `new` answers with the instance number, `send` gives it another
 task, `wait` waits for it to finish and brings the result, `result` shows the last answer and `cost` adds up
-tokens and cost per session (only Claude Code reports them today). `--model` and `--mcp none` make simple
+tokens and cost per session (only Claude Code reports them today). `--model haiku` makes simple
 tasks cheaper. When the usage limit runs out, a Claude instance pauses and resumes the same conversation
 once it resets, or with `resume`.
 
@@ -146,10 +150,20 @@ once it resets, or with `resume`.
 instance finishes. `merge` brings the changes of an instance to your folder, without committing; if there is a
 conflict, nothing changes. To remove the worktree afterwards, use git: `delete` keeps folders with changes.
 
+**Light context.** Claude Code sessions start with only files, shell, web and the project's instructions, to spend
+fewer tokens. If a task needs skills, subagents or MCP servers, choose the full context when you create the
+instance, or use `--full`. You can change the default in Settings.
+
 Instances are numbered in the sidebar, and you can refer to the number in your requests. `delete` applies
 to the app of the folder you run it in, and it keeps any worktree with pending work. In
 Guided mode, the automatic sending option in Settings lets the Orchestrator send messages to the
 instances on its own, with the full text on screen. Claude Code steps (tools and files) show up live.
+
+**What instances may do.** They work without a terminal to ask you, so the CLI refuses anything that would need
+confirmation. By default, Claude Code runs in its auto mode, where a classifier reviews each action (or in the mode you
+already chose in it), and Codex and Gemini may edit files in the instance's folder. In Settings you can limit them to
+file edits, or allow only what the agent itself permits. Whatever is refused shows up on screen. No agent is started
+with the option that skips every confirmation.
 
 **Background (Linux, WSL and macOS).** `q`, `Ctrl+C` or closing the window only disconnects the terminal:
 the Orchestrator and the instances keep working. Run `fnk-swarm` in the same folder to come back, with the
@@ -179,7 +193,7 @@ The bottom badge shows the keyboard mode:
 | `Ctrl+PgDn` / `Ctrl+PgUp` (`Alt+↓` / `Alt+↑`) | Next / previous session |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+W` | `d` on the active session: delete the instance, with confirmation |
-| `,` | Settings: language, accent color, reply color, default agent, token saving and Ponytail (least code) per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
+| `,` | Settings: language, accent color, reply color, default agent, what instances may do, token saving and Ponytail (least code) per agent, Orchestrator mode and prompt (`Ctrl+S` saves) |
 | `?` | Help |
 | `q` / `Ctrl+Q` | Close the screen; agents keep running in the background |
 
@@ -194,6 +208,9 @@ iTerm2, kitty, WezTerm and most modern terminals. In tmux, enable `set -g set-cl
 | Data (spawn queue, history) | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 You can override both with `FNK_SWARM_CONFIG_DIR` and `FNK_SWARM_DATA_DIR`.
+
+FNK Swarm neither collects nor sends usage data. The only connection it makes is the daily check of the repository for
+a new version; each agent follows its own vendor's policy.
 
 ## Contributing
 
@@ -227,3 +244,6 @@ FNK Swarm is **source-available**, not open source:
   renamed or derived versions.
 
 See [`LICENSE`](LICENSE) for the full terms.
+
+FNK Swarm is an independent project, not affiliated with Anthropic, OpenAI, Google or the other authors of the agents
+mentioned; trademarks belong to their owners. Each agent is installed and billed separately, under its own terms.

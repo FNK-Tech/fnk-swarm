@@ -20,6 +20,8 @@ AI コーディングエージェント（Claude Code、OpenCode、Codex、Gemin
 
 🌐 [Português](README.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [中文](README.zh.md) · **日本語** · [한국어](README.ko.md)
 
+<img src="assets/screenshot.png" alt="ターミナルで動く FNK Swarm：オーケストレーターが作業を 2 つのインスタンスに分け、3 つ目はまだ実行中" width="900">
+
 </div>
 
 ---
@@ -49,12 +51,14 @@ AI コーディングエージェント（Claude Code、OpenCode、Codex、Gemin
 ## 必要なもの
 
 - `PATH` 上にエージェント CLI が少なくとも 1 つ：
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code)
+  - [Claude Code](https://docs.claude.com/en/docs/claude-code)、最新の状態で（`claude update`）
   - [OpenCode](https://opencode.ai)
   - [Codex](https://github.com/openai/codex)
   - Gemini CLI または Aider
 - [uv](https://docs.astral.sh/uv/)。下のインストーラーが用意してくれます。Python 3.12+ も uv が
   自動でインストールします。
+- [Git](https://git-scm.com/downloads)。インストールと worktree に使います。Windows では、Claude Code が
+  Git for Windows 付属の Bash も使います。
 - Windows では [Windows Terminal](https://aka.ms/terminal) を使ってください。古いコンソールでは
   ブロック文字や CJK 文字が正しく表示されません。
 
@@ -126,11 +130,11 @@ fnk-swarm
 スクリプトやオーケストレーターからインスタンスをキューに入れるには：
 
 ```bash
-fnk-swarm new --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude] [--model haiku] [--mcp none] [--main]
+fnk-swarm new --name auth-api --prompt "src/auth に JWT ログインを実装して" [--agent claude] [--model haiku] [--full] [--main]
 fnk-swarm send 2 --prompt "..."
 fnk-swarm wait 2 [--any]
 fnk-swarm result 2 [--full]
-fnk-swarm merge 2
+fnk-swarm merge 2 [3 ...]
 fnk-swarm cost
 fnk-swarm resume 2
 fnk-swarm delete 2
@@ -140,17 +144,27 @@ fnk-swarm stop [--all]
 
 オーケストレーターも同じコマンドを使います。`new` はインスタンス番号を返し、`send` は次のタスクを渡し、`wait` は完了を
 待って結果を返し、`result` は最後の回答を表示し、`cost` はセッションごとのトークンと費用を合計します（現在は Claude Code
-のみ対応）。`--model` と `--mcp none` は単純なタスクの費用を下げます。使用量の上限に達すると Claude のインスタンスは
+のみ対応）。`--model haiku` は単純なタスクの費用を下げます。使用量の上限に達すると Claude のインスタンスは
 一時停止し、解除後（または `resume` で）同じ会話を再開します。
 
 `wait` と `result` はフォルダー、ブランチ、変更されたファイルも表示し、`wait --any` は 1 つのインスタンスが終わると
 すぐに戻ります。`merge` はインスタンスの変更をコミットせずにあなたのフォルダーへ取り込み、競合があれば何も変更しません。
 その後の worktree の削除には git を使ってください。`delete` は変更のあるフォルダーを残します。
 
+**軽量コンテキスト。** Claude Code のセッションは、トークンを節約するため、ファイル、シェル、Web、プロジェクトの指示だけで
+始まります。スキル、サブエージェント、MCP サーバーが必要なタスクでは、インスタンスの作成時に完全なコンテキストを選ぶか、
+`--full` を使ってください。既定値は設定で変更できます。
+
 インスタンスにはサイドバーで番号が付き、依頼の中で番号を指定できます。`delete` は実行した
 フォルダーのアプリに対して動作し、未完了の作業がある worktree は残します。ガイドモードでは、設定の
 自動送信オプションにより、オーケストレーターが自らインスタンスへメッセージを送り、全文を画面に表示します。
 Claude Code の手順（ツールとファイル）はリアルタイムで表示されます。
+
+**インスタンスができること。** インスタンスには確認を求める端末がないため、確認が必要な操作は CLI が拒否します。既定では、
+Claude Code は分類器が各操作を確認する自動モード（または Claude Code ですでに選んだモード）で動き、Codex と Gemini は
+インスタンスのフォルダー内のファイルを編集できます。設定では、ファイル編集だけに制限したり、エージェント自身が許可する
+操作だけにしたりできます。拒否された操作は画面に表示されます。すべての確認を省くオプションでエージェントを起動することは
+ありません。
 
 **バックグラウンド（Linux、WSL、macOS）。** `q`、`Ctrl+C`、ウィンドウを閉じる操作は端末を切り離すだけで、
 オーケストレーターとインスタンスは作業を続けます。同じフォルダーで `fnk-swarm` を実行すると、履歴と閉じている間の
@@ -180,7 +194,7 @@ Claude Code の手順（ツールとファイル）はリアルタイムで表�
 | `Ctrl+PgDn` / `Ctrl+PgUp`（`Alt+↓` / `Alt+↑`） | 次 / 前のセッション |
 | `Ctrl+B` | サイドバーの表示・非表示 |
 | `Ctrl+W` | アクティブなセッションに `d`：確認してインスタンスを削除 |
-| `,` | 設定：言語、アクセントカラー、返信の色、既定のエージェント、エージェントごとのトークン節約と Ponytail（最小のコード）、オーケストレーターのモードとプロンプト（`Ctrl+S` で保存） |
+| `,` | 設定：言語、アクセントカラー、返信の色、既定のエージェント、インスタンスの権限、エージェントごとのトークン節約と Ponytail（最小のコード）、オーケストレーターのモードとプロンプト（`Ctrl+S` で保存） |
 | `?` | ヘルプ |
 | `q` / `Ctrl+Q` | 画面を閉じる。エージェントはバックグラウンドで継続 |
 
@@ -196,6 +210,9 @@ kitty、WezTerm など、ほとんどのモダンなターミナルが対応し�
 | データ（spawn キュー、履歴） | `~/.local/share/fnk-swarm` | `~/Library/Application Support/fnk-swarm` | `%LOCALAPPDATA%\fnk-swarm` |
 
 どちらも `FNK_SWARM_CONFIG_DIR` と `FNK_SWARM_DATA_DIR` で変更できます。
+
+FNK Swarm は利用データを収集も送信もしません。行う通信は、新しいバージョンを知らせるための 1 日 1 回のリポジトリ確認だけ
+です。各エージェントには提供元のポリシーが適用されます。
 
 ## コントリビュート
 
@@ -229,3 +246,6 @@ FNK Swarm は **source-available**（ソースコード公開）であり、オ�
   **できません**。
 
 全文は [`LICENSE`](LICENSE)（英語）にあります。
+
+FNK Swarm は独立したプロジェクトで、Anthropic、OpenAI、Google、および記載したその他のエージェントの作者とは関係ありません。
+商標は各所有者に帰属します。各エージェントは個別にインストールし、それぞれの条件と料金で利用します。

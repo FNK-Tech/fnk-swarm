@@ -16,13 +16,12 @@ Código da linha de base: worktree solto de `main` em `~/.cache/fnk-swarm-bench/
   `CLAUDE.md` do worktree (`claudeMdExcludes`), 963 criados e 44.987 lidos. O agente sabe a pasta certa.
 - [x] B. Bloco tardio de MCP: não invalida o cache, só acrescenta 4 a 6 mil tokens na 2ª chamada. Esperar os
   MCPs na semente não compensa: poupa ~2 mil por fork e deixa 4 mil a mais em toda chamada.
-- [x] C. As 81 chamadas do Orquestrador no portfolio ($4,99): responder ao usuário 21 ($0,91), ler resultado ou
+- [x] C. As 81 chamadas do Orquestrador num projeto de verdade ($4,99): responder ao usuário 21 ($0,91), ler resultado ou
   estado das instâncias 16 ($0,64), trabalho próprio e verificação 12 ($0,99), criar ou apagar 12 ($0,99),
   investigar antes de dividir 6 ($0,58), recuperar do limite ou queda 5 ($0,46), mandar mensagem 5 ($0,24),
   esperar 4 ($0,17). Itens 1 e 2 atacam 20 chamadas e $0,81 (16%).
-- [x] D. Skills (~10 mil tokens): 38 do usuário 5,3 mil, 15 embutidas 2,5 mil, 15 do claude.ai 0,9 mil, 24 do
-  plugin cloudflare 0,8 mil, 6 do ponytail 0,4 mil. As 13 instâncias usaram 5 pela ferramenta e só o MCP
-  chrome-devtools (97 chamadas). `--disable-slash-commands` desliga todas; `skillOverrides` em `--settings`, uma a uma.
+- [x] D. Skills: ~10 mil tokens com 98 delas, mais da metade nas que o usuário instalou. As 13 instâncias usaram 5
+  pela ferramenta e um só servidor MCP (97 chamadas). `--disable-slash-commands` desliga todas; `skillOverrides` em `--settings`, uma a uma.
 
 ## Fase 2: implementação
 - [x] 1. Retorno das instâncias (`fnk-swarm result`)
@@ -60,6 +59,28 @@ passaram na verificação em todas as rodadas válidas.
 - A rodada de $1,24: Orquestrador e instância bifurcaram a semente, mas a 1ª chamada leu só 9 a 12 mil tokens do
   cache (normal: ~44 mil) e regravou ~36 mil. Aconteceu com 1 de 10 sementes; **causa não identificada**.
 - Haiku tem uma rodada só: indício, não conclusão.
+
+## Relatório (25/12/2026): contexto leve por padrão
+Claude Code 2.1.358 no WSL, mesmas tarefas e mesmo commit. Em todas as rodadas, todas as partes passaram na verificação.
+
+| Cenário | small | medium |
+|---|---|---|
+| Claude sozinho | $0,43 (16/12) | $0,66 (n=1) |
+| Swarm antes (`main` de 24/12) | $0,46 (16/12) | $0,70 (0,69–0,71, n=2) |
+| Swarm com o contexto leve | $0,14 (0,136–0,136, n=2) | $0,63 (0,62–0,64, n=3) |
+
+- `small`: -70%. O Orquestrador leve começa com 9,5 mil tokens em vez de 46 mil e resolve sozinho, sem semente.
+- `medium`: só -9%. A semente caiu de $0,28 para $0,16, mas o grosso é o trabalho da instância ($0,32–0,35: 25 mil tokens
+  de arquivos lidos e 4 a 5 mil escritos), que o contexto leve não muda.
+- O contexto inicial depende da máquina: aqui, de 44,5 para 25,4 mil tokens (o `CLAUDE.md` daquele commit é grande); num
+  Windows com muitas skills e servidores MCP, de 29,1 para 13,1 mil.
+- Numa das três `medium`, o Orquestrador releu o código e repetiu os testes da instância (+$0,04 e 9 s). A regra do `wait`
+  passou a dizer para confiar no relato; nas duas seguintes não aconteceu.
+- Tempo da `medium`: 74 e 79 s, contra 81 e 85 s. A terceira levou 123 s porque a instância rodou um arquivo de testes a mais.
+- **Duração do cache, estudada e não adotada.** Na assinatura, o Claude Code grava o cache da conversa principal por 1 hora
+  (2x o preço da entrada) e o dos subagentes por 5 minutos (1,25x). Com `CLAUDE_CODE_PROMPT_CACHE_TTL=5m` nas instâncias, a
+  `medium` custaria uns $0,13 a menos, mas uma mensagem à instância depois de 5 minutos regravaria a conversa inteira
+  (~$0,27). Só compensa se menos da metade delas receber mensagens tardias. É conta, não medição.
 
 ## Próximos passos
 - [ ] Descobrir por que a bifurcação às vezes não lê o cache da semente. Tentado com Haiku (15 sementes, 30

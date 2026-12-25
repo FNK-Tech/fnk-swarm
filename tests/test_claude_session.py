@@ -174,7 +174,8 @@ async def test_unsolicited_turn_is_a_separate_reply(live_app):
         await pilot.pause()
         panel = orchestrator(app)
         await panel.send("bg")
-        await until(lambda: "unsolicited answer" in panel.transcript)
+        # o texto pode chegar antes de o painel fechar a vez anterior
+        await until(lambda: "unsolicited answer" in panel.transcript and not panel.session.is_busy)
         assert panel.session.status is SessionStatus.READY
         reply = await ask(panel, "segunda")
         assert "live: segunda" in reply and "unsolicited" not in reply
@@ -188,7 +189,7 @@ async def test_message_folded_into_an_unsolicited_turn(live_app):
         await pilot.pause()
         panel = orchestrator(app)
         await panel.send("fold")
-        await until(lambda: "unsolicited answer" in panel.transcript)
+        await until(lambda: "unsolicited answer" in panel.transcript and not panel.session.is_busy)
         reply = await ask(panel, "segunda")
         assert "live: segunda" in reply and "tail" not in reply and "unsolicited" not in reply
         assert "live: terceira" in await ask(panel, "terceira")

@@ -11,6 +11,8 @@ import threading
 
 import pytest
 from textual.css.query import NoMatches
+from textual.events import Resize
+from textual.geometry import Size
 from textual.screen import Screen
 from textual.widgets import ContentSwitcher
 
@@ -190,6 +192,18 @@ async def test_leaving_in_the_middle_of_the_automatic_sends(monkeypatch, gone):
         leave_after(monkeypatch, app, Sidebar, "add_session", gone=gone)
         await app._send_from_reply("```send new um\noi\n```\n```send 9\noi\n```")
         assert app.leaving and [s.messages for s in app.instances] == [[]]
+
+
+@pytest.mark.parametrize("focus_input", [False, True])
+async def test_what_was_scheduled_finds_the_screen_gone(focus_input):
+    """O foco volta "depois de redesenhar": numa máquina lenta, a saída chega antes."""
+    app = make_app(auto_start_orchestrator=True)
+    async with app.run_test(size=WIDE) as pilot:
+        await app.query("#body").remove()
+        app.call_after_refresh(app._focus_workspace, focus_input)
+        app.post_message(Resize(Size(80, 24), Size(80, 24)))
+        await pilot.pause()
+        assert app.leaving
 
 
 async def test_with_the_app_open_a_missing_widget_is_still_an_error(tmp_path):

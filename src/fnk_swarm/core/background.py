@@ -8,27 +8,28 @@ Em `<user_data_dir>/run/` (0700), por pasta: `<chave>.lock` (travado enquanto o 
 fonte da verdade), `<chave>.sock` (socket Unix) e `<chave>.json` (id do app, para `new`/`delete`).
 
 Só Linux (WSL incluído) e macOS. No Windows `SUPPORTED` é falso e o app roda no próprio terminal.
+
+Todo comando `fnk-swarm` importa este módulo: o que só serve para falar com o processo é importado na hora.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
-import socket
-import stat
 import struct
-import subprocess
 import sys
-import tempfile
 import time
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fnk_swarm.core.paths import ensure_data_dir, log_dir
 
-SUPPORTED = sys.platform != "win32" and hasattr(socket, "AF_UNIX")
+if TYPE_CHECKING:
+    import socket
+
+SUPPORTED = sys.platform != "win32"
 # Muda quando um cliente novo não consegue mais falar com um processo antigo (exceto STOP).
 PROTOCOL = 1
 START_TIMEOUT = 20.0
@@ -60,6 +61,8 @@ class Endpoint:
 
 
 def endpoint(data_dir: Path, cwd: Path) -> Endpoint:
+    import hashlib
+
     cwd = cwd.resolve()
     key = hashlib.sha256(os.fsencode(cwd)).hexdigest()[:16]
     run = data_dir / "run"
@@ -74,6 +77,9 @@ def endpoint(data_dir: Path, cwd: Path) -> Endpoint:
 
 def _private_temp_dir() -> Path:
     """Pasta 0700 nossa em /tmp; recusa uma criada por outro usuário (ou um link)."""
+    import stat
+    import tempfile
+
     uid = os.getuid()
     base = Path(tempfile.gettempdir())
     path = (base if len(os.fsencode(base)) < 60 else Path("/tmp")) / f"fnk-swarm-{uid}"
@@ -91,6 +97,8 @@ def frame(kind: bytes, payload: bytes = b"") -> bytes:
 
 def connect(where: Endpoint) -> socket.socket | None:
     """Conexão com o processo de fundo da pasta; None se não houver um vivo."""
+    import socket
+
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         sock.connect(str(where.socket))
@@ -107,6 +115,8 @@ def connect_or_start(where: Endpoint, timeout: float = START_TIMEOUT) -> socket.
     """
     if sock := connect(where):
         return sock
+    import subprocess
+
     ensure_data_dir(where.lock.parent)
     ensure_data_dir(where.log.parent)
     # `-P`: um `json.py` na pasta do projeto não pode entrar no lugar do módulo de verdade.
