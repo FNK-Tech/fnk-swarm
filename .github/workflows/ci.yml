@@ -15,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS Intel: em dez/2026 o macos-latest (arm64) ficou sem máquina e a fila cancelava o job aos 15 min.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     # Sem PYTHONUTF8: o Windows roda em cp1252 de propósito, para pegar encoding implícito.
